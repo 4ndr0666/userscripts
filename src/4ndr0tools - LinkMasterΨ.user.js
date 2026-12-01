@@ -2,7 +2,7 @@
 // @name           4ndr0tools - LinkMasterΨ
 // @namespace      https://github.com/4ndr0666/userscripts
 // @author         4ndr0666
-// @version      6.4.0
+// @version      6.5.0
 // @description    Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)
 // @downloadURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
 // @updateURL      https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
@@ -45,6 +45,13 @@
 // @connect        fbcdn.net
 // @connect        instagram.com
 // ==/UserScript==
+// 6.5.0 (4ndr0neering turbo/direct-dl): Port Forums++ turbo.cr / saint2
+// sign API (/api/sign?v=<id> + /sign fallback, 5s timeout, jittered retry,
+// ?fn= filename preservation, <source>/<video> DOM fallback, bare-route
+// recovery, and /d/<id> fallback) into ForumEngine.resolvers; expose
+// ForumEngine.resolveUrl & downloadResolvedEntries; add in-browser
+// Ψ Download Valid button in Check Links; resolve host/embed URLs via
+// ForumEngine.resolveUrl BEFORE routing/exporting in Smart Download Copy/.sh.
 // 6.4.0 (4ndr0neering smart-download): Add intelligent CLI download router
 // in Check Links tab (routeDownloadTool deterministic truth table for
 // yt-dlp / aria2c / curl / wget, buildSmartDownloadScript bash exporter,
@@ -1530,40 +1537,93 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       return btn;
     };
 
+    const resolveValidForAction = async (valid) => {
+      if (typeof ForumEngine === "object" && typeof ForumEngine.resolveEntries === "function") {
+        return ForumEngine.resolveEntries(valid);
+      }
+      return valid;
+    };
+
+    const dlBtn = hudEl("button", {
+      class: "lm-smart-btn",
+      title: "Resolve host/embed links (including turbo.cr/saint2 sign API) and download all valid files directly"
+    }, "Ψ Download Valid");
+    dlBtn.onclick = async () => {
+      const valid = getValidEntries();
+      if (!valid.length) { showToast("No valid links to download yet."); return; }
+      dlBtn.disabled = true;
+      const prevLabel = dlBtn.textContent;
+      dlBtn.textContent = "Ψ Resolving…";
+      try {
+        if (typeof ForumEngine === "object" && typeof ForumEngine.downloadResolvedEntries === "function") {
+          const stats = await ForumEngine.downloadResolvedEntries(valid, (msg) => { dlBtn.textContent = msg; });
+          showToast(`Downloaded ${stats.ok}/${stats.total} file(s)${stats.failed ? ` (${stats.failed} failed)` : ""}.`);
+        } else {
+          showToast("Direct downloader unavailable.");
+        }
+      } catch (err) {
+        showToast(`Download error: ${err && err.message ? err.message : err}`);
+      } finally {
+        dlBtn.textContent = prevLabel;
+        dlBtn.disabled = false;
+      }
+    };
+
     const copyBtn = hudEl("button", {
       class: "lm-smart-btn",
-      title: "Copy self-contained bash download script for all valid links"
+      title: "Resolve host/embed links and copy self-contained bash download script"
     }, "Ψ Smart Download (Copy)");
-    copyBtn.onclick = () => {
+    copyBtn.onclick = async () => {
       const valid = getValidEntries();
-      const { script, counts } = buildSmartDownloadPayload(valid, location.origin);
-      if (counts.total === 0) {
-        showToast("No valid links to export yet.");
-        return;
+      if (!valid.length) { showToast("No valid links to export yet."); return; }
+      copyBtn.disabled = true;
+      const prevLabel = copyBtn.textContent;
+      copyBtn.textContent = "Ψ Resolving…";
+      try {
+        const resolved = await resolveValidForAction(valid);
+        const { script, counts } = buildSmartDownloadPayload(resolved, location.origin);
+        if (counts.total === 0) {
+          showToast("No valid links to export yet.");
+          return;
+        }
+        GMapi.setClipboard(script, "text");
+        showToast(`Copied: ${formatSmartDownloadBreakdown(counts)}`);
+      } finally {
+        copyBtn.textContent = prevLabel;
+        copyBtn.disabled = false;
       }
-      GMapi.setClipboard(script, "text");
-      showToast(`Copied: ${formatSmartDownloadBreakdown(counts)}`);
     };
 
     const exportBtn = hudEl("button", {
       class: "lm-smart-btn",
-      title: "Download self-contained bash script (.sh) for all valid links"
+      title: "Resolve host/embed links and download self-contained bash script (.sh)"
     }, "Ψ Export .sh");
-    exportBtn.onclick = () => {
+    exportBtn.onclick = async () => {
       const valid = getValidEntries();
-      const { script, counts } = buildSmartDownloadPayload(valid, location.origin);
-      if (counts.total === 0) {
-        showToast("No valid links to export yet.");
-        return;
+      if (!valid.length) { showToast("No valid links to export yet."); return; }
+      exportBtn.disabled = true;
+      const prevLabel = exportBtn.textContent;
+      exportBtn.textContent = "Ψ Resolving…";
+      try {
+        const resolved = await resolveValidForAction(valid);
+        const { script, counts } = buildSmartDownloadPayload(resolved, location.origin);
+        if (counts.total === 0) {
+          showToast("No valid links to export yet.");
+          return;
+        }
+        const fname = exportSmartDownloadSh(script);
+        showToast(`Exported ${fname}: ${formatSmartDownloadBreakdown(counts)}`);
+      } finally {
+        exportBtn.textContent = prevLabel;
+        exportBtn.disabled = false;
       }
-      const fname = exportSmartDownloadSh(script);
-      showToast(`Exported ${fname}: ${formatSmartDownloadBreakdown(counts)}`);
     };
 
     return hudEl("div", { class: "lm-check-toolbar" },
       makeFilterBtn("all", "All"),
       makeFilterBtn("valid", "Valid"),
       makeFilterBtn("broken", "Broken"),
+      dlBtn,
       copyBtn,
       exportBtn
     );
@@ -3022,10 +3082,193 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     ["Cyberdrop:", [/fs-\d+.cyberdrop.(me|to|cc|nl)\/|cyberdrop.me\/(f|e)\//, /cyberdrop.(me|to|cc|nl)\/a\//]],
     ["Pornhub:video", [/([~an@]+\.)?pornhub.com\/view_video/]],
     ["Noodlemagazine:video", [/(adult.)?noodlemagazine.com\/watch\//]],
-    ["Spankbang:video", [/spankbang.com\/.*?\/video/]]
+    ["Spankbang:video", [/spankbang.com\/.*?\/video/]],
+    ["Turbo/Saint2:video", [/(?:[\w-]+\.)?(?:saint2\.(?:su|pk|cr)|turbo\.cr)\/(?:embed|v|d|a)(?:\/|$|\?|#)/]]
   ];
 
+  // ── Turbo.cr / Saint2 resolver helpers (ported from Forums++ v1.14.x) ────
+  const LM_TURBO_SIGN_TIMEOUT_MS = 5000;
+  const LM_TURBO_SIGN_RETRIES = 2;
+  const LM_TURBO_SIGN_JITTER_MIN_MS = 700;
+  const LM_TURBO_SIGN_JITTER_MAX_MS = 1400;
+
+  const lmSleepMs = (ms) => new Promise((r) => setTimeout(r, ms));
+  const lmJitterMs = (min, max) => min + Math.floor(Math.random() * Math.max(1, max - min));
+
+  const lmTurboOrigin = (turboUrl) => {
+    try {
+      const u = new URL(String(turboUrl));
+      if (/(^|\.)turbo\.cr$/i.test(u.hostname)) return "https://turbo.cr";
+      if (/(^|\.)saint2\.(su|pk|cr)$/i.test(u.hostname)) return u.origin;
+    } catch (_) {}
+    return "https://turbo.cr";
+  };
+
+  const lmTurboGmGetText = (getUrl, headers, timeoutMs) =>
+    h.http.gm_promise({ method: "GET", url: String(getUrl), headers: headers || {}, timeout: Number(timeoutMs) || 15000 })
+      .then((r) => ({ ok: true, status: r.status || 0, text: String(r.responseText || r.response || "") }))
+      .catch(() => ({ ok: false, status: 0, text: "" }));
+
+  const lmTurboFetchSignJsonWithTimeout = async (turboId, refererUrl) => {
+    const id = String(turboId || "").trim();
+    if (!id) return null;
+    const origin = lmTurboOrigin(refererUrl);
+    const embedUrl = String(refererUrl || `${origin}/embed/${id}`);
+    const headers = { Accept: "application/json, text/plain, */*", Referer: embedUrl };
+    const signUrls = [
+      `${origin}/api/sign?v=${encodeURIComponent(id)}`,
+      `${origin}/sign?v=${encodeURIComponent(id)}`,
+    ];
+    for (let attempt = 0; attempt <= LM_TURBO_SIGN_RETRIES; attempt++) {
+      for (const signUrl of signUrls) {
+        const r = await lmTurboGmGetText(signUrl, headers, LM_TURBO_SIGN_TIMEOUT_MS);
+        if (!r || !r.ok || r.status !== 200 || !r.text) continue;
+        let j = null;
+        try { j = JSON.parse(r.text); } catch (_) { j = null; }
+        if (!j || !j.url) continue;
+        const ok = (j.success === undefined) ? true : !!j.success;
+        if (ok) return j;
+      }
+      if (attempt < LM_TURBO_SIGN_RETRIES) {
+        await lmSleepMs(lmJitterMs(LM_TURBO_SIGN_JITTER_MIN_MS, LM_TURBO_SIGN_JITTER_MAX_MS));
+      }
+    }
+    return null;
+  };
+
+  const lmTurboSignUrlWithTimeout = async (turboId, refererUrl, nameHint) => {
+    const j = await lmTurboFetchSignJsonWithTimeout(turboId, refererUrl);
+    if (!j || !j.url) return null;
+    let signed = j.url;
+    const originalName = j.original_filename || nameHint;
+    if (signed && originalName && !/[?&]fn=/.test(String(signed))) {
+      const enc = encodeURIComponent(String(originalName)).replace(/%20/g, "+");
+      signed += (signed.includes("?") ? "&" : "?") + "fn=" + enc;
+    }
+    return signed;
+  };
+
+  const lmTurboRecoverBareRoute = async (http, url) => {
+    try {
+      const { dom, source } = await http.get(url, {}, { Referer: url });
+      const ids = [...new Set(Array.from(
+        String(source || "").matchAll(/\/(?:embed|v|d)\/([a-zA-Z0-9_-]{4,})/gi),
+        (m) => m[1]
+      ))];
+      if (ids.length === 1) return { id: ids[0], direct: null, named: 1 };
+      if (ids.length === 0) {
+        const srcEl = dom?.querySelector("source[src]")?.getAttribute("src")
+          || dom?.querySelector("video[src]")?.getAttribute("src")
+          || null;
+        if (srcEl) return { id: null, direct: new URL(srcEl, url).toString(), named: 0 };
+      }
+      return { id: null, direct: null, named: ids.length };
+    } catch (_) {
+      return { id: null, direct: null, named: -1 };
+    }
+  };
+
   const resolvers = [
+    [
+      [/((?:[\w-]+\.)?(?:saint2\.(?:su|pk|cr)|turbo\.cr))\/embed(\/|$|\?|#)/],
+      async (url, http) => {
+        let m = url.match(/\/embed\/([^\/?#]+)/i);
+        let id = m ? m[1] : null;
+        if (!id) {
+          const rec = await lmTurboRecoverBareRoute(http, url);
+          if (rec.direct) return { url: rec.direct, referer: url };
+          if (rec.id) {
+            id = rec.id;
+            url = `${lmTurboOrigin(url)}/embed/${id}`;
+          } else {
+            return null;
+          }
+        }
+        try {
+          const signed = await lmTurboSignUrlWithTimeout(id, url, null);
+          if (signed) return { url: signed, referer: url };
+        } catch (_) {}
+        try {
+          const { dom } = await http.get(url, {}, { Referer: url });
+          const srcEl = dom?.querySelector("source[src]")?.getAttribute("src")
+            || dom?.querySelector("video[src]")?.getAttribute("src");
+          if (srcEl) return { url: new URL(srcEl, url).toString(), referer: url };
+        } catch (_) {}
+        return { url: `${lmTurboOrigin(url)}/d/${id}`, referer: url };
+      }
+    ],
+    [
+      [/((?:[\w-]+\.)?(?:saint2\.(?:su|pk|cr)|turbo\.cr))\/(v|d)(\/|$|\?|#)/],
+      async (url, http) => {
+        let mm = url.match(/\/(v|d)\/([^\/?#]+)/i);
+        let id = mm ? mm[2] : null;
+        if (!id) {
+          if (url.includes("?")) return { url, referer: url };
+          const rec = await lmTurboRecoverBareRoute(http, url);
+          if (rec.direct) return { url: rec.direct, referer: url };
+          if (rec.id) id = rec.id;
+          else return null;
+        }
+        const origin = lmTurboOrigin(url);
+        const embedUrl = `${origin}/embed/${id}`;
+        try {
+          const signed = await lmTurboSignUrlWithTimeout(id, embedUrl, null);
+          if (signed) return { url: signed, referer: embedUrl };
+        } catch (_) {}
+        try {
+          const { dom } = await http.get(embedUrl, {}, { Referer: embedUrl });
+          const srcEl = dom?.querySelector("source[src]")?.getAttribute("src")
+            || dom?.querySelector("video[src]")?.getAttribute("src");
+          if (srcEl) return { url: new URL(srcEl, embedUrl).toString(), referer: embedUrl };
+        } catch (_) {}
+        return { url: `${origin}/d/${id}`, referer: embedUrl };
+      }
+    ],
+    [
+      [/((?:[\w-]+\.)?(?:saint2\.(?:su|pk|cr)|turbo\.cr))\/a\//],
+      async (url, http) => {
+        try {
+          const { dom, source } = await http.get(url, {}, { Referer: url });
+          const idToName = new Map();
+          const links = [...(dom?.querySelectorAll('a[href*="/v/"]') ?? [])];
+          let ids = links.map((a) => {
+            const href = a.getAttribute("href") || "";
+            const m = href.match(/\/v\/([^"?#]+)/i);
+            const vid = m ? m[1] : null;
+            if (vid) {
+              const txt = (a.getAttribute("title") || a.textContent || "").trim();
+              if (txt) idToName.set(vid, txt);
+            }
+            return vid;
+          }).filter(Boolean);
+          if (!ids.length && source) {
+            ids = (source.match(/href="\/v\/([^"?#]+)"/gi) || [])
+              .map((s) => (s.match(/\/v\/([^"?#]+)/i) || [null, null])[1])
+              .filter(Boolean);
+          }
+          ids = [...new Set(ids)];
+          const resolved = [];
+          const origin = lmTurboOrigin(url);
+          for (const id of ids) {
+            const embedUrl = `${origin}/embed/${id}`;
+            let signed = null;
+            try { signed = await lmTurboSignUrlWithTimeout(id, embedUrl, idToName.get(id)); } catch (_) {}
+            if (!signed) {
+              try {
+                const { dom: edom } = await http.get(embedUrl, {}, { Referer: embedUrl });
+                const srcEl = edom?.querySelector("source[src]")?.getAttribute("src")
+                  || edom?.querySelector("video[src]")?.getAttribute("src");
+                if (srcEl) signed = new URL(srcEl, embedUrl).toString();
+              } catch (_) {}
+            }
+            resolved.push({ url: signed || `${origin}/d/${id}`, referer: embedUrl });
+          }
+          return { dom, source, folderName: dom?.querySelector("title")?.textContent?.trim() || "Turbo Album", resolved };
+        } catch (_) {
+          return null;
+        }
+      }
+    ],
     [
       [/https?:\/\/nitter\.(.{1,20})\/pic\/(orig\/)?media%2F(.{1,15})/i],
       (url) =>
@@ -4420,7 +4663,115 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     });
   };
 
-  return { boot, renderForumPanel, renderCheckSection, renderSettingsSection };
+  async function resolveUrl(resourceUrl) {
+    if (!resourceUrl || typeof resourceUrl !== "string") return [];
+    for (const resolver of resolvers) {
+      const [patterns, resolverCB] = resolver;
+      const matched = patterns.every((pattern) => {
+        let strPattern = pattern.toString();
+        const shouldMatch = !strPattern.startsWith(":!");
+        strPattern = strPattern.replace(":!", "");
+        const re = h.re.toRegExp(h.re.toString(strPattern), "is");
+        return shouldMatch ? re.test(resourceUrl) : !re.test(resourceUrl);
+      });
+      if (!matched) continue;
+      try {
+        const r = await Promise.resolve(resolverCB(resourceUrl, h.http, [], "check-links", globalConfig));
+        if (h.isNullOrUndef(r)) return [];
+        const normalizeItem = (item) => {
+          if (h.isObject(item) && item.url) {
+            return { url: item.url, original: resourceUrl, referer: item.referer || resourceUrl };
+          }
+          if (typeof item === "string") {
+            return { url: item, original: resourceUrl, referer: resourceUrl };
+          }
+          return null;
+        };
+        if (r && h.isArray(r.resolved)) {
+          return r.resolved.map(normalizeItem).filter(Boolean);
+        }
+        const single = normalizeItem(r);
+        return single ? [single] : [];
+      } catch (err) {
+        console.warn("[LinkMasterΨ] resolveUrl failed:", resourceUrl, err);
+        return [];
+      }
+    }
+    return [{ url: resourceUrl, original: resourceUrl, referer: (typeof location !== "undefined" ? location.origin : "") }];
+  }
+
+  async function resolveEntries(entries) {
+    const out = [];
+    for (const entry of (Array.isArray(entries) ? entries : [])) {
+      if (!entry || !entry.url) continue;
+      const resolvedItems = await resolveUrl(entry.url);
+      for (const item of resolvedItems) {
+        out.push({
+          ...entry,
+          url: item.url,
+          originalUrl: item.original,
+          referer: item.referer || entry.referer || (typeof location !== "undefined" ? location.origin : ""),
+        });
+      }
+    }
+    return out;
+  }
+
+  function extractDownloadFilename(url, responseHeaders = "") {
+    try {
+      const u = new URL(url);
+      const fnParam = u.searchParams.get("fn");
+      if (fnParam) return sanitizeSegment(decodeURIComponent(fnParam.replace(/\+/g, " ")));
+    } catch (_) {}
+    return sanitizeSegment(h.generateFilename(url, responseHeaders));
+  }
+
+  async function downloadResolvedEntries(entries, onProgress) {
+    const resolved = await resolveEntries(entries);
+    const total = resolved.length;
+    let ok = 0;
+    let failed = 0;
+    for (let i = 0; i < total; i++) {
+      const item = resolved[i];
+      if (typeof onProgress === "function") onProgress(`Ψ Downloading ${i + 1}/${total}…`);
+      try {
+        const resp = await h.http.gm_promise({
+          method: "GET",
+          url: item.url,
+          responseType: "blob",
+          headers: { Referer: item.referer || (typeof location !== "undefined" ? location.origin : item.url) },
+          timeout: 120000,
+        });
+        if (!resp || resp.status < 200 || resp.status >= 300 || !resp.response) {
+          failed++;
+          continue;
+        }
+        const filename = extractDownloadFilename(item.url, resp.responseHeaders || "") || `download-${i + 1}`;
+        const blobUrl = URL.createObjectURL(resp.response);
+        try {
+          if (typeof saveAs === "function") {
+            saveAs(resp.response, filename);
+          } else {
+            const a = document.createElement("a");
+            a.href = blobUrl;
+            a.download = filename;
+            (document.body || document.documentElement).appendChild(a);
+            a.click();
+            a.remove();
+          }
+          ok++;
+        } finally {
+          setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+        }
+      } catch (err) {
+        console.warn("[LinkMasterΨ] direct download failed:", item.url, err);
+        failed++;
+      }
+    }
+    return { total, ok, failed };
+  }
+
+  return { boot, renderForumPanel, renderCheckSection, renderSettingsSection, resolveUrl, resolveEntries, downloadResolvedEntries };
   })();
 
   ForumEngine.boot();
