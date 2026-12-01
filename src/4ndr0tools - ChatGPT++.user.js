@@ -2,7 +2,7 @@
 // @name         4ndr0tools - ChatGPT++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author       4ndr0666
-// @version      1.8.3
+// @version      1.9.0
 // @description  Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.
 // @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%20128%20128%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ChatGPT++.user.js
@@ -26,7 +26,7 @@
   pageWin.__bulkimgLoaded = true;
 
   const TAG = '[BulkImg]';
-  const VERSION = '1.8.3';
+  const VERSION = '1.9.0';
   const STORE_KEY = 'bulkimg:settings';
   const HELD_ATTACH_KEY = 'bulkimg:held-attachments';
   const HELD_FILES_KEY = 'bulkimg:held-files';
@@ -127,6 +127,37 @@
     return m ? m[1].toLowerCase() : fallback;
   };
 
+  // ---------- Model Switcher Mode & Permanent 5.6 Pin ----------
+  const MODEL_SWITCH_MODES = Object.freeze(['auto', 'pin-5.6', 'off']);
+  const PINNED_56_SLUG = 'gpt-5-6';
+  const PINNED_56_RE = /(?:^|[^0-9])5[._-]6(?:[^0-9]|$)/i;
+
+  function normalizeModelSwitchMode(mode, legacyAutoAlt = true) {
+    if (MODEL_SWITCH_MODES.includes(mode)) return mode;
+    return legacyAutoAlt === false ? 'off' : 'auto';
+  }
+
+  function resolvePinnedModel56(versionsList) {
+    const list = Array.isArray(versionsList) ? versionsList : [];
+    const hit = list.find((v) => v && (
+      PINNED_56_RE.test(String(v.id || '')) ||
+      PINNED_56_RE.test(String(v.name || '')) ||
+      (Array.isArray(v.slugs) && v.slugs.some((sl) => PINNED_56_RE.test(String(sl || '')))) ||
+      (Array.isArray(v.presets) && v.presets.some((p) => PINNED_56_RE.test(String(p && p.model || ''))))
+    ));
+    if (hit) {
+      const matchedPreset = (hit.presets || []).find((p) => PINNED_56_RE.test(String(p && p.model || ''))) || (hit.presets || [])[0];
+      const matchedSlug = (hit.slugs || []).find((sl) => PINNED_56_RE.test(String(sl || ''))) || (hit.slugs || [])[0];
+      return {
+        version: hit.id,
+        name: hit.name || 'GPT-5.6',
+        slug: (matchedPreset && matchedPreset.model) || matchedSlug || hit.id,
+        effort: (matchedPreset && matchedPreset.effort) ? matchedPreset.title : KEEP,
+      };
+    }
+    return { version: PINNED_56_SLUG, name: 'GPT-5.6', slug: PINNED_56_SLUG, effort: KEEP };
+  }
+
   // ---------- settings & persistent JSON helpers ----------
   const defaults = {
     prompt: '',
@@ -141,6 +172,7 @@
     holdImages: true,
     smartStop: true,
     autoAltModel: true,
+    modelSwitchMode: 'auto',
     autoCleanFailed: true,
     autoClarify: true,
     clarifyReply: DEFAULT_CLARIFY_REPLY,
@@ -153,6 +185,8 @@
     if (typeof s.holdImages !== 'boolean') s.holdImages = true;
     if (typeof s.smartStop !== 'boolean') s.smartStop = true;
     if (typeof s.autoAltModel !== 'boolean') s.autoAltModel = true;
+    s.modelSwitchMode = normalizeModelSwitchMode(s.modelSwitchMode, s.autoAltModel);
+    s.autoAltModel = s.modelSwitchMode === 'auto';
     if (typeof s.autoCleanFailed !== 'boolean') s.autoCleanFailed = true;
     if (typeof s.autoClarify !== 'boolean') s.autoClarify = true;
     if (typeof s.clarifyReply !== 'string' || !s.clarifyReply.trim()) s.clarifyReply = DEFAULT_CLARIFY_REPLY;
@@ -810,6 +844,12 @@
   }
 
   async function alternateModelOnFailure(s = null, ui = null) {
+    if (s && normalizeModelSwitchMode(s.modelSwitchMode, s.autoAltModel) === 'pin-5.6') {
+      const pin56 = resolvePinnedModel56(versions);
+      override = { version: pin56.version, effort: (s && s.effort) || KEEP, pinnedSlug: pin56.slug };
+      s.version = pin56.version;
+      return null;
+    }
     if (!versions || !versions.length) {
       await loadVersions().catch(() => null);
     }
@@ -851,7 +891,24 @@
   }
 
   // ---------- model/effort + held image attachments: rewrite the page's own send request ----------
-  let override = null; // { version, effort } while a run is active
+  let override = null; // { version, effort, pinnedSlug? } while a run is active
+  let permanentOverride = null; // armed whenever modelSwitchMode === 'pin-5.6'
+
+  function syncPermanentOverride(settings) {
+    const mode = normalizeModelSwitchMode(settings && settings.modelSwitchMode, settings && settings.autoAltModel);
+    if (mode === 'pin-5.6') {
+      const pin56 = resolvePinnedModel56(versions);
+      permanentOverride = {
+        version: pin56.version,
+        effort: (settings && settings.effort) || KEEP,
+        pinnedSlug: pin56.slug,
+      };
+    } else {
+      permanentOverride = null;
+    }
+    return permanentOverride;
+  }
+
   function rewriteBody(b) {
     if (!b || typeof b !== 'object') return false;
     let mutated = false;
@@ -862,16 +919,25 @@
       mutated = true;
     }
 
-    if (override && typeof b.model === 'string' && versions) {
-      const cur = versions.find((v) => v.slugs.includes(b.model) || v.presets.some((p) => p.model === b.model));
-      const curPreset = cur?.presets.find((p) => p.model === b.model && (p.effort || null) === (b.thinking_effort || null));
-      const ver = override.version ? versions.find((v) => v.id === override.version) : cur;
-      const title = override.effort || curPreset?.title;
-      const p = ver?.presets.find((x) => x.title === title) || ver?.presets[0] ||
-        (ver?.slugs.length ? { model: ver.slugs[0], effort: null } : null);
-      if (p) {
-        b.model = p.model;
-        if (p.effort) b.thinking_effort = p.effort; else delete b.thinking_effort;
+    const activeOverride = override || permanentOverride;
+    if (activeOverride && typeof b.model === 'string') {
+      if (versions) {
+        const cur = versions.find((v) => v.slugs.includes(b.model) || v.presets.some((p) => p.model === b.model));
+        const curPreset = cur?.presets.find((p) => p.model === b.model && (p.effort || null) === (b.thinking_effort || null));
+        const ver = activeOverride.version ? versions.find((v) => v.id === activeOverride.version) : cur;
+        const title = activeOverride.effort || curPreset?.title;
+        const p = ver?.presets.find((x) => x.title === title) || ver?.presets[0] ||
+          (ver?.slugs.length ? { model: ver.slugs[0], effort: null } : null);
+        if (p) {
+          b.model = p.model;
+          if (p.effort) b.thinking_effort = p.effort; else delete b.thinking_effort;
+          mutated = true;
+          return mutated;
+        }
+      }
+      if (activeOverride.pinnedSlug) {
+        b.model = activeOverride.pinnedSlug;
+        delete b.thinking_effort;
         mutated = true;
       }
     }
@@ -1337,9 +1403,19 @@
       limits = await loadLimits().catch(() => limits);
       ui.renderLimits(limits);
 
+      const switchMode = normalizeModelSwitchMode(s.modelSwitchMode, s.autoAltModel);
+      s.modelSwitchMode = switchMode;
+      s.autoAltModel = switchMode === 'auto';
+      const pinned56 = switchMode === 'pin-5.6' ? resolvePinnedModel56(versions) : null;
+      if (pinned56) {
+        s.version = pinned56.version;
+        if (ui && typeof ui.setModelSelection === 'function') ui.setModelSelection(pinned56.version, s.effort || KEEP);
+      }
+      syncPermanentOverride(s);
+
       const lock = lockFor(s.version, s.effort);
       if (lock && !s.force) {
-        if (s.autoAltModel !== false && versions && versions.length > 1) {
+        if (switchMode === 'auto' && versions && versions.length > 1) {
           await alternateModelOnFailure(s, ui);
         } else {
           throw new Error(`${s.effort || lock.slug || 'That model'} is locked until ${when(lock.until)}. Tick "Send anyway" to try regardless.`);
@@ -1348,7 +1424,9 @@
       if (limits?.imagesLeft === 0) throw new Error(`Image limit reached. Resets ${resets(limits.imagesReset)}.`);
       if (limits?.imagesLeft != null && limits.imagesLeft < count) count = limits.imagesLeft;
 
-      override = (s.version || s.effort) && versions ? { version: s.version, effort: s.effort } : null;
+      override = pinned56
+        ? { version: pinned56.version, effort: s.effort || KEEP, pinnedSlug: pinned56.slug }
+        : ((s.version || s.effort) && versions ? { version: s.version, effort: s.effort } : null);
       let target = null;
       if (s.mode === 'new') {
         if (s.project === CURRENT_PROJECT) {
@@ -1536,7 +1614,12 @@
           <label class="check"><input id="wait" type="checkbox"> Wait for each image before starting the next chat</label>
         </div>
         <label class="check"><input id="smartStop" type="checkbox"> Smart stop once an image is generated</label>
-        <label class="check"><input id="autoAltModel" type="checkbox"> Auto-alternate model on failed run</label>
+        <label for="modelSwitchMode">Model switcher</label>
+        <select id="modelSwitchMode">
+          <option value="auto">Auto-alternate model on failed run</option>
+          <option value="pin-5.6">Permanently select 5.6</option>
+          <option value="off">Off (keep selected model)</option>
+        </select>
         <label class="check"><input id="autoCleanFailed" type="checkbox"> Auto-delete failed run threads</label>
         <label class="check"><input id="autoClarify" type="checkbox"> Auto-answer assistant clarification questions</label>
         <div id="clarifyRow">
@@ -1566,7 +1649,12 @@
       sel.replaceChildren(...options.map(([v, t]) => new Option(t, v)));
       sel.value = options.some(([v]) => v === value) ? value : options[0][0];
     };
-    const fillVersions = (value) => fill(q('#ver'), [[KEEP, 'Keep current'], ...(versions || []).map((v) => [v.id, v.name])], value);
+    const fillVersions = (value) => {
+      const opts = [[KEEP, 'Keep current'], ...(versions || []).map((v) => [v.id, v.name])];
+      const pin56 = resolvePinnedModel56(versions);
+      if (!opts.some(([v]) => v === pin56.version)) opts.push([pin56.version, pin56.name]);
+      fill(q('#ver'), opts, value);
+    };
     const fillEfforts = (value) => {
       const vers = q('#ver').value ? (versions || []).filter((v) => v.id === q('#ver').value) : versions || [];
       const titles = [...new Set(vers.flatMap((v) => v.presets.map((p) => p.title)))];
@@ -1590,17 +1678,28 @@
     };
     const syncMode = () => q('#projRow').classList.toggle('hidden', q('#m').value !== 'new');
     const syncClarify = () => q('#clarifyRow').classList.toggle('hidden', !q('#autoClarify').checked);
+    const syncModelSwitchMode = () => {
+      const mode = normalizeModelSwitchMode(q('#modelSwitchMode').value, true);
+      const pinned = mode === 'pin-5.6';
+      if (pinned) {
+        const pin56 = resolvePinnedModel56(versions);
+        fillVersions(pin56.version);
+        fillEfforts(q('#effort').value);
+      }
+      q('#ver').disabled = pinned;
+      syncPermanentOverride({ modelSwitchMode: mode, effort: q('#effort').value });
+    };
 
     q('#p').value = s.prompt; q('#n').value = s.count; q('#d').value = s.delay; q('#m').value = s.mode;
     q('#wait').checked = !!s.wait; q('#force').checked = !!s.force;
     q('#holdImages').checked = s.holdImages !== false;
     q('#smartStop').checked = s.smartStop !== false;
-    q('#autoAltModel').checked = s.autoAltModel !== false;
+    q('#modelSwitchMode').value = normalizeModelSwitchMode(s.modelSwitchMode, s.autoAltModel);
     q('#autoCleanFailed').checked = s.autoCleanFailed !== false;
     q('#autoClarify').checked = s.autoClarify !== false;
     q('#clarifyReply').value = s.clarifyReply || DEFAULT_CLARIFY_REPLY;
     holdEnabled = q('#holdImages').checked;
-    fillVersions(s.version); fillEfforts(s.effort); fillProjects(s.project); syncMode(); syncClarify();
+    fillVersions(s.version); fillEfforts(s.effort); fillProjects(s.project); syncMode(); syncClarify(); syncModelSwitchMode();
 
     // Render held reference images tray (every chip includes an active × remove button)
     onHeldChange = () => {
@@ -1681,7 +1780,8 @@
         force: q('#force').checked,
         holdImages: q('#holdImages').checked,
         smartStop: q('#smartStop').checked,
-        autoAltModel: q('#autoAltModel').checked,
+        modelSwitchMode: normalizeModelSwitchMode(q('#modelSwitchMode').value, true),
+        autoAltModel: q('#modelSwitchMode').value === 'auto',
         autoCleanFailed: q('#autoCleanFailed').checked,
         autoClarify: q('#autoClarify').checked,
         clarifyReply: q('#clarifyReply').value.trim() || DEFAULT_CLARIFY_REPLY,
@@ -1818,7 +1918,7 @@
 
     const refreshLimits = async () => { limits = await loadLimits().catch(() => limits); ui.renderLimits(limits); syncForce(); };
     const refreshVersions = async () => {
-      try { await loadVersions(); fillVersions(q('#ver').value); fillEfforts(q('#effort').value); } catch (e) { console.warn(TAG, e); }
+      try { await loadVersions(); fillVersions(q('#ver').value); fillEfforts(q('#effort').value); syncModelSwitchMode(); } catch (e) { console.warn(TAG, e); }
     };
 
     q('.fab').addEventListener('click', () => {
@@ -1832,7 +1932,8 @@
     });
     q('#refreshLimits').addEventListener('click', refreshLimits);
     q('#ver').addEventListener('change', () => fillEfforts(q('#effort').value));
-    q('#effort').addEventListener('change', syncForce);
+    q('#effort').addEventListener('change', () => { syncForce(); syncModelSwitchMode(); saveJSON(STORE_KEY, ui.read()); });
+    q('#modelSwitchMode').addEventListener('change', () => { syncModelSwitchMode(); saveJSON(STORE_KEY, ui.read()); });
     q('#m').addEventListener('change', syncMode);
     q('.go').addEventListener('click', () => { if (!running) run(ui); });
     q('.stop').addEventListener('click', () => { cancelled = true; ui.status('Stopping after the current one…'); });

@@ -418,12 +418,12 @@
   {
    "file": "4ndr0tools - ChatGPT++.user.js",
    "name": "4ndr0tools - ChatGPT++",
-   "version": "1.8.3",
+   "version": "1.9.0",
    "description": "Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.",
    "family": "sovereign platforms",
-   "sha256": "150d6818aed1ac7b26515223e196eb1cdf93970fa8d247cc9e07724a9eab0615",
-   "lines": 1860,
-   "bytes": 89141,
+   "sha256": "074a0c0271fbf66f18340228b070fda92329c2bb82cd28c496155dd2bcc09141",
+   "lines": 1961,
+   "bytes": 93779,
    "matches": [
     "https://chatgpt.com/*"
    ],
@@ -946,12 +946,12 @@
   {
    "file": "4ndr0tools - LinkMasterΨ.user.js",
    "name": "4ndr0tools - LinkMasterΨ",
-   "version": "6.4.0",
+   "version": "6.3.6",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "b353fb32520ae3c42032e6ea96113f2ed222e5ae1b860d2144df5ed933e0852c",
-   "lines": 5613,
-   "bytes": 285091,
+   "sha256": "d1a575e884ddc2369b581d9b30d9d6c928f03ecbbda9218537dea596e9064be8",
+   "lines": 5228,
+   "bytes": 271817,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -964,8 +964,7 @@
     "GM_deleteValue",
     "GM_xmlhttpRequest",
     "GM_registerMenuCommand",
-    "GM_download",
-    "GM_setClipboard"
+    "GM_download"
    ],
    "requires": [
     "https://unpkg.com/@popperjs/core@2",
@@ -1709,5 +1708,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "2b8f258215ba613342be1ad30614e7e7b349841cb829bad669ab799f2b0a3861"
+ "digest": "09ab44dcc50080d7691b6ebc8f80951248753326ed773f954c028d41f053891a"
 }
