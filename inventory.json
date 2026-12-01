@@ -418,12 +418,12 @@
   {
    "file": "4ndr0tools - ChatGPT++.user.js",
    "name": "4ndr0tools - ChatGPT++",
-   "version": "1.9.0",
+   "version": "1.8.3",
    "description": "Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.",
    "family": "sovereign platforms",
-   "sha256": "074a0c0271fbf66f18340228b070fda92329c2bb82cd28c496155dd2bcc09141",
-   "lines": 1961,
-   "bytes": 93779,
+   "sha256": "150d6818aed1ac7b26515223e196eb1cdf93970fa8d247cc9e07724a9eab0615",
+   "lines": 1860,
+   "bytes": 89141,
    "matches": [
     "https://chatgpt.com/*"
    ],
@@ -550,12 +550,12 @@
   {
    "file": "4ndr0tools - Forums++.user.js",
    "name": "4ndr0tools - Forums++",
-   "version": "1.14.2",
+   "version": "1.14.3",
    "description": "Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.",
    "family": "forums",
-   "sha256": "89a7be4e12c805bff1ae6ce62fa72e87638d7960e2163944675728fc32e7f486",
-   "lines": 8742,
-   "bytes": 427219,
+   "sha256": "6e8d5a6fe12936b3427fd6b9d4eeb8ace46f3aca28b0b349d11c500a2a054e35",
+   "lines": 8751,
+   "bytes": 427905,
    "matches": [
     "https://simpcity.cr/threads/*",
     "https://simpcity.is/threads/*",
@@ -563,6 +563,7 @@
     "https://simpcity.hk/threads/*",
     "https://simpcity.rs/threads/*",
     "https://simpcity.ax/threads/*",
+    "https://forums.socialmediagirls.com/threads/*",
     "https://gofile.io/*",
     "https://goonbox.cr/*",
     "https://*.goonbox.cr/*"
@@ -588,6 +589,8 @@
    ],
    "connects": [
     "self",
+    "forums.socialmediagirls.com",
+    "socialmediagirls.com",
     "coomer.su",
     "coomer.st",
     "kemono.su",
@@ -815,6 +818,37 @@
    }
   },
   {
+   "file": "4ndr0tools - HostWarp.user.js",
+   "name": "4ndr0tools - HostWarp",
+   "version": "1.1.7",
+   "description": "Per-host warp drive: bypasses image-host interstitials (imagetwist/imgspice/turboimagehost/acidimg/imx/pixhost/imagebam/imgbox/kropic/vipr/imagevenue), MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, Gemini Answer Now — one engine, glass settings console, every module toggleable.",
+   "family": "ux utilities",
+   "sha256": "5a9b15c1030694b5183fe986b0372b024679df0f2c0b766938a553da4b29a8a2",
+   "lines": 1964,
+   "bytes": 103244,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand",
+    "GM_deleteValue",
+    "GM_addValueChangeListener",
+    "GM_listValues"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js"
+   }
+  },
+  {
    "file": "4ndr0tools - Images++.user.js",
    "name": "4ndr0tools - Images++",
    "version": "4.1.1",
@@ -915,12 +949,12 @@
   {
    "file": "4ndr0tools - LinkMasterΨ.user.js",
    "name": "4ndr0tools - LinkMasterΨ",
-   "version": "6.4.0",
+   "version": "6.3.6",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "b353fb32520ae3c42032e6ea96113f2ed222e5ae1b860d2144df5ed933e0852c",
-   "lines": 5613,
-   "bytes": 285091,
+   "sha256": "d1a575e884ddc2369b581d9b30d9d6c928f03ecbbda9218537dea596e9064be8",
+   "lines": 5228,
+   "bytes": 271817,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -933,8 +967,7 @@
     "GM_deleteValue",
     "GM_xmlhttpRequest",
     "GM_registerMenuCommand",
-    "GM_download",
-    "GM_setClipboard"
+    "GM_download"
    ],
    "requires": [
     "https://unpkg.com/@popperjs/core@2",
@@ -1084,12 +1117,12 @@
   {
    "file": "4ndr0tools - PageCraft.user.js",
    "name": "4ndr0tools - PageCraft",
-   "version": "2.0.0",
-   "description": "Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.",
+   "version": "1.1.4",
+   "description": "All-sites page utility belt: bulk checkbox control with range/alt-hover selection (de-jQueryed), broken-image auto-repair with cache-busting + frame broadcast, hover-collapse image I/O governor, and Brave infinite scroll — one engine, glass settings console, zero runtime dependencies.",
    "family": "ux utilities",
-   "sha256": "9e1327c3ed1081a7daec05d90394247aa5e2dd5f5a48a30be536199059d5b1a0",
-   "lines": 2312,
-   "bytes": 119245,
+   "sha256": "3a9ebf32c46d83b215beb870bbdbcb8c6fa69ae69c6a2d1c2b203c49e9e361d0",
+   "lines": 1765,
+   "bytes": 90531,
    "matches": [
     "*://*/*"
    ],
@@ -1616,7 +1649,7 @@
    ]
   },
   {
-   "domain": "simpcity.cr",
+   "domain": "forums.socialmediagirls.com",
    "count": 3,
    "scripts": [
     "4ndr0tools - Confirmation Bypass",
@@ -1625,11 +1658,12 @@
    ]
   },
   {
-   "domain": "forums.socialmediagirls.com",
-   "count": 2,
+   "domain": "simpcity.cr",
+   "count": 3,
    "scripts": [
     "4ndr0tools - Confirmation Bypass",
-    "4ndr0tools - Forum Link Xtractor"
+    "4ndr0tools - Forum Link Xtractor",
+    "4ndr0tools - Forums++"
    ]
   },
   {
@@ -1665,6 +1699,7 @@
   "4ndr0tools - AutoTranslate",
   "4ndr0tools - Blob2URL",
   "4ndr0tools - Confirmation Bypass",
+  "4ndr0tools - HostWarp",
   "4ndr0tools - Images++",
   "4ndr0tools - LinkMasterΨ",
   "4ndr0tools - Login Form Autofiller",
@@ -1677,5 +1712,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "9420470fd1e680c1fa98f9123fc60dfa84cc88a37089f21ab0f4c19898220a67"
+ "digest": "b7fba86c89c8b02eba6abc695c85eddc16ea6a3230cfa00a018492c68ccbd9b6"
 }

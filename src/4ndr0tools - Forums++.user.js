@@ -3,7 +3,7 @@
 // @name        4ndr0tools - Forums++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     1.14.2
+// @version     1.14.3
 // @description Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @match       https://simpcity.cr/threads/*
@@ -12,6 +12,7 @@
 // @match       https://simpcity.hk/threads/*
 // @match       https://simpcity.rs/threads/*
 // @match       https://simpcity.ax/threads/*
+// @match       https://forums.socialmediagirls.com/threads/*
 // @match       https://gofile.io/*
 // @match       https://goonbox.cr/*
 // @match       https://*.goonbox.cr/*
@@ -21,6 +22,8 @@
 // @require     https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.5/jszip.min.js
 // @require     https://raw.githubusercontent.com/geraintluff/sha256/gh-pages/sha256.min.js
 // @connect self
+// @connect forums.socialmediagirls.com
+// @connect socialmediagirls.com
 // @connect coomer.su
 // @connect coomer.st
 // @connect kemono.su
@@ -393,7 +396,7 @@
 // + log cleanup instead of a console.debug swallow); the per-post
 // config tooltip wires once (the 7d F12 accumulation class, closed
 // here too).
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.2 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.3 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* global JSZip, tippy, GM_xmlhttpRequest, saveAs, sha256, GM_download, GM_getValue, GM_setValue, GM_addValueChangeListener, GM_openInTab, GM_cookie, GM_deleteValue */
 
@@ -849,12 +852,18 @@ const parsers = {
          * @returns {object}
          */
         parsePost: postEl => {
-            const messageContent = postEl.parentNode.parentNode.querySelector('.message-content > .message-userContent');
-            const footer = postEl.parentNode.parentNode.querySelector('footer');
+            const postRoot = postEl.closest?.('.message-inner, article.message') || postEl.parentNode?.parentNode;
+            const messageContent = postRoot?.querySelector('.message-content > .message-userContent, .message-userContent');
+            const footer = postRoot?.querySelector('footer');
             const messageContentClone = messageContent?.cloneNode(true);
 
-            const postIdAnchor = postEl.querySelector('li:last-of-type > a');
-            const postId = /(?<=\/post-).*/i.exec(postIdAnchor?.getAttribute('href') ?? '')?.[0] ?? '';
+            const postIdAnchor = postEl.querySelector('li:last-of-type > a[href*="/post-"], li:last-of-type > a[href*="/posts/"], li:last-of-type > a')
+                || postEl.querySelector('a[href*="/post-"], a[href*="/posts/"], a[href*="#post-"]');
+            const postHref = postIdAnchor?.getAttribute('href') ?? '';
+            const postId = (/(?:\/post-|\/posts\/|#post-)(\d+)/i.exec(postHref)?.[1])
+                || (/(?<=\/post-)[^/?#]+/i.exec(postHref)?.[0])
+                || (postEl.closest?.('article.message')?.getAttribute('data-content')?.replace(/^post-/i, ''))
+                || '';
             const postNumber = postIdAnchor?.textContent.replace('#', '').trim() ?? '';
 
             // Remove elements not relevant for content extraction or that cause issues.
@@ -2836,7 +2845,7 @@ const redgifsFetchTempToken = async () => {
  *
  */
 const hosts = [
-    ['Simpcity:Attachments', [/(\/attachments\/|\/data\/video\/)/]],
+    ['Forum:Attachments', [/(\/attachments\/|\/data\/video\/)/]],
     ['Coomer:Profiles', [/coomer.(su|st)\/[~an@._-]+\/user/]],
     ['Coomer:image', [/(\w+\.)?coomer.(su|st)\/(data|thumbnail)/]],
     ['JPGX:image', [/(simp\d+\.)?(cuckcapital\.cr|jpe?g\d?\.(church|fish|fishing|pet|su|cr))\/(?!(img\/|a\/|album\/))/, /jpe?g\d?\.(church|fish|fishing|pet|su|cr)(\/a\/|\/album\/)[~an@-_.]+<no_qs>/]],
@@ -5577,7 +5586,7 @@ const resolvers = [
         async (url) => {
             // Ensure full URL for local attachments if not already present
             if (url.startsWith('/attachments/') || url.startsWith('/data/video/')) {
-                return `https://simpcity.cr${url}`;
+                return `${window.location.origin}${url}`;
             }
             return url;
         },
@@ -5715,7 +5724,7 @@ const ThreadCache = (() => {
      */
     const getThreadIdFromUrl = () => {
         const match = window.location.pathname.match(/\/threads\/.*\.(\d+)(\/|$)/);
-        return match?.[1] ?? null;
+        return match?.[1] ? `${window.location.hostname}_${match[1]}` : null;
     };
 
     /**
@@ -6379,7 +6388,7 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                 let basename = resource._filename || h.basename(resource.url).replace(/\?.*/, '').replace(/#.*/, '');
 
                 // Host-specific filename processing
-                if (resource.url.includes('https://simpcity.cr/attachments/')) {
+                if (/\/attachments\//i.test(resource.url)) {
                     basename = basename.replace(/(.*)-(.{3,4})\.\d*$/i, '$1.$2');
                 } else if (resource.url.includes('kemono.su') || resource.url.includes('kemono.cr')) {
                     /* v1.13.7 (13b-F03): the ?f= recovery reads the ORIGINAL
