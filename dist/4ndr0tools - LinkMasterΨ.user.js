@@ -2,7 +2,7 @@
 // @name           4ndr0tools - LinkMasterΨ
 // @namespace      https://github.com/4ndr0666/userscripts
 // @author         4ndr0666
-// @version      6.5.0
+// @version      6.5.2
 // @description    Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)
 // @downloadURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
 // @updateURL      https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
@@ -1213,6 +1213,12 @@ const __4NDR0_NET_API__ = (function () {
     return api;
 })();
 
+// 6.5.2 (4ndr0neering zip+turbo fix): Fix ReferenceError (sanitizeSegment
+// hoisted to ForumEngine scope), preserve turbo.cr embedUrl Referer,
+// turboId (auto re-sign on 403/410), folderName, and ?fn= filenames in
+// downloadPost + Check Links, raise media download timeout to 180s with
+// serialized turbo-family downloads, add Ψ Download ZIP to Check Links,
+// and report accurate ok/failed counts when ZIP assembly has 0 files.
 // 6.5.0 (4ndr0neering turbo/direct-dl): Port Forums++ turbo.cr / saint2
 // sign API (/api/sign?v=<id> + /sign fallback, 5s timeout, jittered retry,
 // ?fn= filename preservation, <source>/<video> DOM fallback, bare-route
@@ -2787,11 +2793,41 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       }
     };
 
+    const zipBtn = hudEl("button", {
+      class: "lm-smart-btn",
+      title: "Resolve host/embed links (including turbo.cr/saint2) and package all valid files into a single ZIP"
+    }, "Ψ Download ZIP");
+    zipBtn.onclick = async () => {
+      const valid = getValidEntries();
+      if (!valid.length) { showToast("No valid links to zip yet."); return; }
+      zipBtn.disabled = true;
+      const prevLabel = zipBtn.textContent;
+      zipBtn.textContent = "Ψ Resolving…";
+      try {
+        if (typeof ForumEngine === "object" && typeof ForumEngine.downloadResolvedEntriesAsZip === "function") {
+          const stats = await ForumEngine.downloadResolvedEntriesAsZip(valid, (msg) => { zipBtn.textContent = msg; });
+          if (stats.ok > 0) {
+            showToast(`Zipped ${stats.ok}/${stats.total} file(s) → ${stats.zipName}${stats.failed ? ` (${stats.failed} failed)` : ""}.`);
+          } else {
+            showToast(`ZIP skipped: 0/${stats.total} file(s) downloaded.`);
+          }
+        } else {
+          showToast("ZIP downloader unavailable.");
+        }
+      } catch (err) {
+        showToast(`ZIP error: ${err && err.message ? err.message : err}`);
+      } finally {
+        zipBtn.textContent = prevLabel;
+        zipBtn.disabled = false;
+      }
+    };
+
     return hudEl("div", { class: "lm-check-toolbar" },
       makeFilterBtn("all", "All"),
       makeFilterBtn("valid", "Valid"),
       makeFilterBtn("broken", "Broken"),
       dlBtn,
+      zipBtn,
       copyBtn,
       exportBtn
     );
@@ -3752,6 +3788,10 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       return items.reduce((acc, item) => (acc.indexOf(item) < 0 ? acc.concat(item) : acc), []);
     },
     generateFilename: (url, responseHeaders = "") => {
+      try {
+        const fnParam = new URL(url).searchParams.get("fn");
+        if (fnParam) return decodeURIComponent(fnParam.replace(/\+/g, " "));
+      } catch (_) {}
       let basename;
       let dispositionMatch;
 
@@ -3765,7 +3805,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
 
       if (url.includes("pixeldrain.com")) {
         basename = h.basename(url.split("?")[0]);
-      } else if (url.includes("https://simpcity.su/attachments/")) {
+      } else if (/\/attachments\//i.test(url)) {
         basename = h.basename(url).replace(/(.*)-(.{3,4})\.\d*$/i, "$1.$2");
       } else if (url.includes("kemono.su")) {
         basename = new URL(url).searchParams.get("f") || h.basename(url);
@@ -3917,7 +3957,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
             if (i.tagName === "BLOCKQUOTE" && i.querySelector(".bbCodeBlock-title")) i.remove();
             else if (i.tagName !== "BLOCKQUOTE") i.remove();
           });
-        [...messageContentClone.querySelectorAll('.contentRow-header > a[href^="https://simpcity.su/threads"]')]
+        [...messageContentClone.querySelectorAll('.contentRow-header > a[href*="/threads"]')]
           .map((a) => a.parentNode.parentNode.parentNode.parentNode).forEach((i) => i.remove());
 
         const spoilers = [...messageContentClone.querySelectorAll(".bbCodeBlock--spoiler > .bbCodeBlock-content"), ...messageContentClone.querySelectorAll(".bbCodeInlineSpoiler")]
@@ -4193,7 +4233,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
   let processing = [];
 
   const hosts = [
-    ["Simpcity:Attachments", [/(\/attachments\/|\/data\/video\/)/]],
+    ["Forum:Attachments", [/(\/attachments\/|\/data\/video\/)/]],
     ["Coomer:Profiles", [/coomer.su\/[~an@._-]+\/user/]],
     ["Coomer:image", [/(\w+\.)?coomer.su\/(data|thumbnail)/]],
     [
@@ -4354,7 +4394,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         }
         try {
           const signed = await lmTurboSignUrlWithTimeout(id, url, null);
-          if (signed) return { url: signed, referer: url };
+          if (signed) return { url: signed, referer: url, turboId: id };
         } catch (_) {}
         try {
           const { dom } = await http.get(url, {}, { Referer: url });
@@ -4381,7 +4421,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         const embedUrl = `${origin}/embed/${id}`;
         try {
           const signed = await lmTurboSignUrlWithTimeout(id, embedUrl, null);
-          if (signed) return { url: signed, referer: embedUrl };
+          if (signed) return { url: signed, referer: embedUrl, turboId: id };
         } catch (_) {}
         try {
           const { dom } = await http.get(embedUrl, {}, { Referer: embedUrl });
@@ -4429,7 +4469,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
                 if (srcEl) signed = new URL(srcEl, embedUrl).toString();
               } catch (_) {}
             }
-            resolved.push({ url: signed || `${origin}/d/${id}`, referer: embedUrl });
+            resolved.push({ url: signed || `${origin}/d/${id}`, referer: embedUrl, turboId: id });
           }
           return { dom, source, folderName: dom?.querySelector("title")?.textContent?.trim() || "Turbo Album", resolved };
         } catch (_) {
@@ -5132,7 +5172,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       }
     ],
     [
-      [/(\/attachments\/|\/data\/video\/)/], async (url) => url.startsWith("http") ? url : `https://simpcity.su${url}`
+      [/(\/attachments\/|\/data\/video\/)/], async (url) => url.startsWith("http") ? url : `${window.location.origin}${url}`
     ],
     [
       [/(thumbs|images)(\d+)?.imgbox.com\//, /:!imgbox.com\/g\//], (url) => url.replace(/_t\./gi, "_o.").replace(/thumbs/i, "images")
@@ -5229,7 +5269,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
               if (h.isNullOrUndef(r)) continue;
 
               const addResolved = (url, folderName) => {
-                const item = h.isObject(url) ? { ...url, host, original: resource } : { url, host, original: resource, folderName };
+                const item = h.isObject(url) ? { ...url, host, original: resource, folderName: url.folderName || folderName } : { url, host, original: resource, folderName };
                 allResolved.push(item);
                 if (statusLabel) log.post.info(postId, `::Resolved::: ${item.url}`, postNumber);
               };
@@ -5298,62 +5338,115 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
 
     // v6.3.1: removed TDZ self-shadowing `const isFF = isFF;` (uses script-scope isFF)
 
+    let successful = 0;
+    let failedCount = 0;
     if (!postSettings.skipDownload) {
       const resources = resolved.filter((r) => r.url);
       /* v6.3.6 (r18 R18-F04): normalize FIRST, then allocate a unique final
-       * in-zip path. The old order deduped the RAW basename BEFORE the
-       * whole-path sanitizer collapsed distinct names onto one output
-       * key (café.jpg + cafè.jpg → both caf_.jpg) — and JSZip's same-name
-       * file() write REPLACES the earlier entry, so reopening the archive
-       * yielded one file where two were downloaded. The path is now
-       * sanitized per-SEGMENT (the `/` folder separator the !flatten
-       * branch adds SURVIVES — the old whole-path class ate it, destroying
-       * the in-zip folder structure flatten:false promises), deduped on
-       * the FINAL path key, and log.txt/links.txt are reserved up front so
-       * the generated artifacts can never replace downloaded bytes. */
-      const sanitizeSegment = (s) => String(s).replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, '_');
+       * in-zip path. Sanitized per-SEGMENT so !flatten folder separators survive,
+       * deduped on the FINAL path key, with log.txt/links.txt reserved up front. */
       const usedPaths = new Set();
       if (postSettings.generateLog) usedPaths.add('log.txt');
       if (postSettings.generateLinks) usedPaths.add('links.txt');
-      const downloadPromises = resources.map(({ url, host, original, folderName }) => new Promise(async (resolve) => {
-        const ellipsedUrl = h.limit(url, 60);
-        try {
-          const response = await h.http.gm_promise({
-            method: 'GET',
-            url,
-            headers: { Referer: original },
-            responseType: "blob",
-            onprogress: (e) => {
-              h.ui.setText(statusLabel, `${completed}/${totalDownloadable} | ${h.prettyBytes(e.loaded)} / ${e.total ? h.prettyBytes(e.total) : '?'} | ${ellipsedUrl}`);
-              if (e.total > 0) h.ui.setElProps(filePB, { width: `${(e.loaded / e.total) * 100}%` });
-            }
-          });
 
-          let fn = sanitizeSegment(h.generateFilename(url, response.responseHeaders));
-          if (!postSettings.flatten && folderName) fn = `${folderName.split('/').map(sanitizeSegment).join('/')}/${fn}`;
-          const originalFn = fn;
-          let count = 2;
-          while (usedPaths.has(fn)) {
-            const ext = h.ext(originalFn);
-            fn = `${h.fnNoExt(originalFn)} (${count++})${ext ? '.' + ext : ''}`;
+      const fetchResourceBlob = async (resItem) => {
+        let activeUrl = resItem.url;
+        const activeReferer = resItem.referer || resItem.original || (typeof location !== "undefined" ? location.origin : activeUrl);
+        const ellipsedUrl = h.limit(activeUrl, 60);
+        const doFetch = (targetUrl) => h.http.gm_promise({
+          method: 'GET',
+          url: targetUrl,
+          headers: { Referer: activeReferer },
+          responseType: "blob",
+          timeout: 180000,
+          onprogress: (e) => {
+            h.ui.setText(statusLabel, `${completed}/${totalDownloadable} | ${h.prettyBytes(e.loaded)} / ${e.total ? h.prettyBytes(e.total) : '?'} | ${ellipsedUrl}`);
+            if (e.total > 0) h.ui.setElProps(filePB, { width: `${(e.loaded / e.total) * 100}%` });
           }
-          usedPaths.add(fn);
-
-          if (isFF || postSettings.zipped) {
-            zip.file(fn, response.response);
-          } else {
-            const blobUrl = URL.createObjectURL(response.response);
-            GM_download({ url: blobUrl, name: `${threadTitle.replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, '_')}/${fn}`, onload: () => URL.revokeObjectURL(blobUrl) });
+        });
+        let response = await doFetch(activeUrl);
+        let status = response && typeof response.status === "number" ? response.status : 0;
+        if ((status === 403 || status === 410) && resItem.turboId) {
+          const resigned = await lmTurboSignUrlWithTimeout(resItem.turboId, activeReferer, null);
+          if (resigned) {
+            activeUrl = resigned;
+            response = await doFetch(activeUrl);
+            status = response && typeof response.status === "number" ? response.status : 0;
           }
-        } catch (error) {
-          log.post.error(postId, `Failed to download ${url}: ${error}`, postNumber);
-        } finally {
-          completed++;
-          h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
-          resolve();
         }
-      }));
-      await Promise.all(downloadPromises);
+        return { response, status, activeUrl };
+      };
+
+      const isTurboBatch = resources.some((r) => r.turboId || /(?:turbo\.cr|turbocdn\.st|saint2\.)/i.test(String(r.url || "")));
+      const maxConc = isTurboBatch ? 1 : 3;
+      let cursor = 0;
+
+      const worker = async () => {
+        while (cursor < resources.length) {
+          const resItem = resources[cursor++];
+          let { url } = resItem;
+          const { folderName } = resItem;
+          try {
+            const { response, status, activeUrl } = await fetchResourceBlob(resItem);
+            url = activeUrl;
+            const respMime = (response && response.responseHeaders ? (response.responseHeaders.match(/^content-type:\s*([^\r\n;]+)/im)?.[1] || "") : "").toLowerCase();
+            if (status < 200 || status >= 300 || respMime.includes("text/html") || !response.response) {
+              throw new Error(`HTTP ${status || "ERR"}${respMime ? ` (${respMime})` : ""}`);
+            }
+
+            let fn = sanitizeSegment(h.generateFilename(url, response.responseHeaders));
+            if (!postSettings.flatten && folderName) fn = `${folderName.split('/').map(sanitizeSegment).join('/')}/${fn}`;
+            const originalFn = fn;
+            let count = 2;
+            while (usedPaths.has(fn)) {
+              const ext = h.ext(originalFn);
+              fn = `${h.fnNoExt(originalFn)} (${count++})${ext ? '.' + ext : ''}`;
+            }
+            usedPaths.add(fn);
+
+            if (isFF || postSettings.zipped) {
+              zip.file(fn, response.response);
+            } else {
+              const blobUrl = URL.createObjectURL(response.response);
+              const fallbackSave = () => {
+                try {
+                  const a = document.createElement("a");
+                  a.href = blobUrl;
+                  a.download = fn.split("/").pop() || fn;
+                  a.rel = "noopener";
+                  a.style.display = "none";
+                  (document.body || document.documentElement).appendChild(a);
+                  a.click();
+                  a.remove();
+                  setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 60000);
+                } catch (_) {
+                  if (typeof saveAs === "function") try { saveAs(response.response, fn.split("/").pop() || fn); } catch (__) {}
+                  try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+                }
+              };
+              try {
+                GM_download({
+                  url: blobUrl,
+                  name: `${threadTitle.replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, '_')}/${fn}`,
+                  onload: () => URL.revokeObjectURL(blobUrl),
+                  onerror: () => fallbackSave(),
+                });
+              } catch (_) {
+                fallbackSave();
+              }
+            }
+            successful++;
+          } catch (error) {
+            failedCount++;
+            log.post.error(postId, `Failed to download ${url}: ${error}`, postNumber);
+          } finally {
+            completed++;
+            h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: Math.min(maxConc, resources.length) }, () => worker()));
 
     } else {
       log.post.info(postId, "::Skipping download as per settings::", postNumber);
@@ -5369,18 +5462,19 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
 
       const zipFileCount = Object.keys(zip.files).length;
       if (zipFileCount > 0) {
-        let blob = await zip.generateAsync({ type: "blob" });
-        if (isFF || postSettings.zipped) {
-          saveAs(blob, filename);
-        } else if (!postSettings.zipped) { // for generated files when not zipping main download
-          const blobUrl = URL.createObjectURL(blob);
-          GM_download({ url: blobUrl, name: `${title}/#${postNumber}/generated.zip`, onload: () => URL.revokeObjectURL(blobUrl) });
-        }
+        const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+        const targetZipName = (isFF || postSettings.zipped) ? filename : `${title} #${postNumber} - generated.zip`;
+        const safeZipName = String(targetZipName).replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, "_").trim() || `post-${postNumber}.zip`;
+        triggerBlobDownload(blob, safeZipName, (err) => log.post.error(postId, `Zip save failed: ${err && err.message ? err.message : err}`, postNumber));
       }
     }
 
     setProcessing(false, postId);
-    h.ui.setText(statusLabel, `Download for post #${postNumber} complete!`);
+    if (!postSettings.skipDownload && successful === 0 && failedCount > 0) {
+      h.ui.setText(statusLabel, `Download for post #${postNumber} failed (${failedCount}/${totalDownloadable} failed).`);
+    } else {
+      h.ui.setText(statusLabel, `Download for post #${postNumber} complete (${successful}/${totalDownloadable}${failedCount ? `, ${failedCount} failed` : ""})!`);
+    }
     h.ui.setElProps(statusLabel, { color: "#67E8F9" }); // Use setElProps to set style
     postDownloadCallbacks?.onComplete?.(totalDownloadable, completed);
   };
@@ -5848,10 +5942,10 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         if (h.isNullOrUndef(r)) return [];
         const normalizeItem = (item) => {
           if (h.isObject(item) && item.url) {
-            return { url: item.url, original: resourceUrl, referer: item.referer || resourceUrl };
+            return { url: item.url, original: resourceUrl, referer: item.referer || resourceUrl, turboId: item.turboId || null };
           }
           if (typeof item === "string") {
-            return { url: item, original: resourceUrl, referer: resourceUrl };
+            return { url: item, original: resourceUrl, referer: resourceUrl, turboId: null };
           }
           return null;
         };
@@ -5879,10 +5973,36 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
           url: item.url,
           originalUrl: item.original,
           referer: item.referer || entry.referer || (typeof location !== "undefined" ? location.origin : ""),
+          turboId: item.turboId || entry.turboId || null,
         });
       }
     }
     return out;
+  }
+
+  const sanitizeSegment = (s) => String(s).replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, "_");
+
+  function triggerBlobDownload(blob, filename, onError) {
+    const safeName = String(filename || "download.bin").replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, "_").trim() || "download.bin";
+    try {
+      const objUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = objUrl;
+      a.download = safeName;
+      a.rel = "noopener";
+      a.style.display = "none";
+      (document.body || document.documentElement).appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 60000);
+      return true;
+    } catch (err) {
+      if (typeof saveAs === "function") {
+        try { saveAs(blob, safeName); return true; } catch (fsErr) { if (onError) onError(fsErr); return false; }
+      }
+      if (onError) onError(err);
+      return false;
+    }
   }
 
   function extractDownloadFilename(url, responseHeaders = "") {
@@ -5894,6 +6014,31 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     return sanitizeSegment(h.generateFilename(url, responseHeaders));
   }
 
+  async function fetchResolvedItemBlob(item) {
+    let activeUrl = item.url;
+    const activeReferer = item.referer || (typeof location !== "undefined" ? location.origin : activeUrl);
+    const doFetch = (u) => h.http.gm_promise({
+      method: "GET",
+      url: u,
+      responseType: "blob",
+      headers: { Referer: activeReferer },
+      timeout: 180000,
+    });
+    let resp = await doFetch(activeUrl);
+    if (resp && (resp.status === 403 || resp.status === 410) && item.turboId) {
+      const resigned = await lmTurboSignUrlWithTimeout(item.turboId, activeReferer, null);
+      if (resigned) {
+        activeUrl = resigned;
+        resp = await doFetch(activeUrl);
+      }
+    }
+    const respMime = (resp && resp.responseHeaders ? (resp.responseHeaders.match(/^content-type:\s*([^\r\n;]+)/im)?.[1] || "") : "").toLowerCase();
+    if (!resp || resp.status < 200 || resp.status >= 300 || respMime.includes("text/html") || !resp.response) {
+      return null;
+    }
+    return { resp, activeUrl };
+  }
+
   async function downloadResolvedEntries(entries, onProgress) {
     const resolved = await resolveEntries(entries);
     const total = resolved.length;
@@ -5903,34 +6048,11 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       const item = resolved[i];
       if (typeof onProgress === "function") onProgress(`Ψ Downloading ${i + 1}/${total}…`);
       try {
-        const resp = await h.http.gm_promise({
-          method: "GET",
-          url: item.url,
-          responseType: "blob",
-          headers: { Referer: item.referer || (typeof location !== "undefined" ? location.origin : item.url) },
-          timeout: 120000,
-        });
-        if (!resp || resp.status < 200 || resp.status >= 300 || !resp.response) {
-          failed++;
-          continue;
-        }
-        const filename = extractDownloadFilename(item.url, resp.responseHeaders || "") || `download-${i + 1}`;
-        const blobUrl = URL.createObjectURL(resp.response);
-        try {
-          if (typeof saveAs === "function") {
-            saveAs(resp.response, filename);
-          } else {
-            const a = document.createElement("a");
-            a.href = blobUrl;
-            a.download = filename;
-            (document.body || document.documentElement).appendChild(a);
-            a.click();
-            a.remove();
-          }
-          ok++;
-        } finally {
-          setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
-        }
+        const fetched = await fetchResolvedItemBlob(item);
+        if (!fetched) { failed++; continue; }
+        const filename = extractDownloadFilename(fetched.activeUrl, fetched.resp.responseHeaders || "") || `download-${i + 1}`;
+        if (triggerBlobDownload(fetched.resp.response, filename)) ok++;
+        else failed++;
       } catch (err) {
         console.warn("[LinkMasterΨ] direct download failed:", item.url, err);
         failed++;
@@ -5939,7 +6061,47 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     return { total, ok, failed };
   }
 
-  return { boot, renderForumPanel, renderCheckSection, renderSettingsSection, resolveUrl, resolveEntries, downloadResolvedEntries };
+  async function downloadResolvedEntriesAsZip(entries, onProgress) {
+    if (typeof JSZip !== "function") throw new Error("JSZip unavailable");
+    const resolved = await resolveEntries(entries);
+    const total = resolved.length;
+    const zip = new JSZip();
+    const usedNames = new Set();
+    let ok = 0;
+    let failed = 0;
+    for (let i = 0; i < total; i++) {
+      const item = resolved[i];
+      if (typeof onProgress === "function") onProgress(`Ψ Zipping ${i + 1}/${total}…`);
+      try {
+        const fetched = await fetchResolvedItemBlob(item);
+        if (!fetched) { failed++; continue; }
+        let fn = extractDownloadFilename(fetched.activeUrl, fetched.resp.responseHeaders || "") || `file-${i + 1}`;
+        const origFn = fn;
+        let dup = 2;
+        while (usedNames.has(fn)) {
+          const ext = h.ext(origFn);
+          fn = `${h.fnNoExt(origFn)} (${dup++})${ext ? "." + ext : ""}`;
+        }
+        usedNames.add(fn);
+        zip.file(fn, fetched.resp.response);
+        ok++;
+      } catch (err) {
+        console.warn("[LinkMasterΨ] zip item download failed:", item.url, err);
+        failed++;
+      }
+    }
+    let zipName = "";
+    if (ok > 0) {
+      if (typeof onProgress === "function") onProgress("Ψ Packaging ZIP…");
+      const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+      const ts = new Date().toISOString().replace(/[:.]/g, "-");
+      zipName = `linkmaster-batch-${ts}.zip`;
+      triggerBlobDownload(blob, zipName);
+    }
+    return { total, ok, failed, zipName };
+  }
+
+  return { boot, renderForumPanel, renderCheckSection, renderSettingsSection, resolveUrl, resolveEntries, downloadResolvedEntries, downloadResolvedEntriesAsZip };
   })();
 
   ForumEngine.boot();

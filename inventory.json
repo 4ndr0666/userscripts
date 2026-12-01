@@ -418,12 +418,12 @@
   {
    "file": "4ndr0tools - ChatGPT++.user.js",
    "name": "4ndr0tools - ChatGPT++",
-   "version": "1.8.3",
+   "version": "1.9.0",
    "description": "Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.",
    "family": "sovereign platforms",
-   "sha256": "150d6818aed1ac7b26515223e196eb1cdf93970fa8d247cc9e07724a9eab0615",
-   "lines": 1860,
-   "bytes": 89141,
+   "sha256": "074a0c0271fbf66f18340228b070fda92329c2bb82cd28c496155dd2bcc09141",
+   "lines": 1961,
+   "bytes": 93779,
    "matches": [
     "https://chatgpt.com/*"
    ],
@@ -550,12 +550,12 @@
   {
    "file": "4ndr0tools - Forums++.user.js",
    "name": "4ndr0tools - Forums++",
-   "version": "1.14.2",
+   "version": "1.14.4",
    "description": "Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.",
    "family": "forums",
-   "sha256": "89a7be4e12c805bff1ae6ce62fa72e87638d7960e2163944675728fc32e7f486",
-   "lines": 8742,
-   "bytes": 427219,
+   "sha256": "b5f9562606340352cf8175481f17e479b946e608b036937dc34d483a4dfe44c2",
+   "lines": 8748,
+   "bytes": 426522,
    "matches": [
     "https://simpcity.cr/threads/*",
     "https://simpcity.is/threads/*",
@@ -563,6 +563,7 @@
     "https://simpcity.hk/threads/*",
     "https://simpcity.rs/threads/*",
     "https://simpcity.ax/threads/*",
+    "https://forums.socialmediagirls.com/threads/*",
     "https://gofile.io/*",
     "https://goonbox.cr/*",
     "https://*.goonbox.cr/*"
@@ -588,6 +589,9 @@
    ],
    "connects": [
     "self",
+    "forums.socialmediagirls.com",
+    "socialmediagirls.com",
+    "*",
     "coomer.su",
     "coomer.st",
     "kemono.su",
@@ -946,12 +950,12 @@
   {
    "file": "4ndr0tools - LinkMasterΨ.user.js",
    "name": "4ndr0tools - LinkMasterΨ",
-   "version": "6.5.0",
+   "version": "6.5.2",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "689a68a4dcd67f17d7fc267bad5352a13e481b8b84b859c451f2880ad0041f0d",
-   "lines": 5964,
-   "bytes": 299842,
+   "sha256": "27ca7f46c36923515fbe0da2cb7e008bd4bb5e193cdf3d6de63d27b09225af15",
+   "lines": 6126,
+   "bytes": 307223,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -1647,7 +1651,7 @@
    ]
   },
   {
-   "domain": "simpcity.cr",
+   "domain": "forums.socialmediagirls.com",
    "count": 3,
    "scripts": [
     "4ndr0tools - Confirmation Bypass",
@@ -1656,11 +1660,12 @@
    ]
   },
   {
-   "domain": "forums.socialmediagirls.com",
-   "count": 2,
+   "domain": "simpcity.cr",
+   "count": 3,
    "scripts": [
     "4ndr0tools - Confirmation Bypass",
-    "4ndr0tools - Forum Link Xtractor"
+    "4ndr0tools - Forum Link Xtractor",
+    "4ndr0tools - Forums++"
    ]
   },
   {
@@ -1709,5 +1714,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "57aad5127310653303b1cb1b7036642f8b4c2c248835fce96eb3ad336ff3cdeb"
+ "digest": "1440559677a12f1307911d360794b9af831e2506b24c406e94159fd36b04e926"
 }
