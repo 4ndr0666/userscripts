@@ -1,0 +1,1713 @@
+{
+ "scripts": [
+  {
+   "file": "4ndr0tools - 4ndr0purge.user.js",
+   "name": "4ndr0tools - 4ndr0Purge",
+   "version": "1.0.2",
+   "description": "Universal one-click session reset. Nukes Cookies, Storage, IDB, and SW on ANY site.",
+   "family": "privacy & security",
+   "sha256": "7289852e24d728141dbdfc5c7095ead4b4fa294dcad3141965412c20ab48d3e8",
+   "lines": 305,
+   "bytes": 13308,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand",
+    "GM_addStyle"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%204ndr0purge.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%204ndr0purge.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - 4ndr0serviceguard Companion.user.js",
+   "name": "4ndr0tools - 4ndr0serviceguard Companion",
+   "version": "7.4.3",
+   "description": "Stealth Service Worker / WebSocket / SharedWorker firewall companion for the 4ndr0serviceguard extension. Default-deny with a three-way action model: AUTHORIZE (real), SPOOF (pacified live-looking socket) or DENY (native-faithful failure). Whitelist authorizes, spooflist auto-spoofs silently, the blacklist is an absolute prohibition. Defers to the extension's Gatekeeper whenever the extension is present — and routes list edits to it through the extension's confirm bar. v7.4.0: survives sandboxed frames (opaque origins) — privileged APIs are captured defensively and the WebSocket gate still arms there. v7.4.1: harness/doc alignment with the post-release rename + the 2026-10-12 console-debrief classification (no behavior change).",
+   "family": "privacy & security",
+   "sha256": "05f1969cfa300bb150cf9337b21b3e7a761d41b47b836b84ac43795effc90607",
+   "lines": 1327,
+   "bytes": 57126,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "unsafeWindow",
+    "GM_setValue",
+    "GM_getValue",
+    "GM_registerMenuCommand",
+    "GM_notification"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%204ndr0serviceguard%20Companion.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%204ndr0serviceguard%20Companion.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Akasha Silence.user.js",
+   "name": "4ndr0tools - Akasha Silence",
+   "version": "5.2.6",
+   "description": "Unified counter-surveillance defense layer with a three-stage strictness valve (full / core / off via Ctrl+Alt+Shift+K). Three-way consolidation of Anti-detection + Counter-surveillance + Anti-telemetry (ICC): anti-analysis script neutralization, telemetry sinkholing (fetch/XHR/beacon/WebSocket), WebRTC blinding, session-stable fingerprint spoofing (hardware/canvas/WebGL/audio), identifier poisoning, Google link-tracking sanitization and hostile-UI countermeasures.",
+   "family": "privacy & security",
+   "sha256": "358e2405fe9c0d3dc595be85737d85c8042f999c6bea7b4efecb7afbb1717c6a",
+   "lines": 2223,
+   "bytes": 122427,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "none"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Akasha%20Silence.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Akasha%20Silence.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - AlwaysNewWindow.user.js",
+   "name": "4ndr0tools - AlwaysNewWindow",
+   "version": "1.0.3",
+   "description": "Open all links into new windows (optional force mode), auto-expand collapsed content, hide banners and consent overlays, neon-glow overlay scrollbar, and right-click scroll-to-top/bottom.",
+   "family": "ux utilities",
+   "sha256": "fa61c1f919700c056751ef21e97fcc5d5c3e28040adf182c0c4aabc5b200ca9d",
+   "lines": 1643,
+   "bytes": 75683,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_registerMenuCommand",
+    "GM_unregisterMenuCommand",
+    "GM_getValue",
+    "GM_setValue",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20AlwaysNewWindow.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20AlwaysNewWindow.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - AutoTranslate.user.js",
+   "name": "4ndr0tools - AutoTranslate",
+   "version": "6.0.0",
+   "description": "Automatically translates any non-English page into English via translate.goog redirect — layered metadata + text language detection, SPA route watching, session back-loop guard, Ψ glass console. No broken Element API. No cookies. No banners.",
+   "family": "ux utilities",
+   "sha256": "d463859caa24a822b08918846d3df4f3214b729c3a88b49329cdab9230b86a1c",
+   "lines": 1477,
+   "bytes": 65643,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [
+    "*://translate.google.com/*",
+    "*://translate.googleapis.com/*"
+   ],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_deleteValue",
+    "GM_addStyle",
+    "GM_registerMenuCommand",
+    "GM_unregisterMenuCommand"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20AutoTranslate.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20AutoTranslate.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Blob2URL.user.js",
+   "name": "4ndr0tools - Blob2URL",
+   "version": "7.3.1",
+   "description": "Universal blob exfiltration, universal media URL sniffer + wire capture + URL vault (Alt+Shift+V), interactive asset sniffing, CSP/CORS bypass.",
+   "family": "media & links",
+   "sha256": "0f7712ddf72b54a6f24c0e5919cc9955514f6ed39917b4d5f0155aa24d3023dc",
+   "lines": 2468,
+   "bytes": 143950,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addStyle",
+    "GM_registerMenuCommand",
+    "GM_setClipboard",
+    "GM_xmlhttpRequest",
+    "GM_download"
+   ],
+   "requires": [],
+   "connects": [
+    "*"
+   ],
+   "runAt": null,
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Blob2URL.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Blob2URL.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Bunkr++.user.js",
+   "name": "4ndr0tools - Bunkr++",
+   "version": "7.8.0",
+   "description": "Direct URL routing, auto-sort, hide visited, bypass dl gateway, bulk download, m3u8/CDN URL aggregation (page-context net-hook + per-item stream glyphs + album-wide STREAMS aggregation), broken-link repair, power-user hotkeys, LinkMaster-grade m3u8 stream resolution with gateway fallback, MPV dispatch (URI/bridge), web-archive dead-CDN resurrection (archive.org / archive.is), captcha-aware transport retry",
+   "family": "media & links",
+   "sha256": "d69bcd34e2e6503f85f00b196d6746b2e398ac10b6238902c4be6d5c57ef3c8f",
+   "lines": 5241,
+   "bytes": 278992,
+   "matches": [],
+   "includes": [
+    "/^[^:]*?:\\/\\/bunkr{1,3}\\.[^/]*?\\/.*?$/",
+    "/^[^:]*?:\\/\\/[^/]*?\\.bunkr{1,3}\\.[^/]*?\\/.*?$/",
+    "/^[^:]*?:\\/\\/bunker\\.[^/]*?\\/.*?$/",
+    "/^[^:]*?:\\/\\/[^/]*?\\.bunker\\.[^/]*?\\/.*?$/"
+   ],
+   "excludes": [],
+   "grants": [
+    "GM_xmlhttpRequest",
+    "GM_setValue",
+    "GM_getValue",
+    "GM_addStyle",
+    "GM_registerMenuCommand",
+    "GM_setClipboard",
+    "GM_download",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [
+    "*",
+    "127.0.0.1"
+   ],
+   "runAt": "document-start",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Bunkr++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Bunkr++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - BypassPaywalls.user.js",
+   "name": "4ndr0tools - Bypass Paywalls",
+   "version": "0.1.9",
+   "description": "A way to bypass paywalls for popular news sites",
+   "family": "privacy & security",
+   "sha256": "3853f421efd534fc9f61bf998e0d7dde3de64569422e11f0acda9c2966144c82",
+   "lines": 1112,
+   "bytes": 57824,
+   "matches": [
+    "*://404media.co/*",
+    "*://*.adweek.com/*",
+    "*://*.ad.nl/*",
+    "*://*.americanbanker.com/*",
+    "*://*.ambito.com/*",
+    "*://*.baltimoresun.com/*",
+    "*://*.barrons.com/*",
+    "*://*.bloombergquint.com/*",
+    "*://*.bloomberg.com/*",
+    "*://*.bndestem.nl/*",
+    "*://*.bostonglobe.com/*",
+    "*://*.bd.nl/*",
+    "*://*.brisbanetimes.com.au/*",
+    "*://*.businessinsider.com/*",
+    "*://*.caixinglobal.com/*",
+    "*://*.centralwesterndaily.com.au/*",
+    "*://*.acs.org/*",
+    "*://*.chicagotribune.com/*",
+    "*://*.corriere.it/*",
+    "*://*.chicagobusiness.com/*",
+    "*://*.dailypress.com/*",
+    "*://*.gelderlander.nl/*",
+    "*://*.groene.nl/*",
+    "*://*.destentor.nl/*",
+    "*://*.speld.nl/*",
+    "*://*.tijd.be/*",
+    "*://*.volkskrant.nl/*",
+    "*://*.demorgen.be/*",
+    "*://*.denverpost.com/*",
+    "*://*.df.cl/*",
+    "*://*.editorialedomani.it/*",
+    "*://*.dynamed.com/*",
+    "*://*.ed.nl/*",
+    "*://*.elmercurio.com/*",
+    "*://*.elpais.com/*",
+    "*://*.elperiodico.com/*",
+    "*://*.elu24.ee/*",
+    "*://*.britannica.com/*",
+    "*://*.estadao.com.br/*",
+    "*://*.examiner.com.au/*",
+    "*://*.expansion.com/*",
+    "*://*.fnlondon.com/*",
+    "*://*.financialpost.com/*",
+    "*://*.ft.com/*",
+    "*://*.firstthings.com/*",
+    "*://*.foreignpolicy.com/*",
+    "*://*.fortune.com/*",
+    "*://*.genomeweb.com/*",
+    "*://*.glassdoor.com/*",
+    "*://*.globes.co.il/*",
+    "*://*.grubstreet.com/*",
+    "*://*.haaretz.co.il/*",
+    "*://*.haaretz.com/*",
+    "*://*.handelsblatt.com/*",
+    "*://*.harpers.org/*",
+    "*://*.courant.com/*",
+    "*://*.hbr.org/*",
+    "*://*.heraldsun.com.au/*",
+    "*://*.fd.nl/*",
+    "*://*.historyextra.com/*",
+    "*://*.humo.be/*",
+    "*://*.ilmanifesto.it/*",
+    "*://*.inc.com/*",
+    "*://*.interest.co.nz/*",
+    "*://*.investorschronicle.co.uk/*",
+    "*://*.lecho.be/*",
+    "*://*.labusinessjournal.com/*",
+    "*://*.lanacion.com.ar/*",
+    "*://*.repubblica.it/*",
+    "*://*.lastampa.it/*",
+    "*://*.latercera.com/*",
+    "*://*.lavoixdunord.fr/*",
+    "*://*.ledevoir.com/*",
+    "*://*.leparisien.fr/*",
+    "*://*.lesechos.fr/*",
+    "*://*.loebclassics.com/*",
+    "*://*.lrb.co.uk/*",
+    "*://*.latimes.com/*",
+    "*://*.mit.edu/*",
+    "*://*.technologyreview.com/*",
+    "*://*.medium.com/*",
+    "*://*.medscape.com/*",
+    "*://*.mexiconewsdaily.com/*",
+    "*://*.mv-voice.com/*",
+    "*://*.nationalgeographic.com/*",
+    "*://*.nydailynews.com/*",
+    "*://*.nrc.nl/*",
+    "*://*.ntnews.com.au/*",
+    "*://*.nationalpost.com/*",
+    "*://*.nzz.ch/*",
+    "*://*.nymag.com/*",
+    "*://*.nzherald.co.nz/*",
+    "*://*.ocregister.com/*",
+    "*://*.orlandosentinel.com/*",
+    "*://*.pzc.nl/*",
+    "*://*.paloaltoonline.com/*",
+    "*://*.parool.nl/*",
+    "*://*.postimees.ee/*",
+    "*://*.qz.com/*",
+    "*://*.quora.com/*",
+    "*://*.gelocal.it/*",
+    "*://*.republic.ru/*",
+    "*://*.reuters.com/*",
+    "*://*.sandiegouniontribune.com/*",
+    "*://*.sfchronicle.com/*",
+    "*://*.scientificamerican.com/*",
+    "*://*.seekingalpha.com/*",
+    "*://*.slate.com/*",
+    "*://*.sofrep.com/*",
+    "*://*.statista.com/*",
+    "*://*.startribune.com/*",
+    "*://*.stuff.co.nz/*",
+    "*://*.sun-sentinel.com/*",
+    "*://*.techinasia.com/*",
+    "*://*.telegraaf.nl/*",
+    "*://*.adelaidenow.com.au/*",
+    "*://*.theadvocate.com.au/*",
+    "*://*.theage.com.au/*",
+    "*://*.the-american-interest.com/*",
+    "*://*.theathletic.com/*",
+    "*://*.theathletic.co.uk/*",
+    "*://*.theatlantic.com/*",
+    "*://*.afr.com/*",
+    "*://*.theaustralian.com.au/*",
+    "*://*.bizjournals.com/*",
+    "*://*.canberratimes.com.au/*",
+    "*://*.thecourier.com.au/*",
+    "*://*.couriermail.com.au/*",
+    "*://*.thecut.com/*",
+    "*://*.dailytelegraph.com.au/*",
+    "*://*.thediplomat.com/*",
+    "*://*.economist.com/*",
+    "*://*.theglobeandmail.com/*",
+    "*://*.theherald.com.au/*",
+    "*://*.thehindu.com/*",
+    "*://*.irishtimes.com/*",
+    "*://*.kansascity.com/*",
+    "*://*.mercurynews.com/*",
+    "*://*.themercury.com.au/*",
+    "*://*.mcall.com/*",
+    "*://*.thenation.com/*",
+    "*://*.thenational.scot/*",
+    "*://*.newstatesman.com/*",
+    "*://*.nytimes.com/*",
+    "*://*.newyorker.com/*",
+    "*://*.news-gazette.com/*",
+    "*://*.theolivepress.es/*",
+    "*://*.inquirer.com/*",
+    "*://*.thesaturdaypaper.com.au/*",
+    "*://*.seattletimes.com/*",
+    "*://*.spectator.com.au/*",
+    "*://*.spectator.co.uk/*",
+    "*://*.smh.com.au/*",
+    "*://*.telegraph.co.uk/*",
+    "*://*.thestar.com/*",
+    "*://*.wsj.com/*",
+    "*://*.washingtonpost.com/*",
+    "*://*.thewrap.com/*",
+    "*://*.themarker.com/*",
+    "*://*.the-tls.co.uk/*",
+    "*://*.towardsdatascience.com/*",
+    "*://*.trouw.nl/*",
+    "*://*.tubantia.nl/*",
+    "*://*.vanityfair.com/*",
+    "*://*.vn.nl/*",
+    "*://*.vulture.com/*",
+    "*://*.journalnow.com/*",
+    "*://*.wired.com/*",
+    "*://*.worldpoliticsreview.com/*",
+    "*://*.zeit.de/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "none"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-end",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20BypassPaywalls.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20BypassPaywalls.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - ChatGPT++.user.js",
+   "name": "4ndr0tools - ChatGPT++",
+   "version": "1.8.3",
+   "description": "Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.",
+   "family": "sovereign platforms",
+   "sha256": "150d6818aed1ac7b26515223e196eb1cdf93970fa8d247cc9e07724a9eab0615",
+   "lines": 1860,
+   "bytes": 89141,
+   "matches": [
+    "https://chatgpt.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "none"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-idle",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ChatGPT++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ChatGPT++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Confirmation Bypass.user.js",
+   "name": "4ndr0tools - Confirmation Bypass",
+   "version": "4.1.8",
+   "description": "Reveals forum invisi-text, view all replies, rewrite redirect links. Download Gate: bypass all confirmation pages on all sites, glass overlay copy/download URL (incl. vidara embeds on xcandid), auto-solve Altcha, auto-click download. Turbo: embed routing, upload injector. Util: external link safety, right-click scrollbar to top.",
+   "family": "forums",
+   "sha256": "ff4a0ca44663bc2175be4d5a40dc5eff26b90ce567eddfe8e7062ed6a923d511",
+   "lines": 1598,
+   "bytes": 89035,
+   "matches": [
+    "*://forums.socialmediagirls.com/*",
+    "*://forums.socialmediagirls.com/goto/link-confirmation*",
+    "*://simpcity.cr/*",
+    "*://simpcity.cr/redirect/*",
+    "*://turbo.cr/*",
+    "*://turbo.cr/embed/*",
+    "*://*.xcandid.vip/*",
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addStyle",
+    "GM_xmlhttpRequest"
+   ],
+   "requires": [],
+   "connects": [
+    "socialmediagirls.com",
+    "simpcity.cr"
+   ],
+   "runAt": "document-idle",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Confirmation%20Bypass.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Confirmation%20Bypass.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Filester++.user.js",
+   "name": "4ndr0tools - Filester++",
+   "version": "7.6.3",
+   "description": "Dynamic stream extraction + folder enumeration for any media on Filester.me. Network proxy + glyph injection.",
+   "family": "media & links",
+   "sha256": "a74919a1aae42a232c9144f254f89b45bc326eba5bd479ee3543ddaf50fc9bec",
+   "lines": 1527,
+   "bytes": 85622,
+   "matches": [],
+   "includes": [
+    "/^[^:]*?://filester\\.me/.*?$/",
+    "/^[^:]*?://.*?\\.filester\\.me/.*?$/"
+   ],
+   "excludes": [],
+   "grants": [
+    "GM_addStyle",
+    "GM_registerMenuCommand",
+    "GM_setClipboard"
+   ],
+   "requires": [],
+   "connects": [
+    "u1.filester.me"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Filester++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Filester++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Forum Link Xtractor.user.js",
+   "name": "4ndr0tools - Forum Link Xtractor",
+   "version": "3.2.6",
+   "description": "Link xtractor, Invisitext revealer, and inline post reply viewer.",
+   "family": "forums",
+   "sha256": "9f93b425d7be23b7ee10596ee13630cd5f375322d9481379500776cd8466762a",
+   "lines": 865,
+   "bytes": 44745,
+   "matches": [
+    "*://forums.socialmediagirls.com/*",
+    "*://simpcity.su/*",
+    "*://*.simpcity.su/*",
+    "*://simpcity.cr/*",
+    "*://*.simpcity.cr/*",
+    "*://candidshiny.com/*",
+    "*://*.candidshiny.com/*",
+    "*://start.me/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addStyle",
+    "GM_xmlhttpRequest",
+    "GM_setClipboard",
+    "GM_registerMenuCommand"
+   ],
+   "requires": [],
+   "connects": [
+    "*"
+   ],
+   "runAt": "document-idle",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Forum%20Link%20Xtractor.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Forum%20Link%20Xtractor.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Forums++.user.js",
+   "name": "4ndr0tools - Forums++",
+   "version": "1.14.2",
+   "description": "Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.",
+   "family": "forums",
+   "sha256": "89a7be4e12c805bff1ae6ce62fa72e87638d7960e2163944675728fc32e7f486",
+   "lines": 8742,
+   "bytes": 427219,
+   "matches": [
+    "https://simpcity.cr/threads/*",
+    "https://simpcity.is/threads/*",
+    "https://simpcity.cz/threads/*",
+    "https://simpcity.hk/threads/*",
+    "https://simpcity.rs/threads/*",
+    "https://simpcity.ax/threads/*",
+    "https://gofile.io/*",
+    "https://goonbox.cr/*",
+    "https://*.goonbox.cr/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_xmlhttpRequest",
+    "GM_download",
+    "GM_setValue",
+    "GM_getValue",
+    "GM_addValueChangeListener",
+    "GM_openInTab",
+    "GM_cookie",
+    "GM_deleteValue"
+   ],
+   "requires": [
+    "https://unpkg.com/@popperjs/core@2",
+    "https://unpkg.com/tippy.js@6",
+    "https://unpkg.com/file-saver@2.0.4/dist/FileSaver.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.5/jszip.min.js",
+    "https://raw.githubusercontent.com/geraintluff/sha256/gh-pages/sha256.min.js"
+   ],
+   "connects": [
+    "self",
+    "coomer.su",
+    "coomer.st",
+    "kemono.su",
+    "kemono.cr",
+    "big-taco-1img.bunkr.ru",
+    "i-pizza.bunkr.ru",
+    "bunkr.ac",
+    "bunkr.ax",
+    "bunkr.black",
+    "bunkr.cat",
+    "bunkr.ci",
+    "bunkr.cr",
+    "bunkr.fi",
+    "bunkr.is",
+    "bunkr.lu",
+    "bunkr.lv",
+    "bunkr.bi",
+    "bunkr.cm",
+    "bunkr.at",
+    "bunkr.by",
+    "bunkr.cx",
+    "bunkr.sx",
+    "bunkr.media",
+    "bunkr.nu",
+    "bunkr.red",
+    "bunkr.ru",
+    "bunkr.se",
+    "bunkr.si",
+    "bunkr.su",
+    "bunkr.site",
+    "bunkr.pk",
+    "bunkr.ph",
+    "bunkr.ps",
+    "bunkr.sk",
+    "bunkr.ws",
+    "bunkrr.ru",
+    "bunkrr.su",
+    "bunkrrr.org",
+    "bunkr.org",
+    "bunkrr.org",
+    "bunkr-cache.se",
+    "mlk-bk.cdn.gigachad-cdn.ru",
+    "apidl.bunkr.ru",
+    "get.bunkrr.su",
+    "cdn.cr",
+    "glb-apisign.cdn.cr",
+    "cyberdrop.me",
+    "cyberdrop.cc",
+    "cyberdrop.ch",
+    "cyberdrop.cloud",
+    "cyberdrop.nl",
+    "cyberdrop.to",
+    "cyberdrop.cr",
+    "cyberfile.su",
+    "cyberfile.me",
+    "saint2.su",
+    "saint2.pk",
+    "saint2.cr",
+    "turbo.cr",
+    "turbocdn.st",
+    "redd.it",
+    "i.ibb.co",
+    "ibb.co",
+    "imagebam.com",
+    "jpg.fish",
+    "jpg.fishing",
+    "jpg.pet",
+    "jpeg.pet",
+    "jpg.church",
+    "jpg.su",
+    "jpg.cr",
+    "jpeg.church",
+    "jpeg.fish",
+    "jpeg.fishing",
+    "jpeg.su",
+    "jpeg.cr",
+    "jpg1.su",
+    "jpg2.su",
+    "jpg3.su",
+    "jpg4.su",
+    "jpg5.su",
+    "jpg6.su",
+    "jpg7.cr",
+    "cuckcapital.cr",
+    "selti-delivery.ru",
+    "imgbox.com",
+    "pixhost.to",
+    "pornhub.com",
+    "postimg.cc",
+    "imgvb.com",
+    "pixxxels.cc",
+    "imagevenue.com",
+    "pbs.twimg.com",
+    "pixeldrain.com",
+    "pixeldrain.net",
+    "pixeldra.in",
+    "redgifs.com",
+    "noodlemagazine.com",
+    "spankbang.com",
+    "sb-cd.com",
+    "gofile.io",
+    "phncdn.com",
+    "goonbox.cr",
+    "filester.me",
+    "filester.sh",
+    "filester.si",
+    "filester.gg",
+    "box.com",
+    "boxcloud.com",
+    "give.xxx",
+    "pomf2.lain.la",
+    "onlyfans.com",
+    "yandex.ru",
+    "yandex.com",
+    "yandex.kz"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Forums++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Forums++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Gofile++.user.js",
+   "name": "4ndr0tools - GoFile++",
+   "version": "2.4.0",
+   "description": "Directly batch-download GoFiles with a robust UI. Supports recursive folder scans, direct links, and download managers (Aria2, IDM). Fixing SPA persistence and Sandbox access.",
+   "family": "media & links",
+   "sha256": "1c06274728433dda97b1883e3e345d36cdcd4372d94b96e52973f186aee95f98",
+   "lines": 2397,
+   "bytes": 127652,
+   "matches": [
+    "*://*.gofile.io/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_xmlhttpRequest"
+   ],
+   "requires": [],
+   "connects": [
+    "api.gofile.io",
+    "localhost",
+    "*"
+   ],
+   "runAt": null,
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gofile++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gofile++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - GooglePhotosandDrive++.user.js",
+   "name": "4ndr0tools - GooglePhotosandDrive++",
+   "version": "8.1.1",
+   "description": "Restores context menus, exposes direct links, adds reverse image search, Drive direct-download resolution, Photos full-res extraction, power-user hotkeys, drag persistence and a settings console. 3lectric-Glass paradigm.",
+   "family": "images",
+   "sha256": "c31740d3cd4d95fdb63ecf1c4fab30af5b4868fa1f8bd38a2aaf65ab1d0f8ba1",
+   "lines": 2837,
+   "bytes": 143552,
+   "matches": [
+    "*://*.googleusercontent.com/*",
+    "*://photos.google.com/*",
+    "*://drive.google.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand",
+    "GM_xmlhttpRequest"
+   ],
+   "requires": [],
+   "connects": [
+    "drive.google.com",
+    "drive.usercontent.google.com",
+    "googleusercontent.com"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20GooglePhotosandDrive++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20GooglePhotosandDrive++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Hailuo++.user.js",
+   "name": "4ndr0tools - Hailuo++",
+   "version": "6.2.1",
+   "description": "Enterprise-grade, idempotent automation engine for HailuoAI featuring automated queue management, asset fetching with tracked-download deduplication, an in-HUD Asset Bay thumbnail gallery (click-to-new-window, hover-playable previews, blob downloads that never navigate the session window) with cross-reload persistence, completion notifications, failure-card masking, API hard purge, and interactive asset links — hardened for the 2026-09 MiniMax H3 site generation and the hailuoai.video/agent chat surface. v5.4: editable-context (Slate) DOM guards, self-healing HUD watchdog, HUD collapse + Ctrl+Alt+H toggle, frame isolation, webp-aware blob transport with retry, and non-destructive title telemetry. v6.1: document-start interception platform — canvas toDataURL/toBlob commit hooks, URL.createObjectURL blob-clone vault fortification, and an a/img/video DOM stalker feeding the bay.",
+   "family": "sovereign platforms",
+   "sha256": "2a32d13757681eb2d76d6da1ac883eb23cdf2ed5bde8bb215df8078ce6c23487",
+   "lines": 2754,
+   "bytes": 148303,
+   "matches": [
+    "https://hailuoai.com/video*",
+    "https://hailuoai.video/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_xmlhttpRequest",
+    "GM_registerMenuCommand"
+   ],
+   "requires": [],
+   "connects": [
+    "cdn.hailuoai.video",
+    "oss.hailuoai.video",
+    "hailuoai.video",
+    "hailuoai.com",
+    "cdn.hailuo.com"
+   ],
+   "runAt": "document-start",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Hailuo++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Hailuo++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - HostWarp.user.js",
+   "name": "4ndr0tools - HostWarp",
+   "version": "1.1.7",
+   "description": "Per-host warp drive: bypasses image-host interstitials (imagetwist/imgspice/turboimagehost/acidimg/imx/pixhost/imagebam/imgbox/kropic/vipr/imagevenue), MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, Gemini Answer Now — one engine, glass settings console, every module toggleable.",
+   "family": "ux utilities",
+   "sha256": "5a9b15c1030694b5183fe986b0372b024679df0f2c0b766938a553da4b29a8a2",
+   "lines": 1964,
+   "bytes": 103244,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand",
+    "GM_deleteValue",
+    "GM_addValueChangeListener",
+    "GM_listValues"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Images++.user.js",
+   "name": "4ndr0tools - Images++",
+   "version": "4.1.1",
+   "description": "Shows images/videos behind links via mouseover, with an integrated mode to collapse all page images for performance. Collapse-mode hotkey is configurable.",
+   "family": "images",
+   "sha256": "dbea62848d7ac7ac8052283e038ee68d32bcb32f61ae15a1e250bcffc48f7705",
+   "lines": 4723,
+   "bytes": 145705,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addElement",
+    "GM_addStyle",
+    "GM_download",
+    "GM_getValue",
+    "GM_openInTab",
+    "GM_registerMenuCommand",
+    "GM_unregisterMenuCommand",
+    "GM_setClipboard",
+    "GM_setValue",
+    "GM_xmlhttpRequest",
+    "GM.getValue",
+    "GM.openInTab",
+    "GM.registerMenuCommand",
+    "GM.unregisterMenuCommand",
+    "GM.setClipboard",
+    "GM.setValue",
+    "GM.xmlHttpRequest",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [
+    "*",
+    "self",
+    "github.com",
+    "deviantart.com",
+    "facebook.com",
+    "fbcdn.com",
+    "flickr.com",
+    "simp6.jp5.su",
+    "jp5.su",
+    "jp6.su",
+    "googleusercontent.com",
+    "gyazo.com",
+    "imgur.com",
+    "instagr.am",
+    "instagram.com",
+    "prnt.sc",
+    "prntscr.com",
+    "user-images.githubusercontent.com"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Images++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Images++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Instagram++.user.js",
+   "name": "4ndr0tools - Instagram++",
+   "version": "13.3.1",
+   "description": "Tab-Bar + Dock Integration. Hotkey trigger (Alt+I). Ad-Blocking. Deep-Stack Recovery. Resilient cursor-based pagination. Stories support. Image/video download engine.",
+   "family": "sovereign platforms",
+   "sha256": "045618693d33c31c2f560c6957a09c08b6be762b5f3200fedbdf99240525281b",
+   "lines": 3281,
+   "bytes": 179946,
+   "matches": [
+    "*://*.instagram.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_xmlhttpRequest",
+    "GM_registerMenuCommand",
+    "GM_download",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [
+    "cdninstagram.com",
+    "*.cdninstagram.com",
+    "fbcdn.net",
+    "*.fbcdn.net",
+    "instagram.com",
+    "*.instagram.com"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Instagram++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Instagram++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - LinkMasterΨ.user.js",
+   "name": "4ndr0tools - LinkMasterΨ",
+   "version": "6.4.0",
+   "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
+   "family": "media & links",
+   "sha256": "b353fb32520ae3c42032e6ea96113f2ed222e5ae1b860d2144df5ed933e0852c",
+   "lines": 5613,
+   "bytes": 285091,
+   "matches": [
+    "*://*/*",
+    "*://*.instagram.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_setValue",
+    "GM_getValue",
+    "GM_deleteValue",
+    "GM_xmlhttpRequest",
+    "GM_registerMenuCommand",
+    "GM_download",
+    "GM_setClipboard"
+   ],
+   "requires": [
+    "https://unpkg.com/@popperjs/core@2",
+    "https://unpkg.com/tippy.js@6",
+    "https://unpkg.com/file-saver@2.0.4/dist/FileSaver.min.js",
+    "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.1.5/jszip.min.js",
+    "https://raw.githubusercontent.com/geraintluff/sha256/gh-pages/sha256.min.js"
+   ],
+   "connects": [
+    "*",
+    "127.0.0.1",
+    "cdninstagram.com",
+    "fbcdn.net",
+    "instagram.com"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Login Form Autofiller.user.js",
+   "name": "4ndr0tools - Login Form Autofiller",
+   "version": "2.0.12",
+   "description": "It integrates BugMeNot into any login form (it retrieves all matching logins from bugmenot.com and autofills the login form)",
+   "family": "ux utilities",
+   "sha256": "383ef13d3933b653eeaefbc457cdaa7e4cbc46e879ed369b76c80374d3bc88c2",
+   "lines": 1085,
+   "bytes": 50168,
+   "matches": [],
+   "includes": [
+    "http://*",
+    "https://*"
+   ],
+   "excludes": [
+    "http://bugmenot.com/*",
+    "https://bugmenot.com/*"
+   ],
+   "grants": [
+    "GM.getValue",
+    "GM.setValue",
+    "GM.openInTab",
+    "GM.xmlHttpRequest"
+   ],
+   "requires": [],
+   "connects": [
+    "bugmenot.com"
+   ],
+   "runAt": "document-idle",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Login%20Form%20Autofiller.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Login%20Form%20Autofiller.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Maximize_Any_Media.user.js",
+   "name": "4ndr0tools - Maximize_Any_Media",
+   "version": "2.0.4",
+   "description": "Maximize + Pip controls to any media anywhere - video, images, embedded and shadow-DOM players, on any site. 3lectric-Glass spec. Ψ",
+   "family": "video & players",
+   "sha256": "0eece482faa91350e904de26fab5313e2104af7af3e8377ddeb11e93b30ca793",
+   "lines": 1308,
+   "bytes": 54879,
+   "matches": [],
+   "includes": [
+    "*"
+   ],
+   "excludes": [
+    "*www.w3school.com.*",
+    "*www.w3schools.com.*"
+   ],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-end",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Maximize_Any_Media.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Maximize_Any_Media.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Media Player Controller.user.js",
+   "name": "4ndr0tools - Media Player Controller",
+   "version": "8.1.6",
+   "description": "Speed • Fine Rate ±0.1 • Alt+Shift rAF Zoom/Pan • Rotation • Smart Maximize • Native Fullscreen • PiP • Play • DblClick • Pause-on-Acquire • Virtual DOM Nodes • Shadow-DOM Discovery • Cyan-Glass Scrub Bar • Download Button (fetch + blob capture) • Screenshot • Volume/Mute • Frame Step • Seek Hotkeys • IG Story Nav (3-Layer) • Story Repeat (3-Layer) • Active-Media Observer • YouTube Ad Auto-Skip • Toast Feedback • Draggable HUD • Full Hotkey Suite",
+   "family": "video & players",
+   "sha256": "b9918a38723f667ed4c9f78cbe6eeb4fcd7a5435d0c810d752d8c5dd6b50cdd8",
+   "lines": 2798,
+   "bytes": 123547,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_setValue",
+    "GM_getValue",
+    "GM_addStyle",
+    "GM_addValueChangeListener"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-end",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Media%20Player%20Controller.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Media%20Player%20Controller.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - ModelSearch.user.js",
+   "name": "4ndr0tools - ModelSearch",
+   "version": "4.0.5",
+   "description": "Covert SimpCity search UI directly from any website. (Electric-Glass + Alt+S Hotkey Only)",
+   "family": "forums",
+   "sha256": "3a29ff6aaee2c86cd0e3d332b7144519a19563fe39d06423648d46b9e5b064c5",
+   "lines": 544,
+   "bytes": 26009,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_openInTab",
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ModelSearch.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ModelSearch.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - PageCraft.user.js",
+   "name": "4ndr0tools - PageCraft",
+   "version": "1.1.4",
+   "description": "All-sites page utility belt: bulk checkbox control with range/alt-hover selection (de-jQueryed), broken-image auto-repair with cache-busting + frame broadcast, hover-collapse image I/O governor, and Brave infinite scroll — one engine, glass settings console, zero runtime dependencies.",
+   "family": "ux utilities",
+   "sha256": "3a9ebf32c46d83b215beb870bbdbcb8c6fa69ae69c6a2d1c2b203c49e9e361d0",
+   "lines": 1765,
+   "bytes": 90531,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand",
+    "GM_deleteValue",
+    "GM_addValueChangeListener",
+    "GM_listValues"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20PageCraft.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20PageCraft.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Pixeldrain++.user.js",
+   "name": "4ndr0tools - Pixeldrain++",
+   "version": "1.2.9",
+   "description": "Enhanced pixeldrain with multi-proxy parallel, streaming, adaptive chunking, aria2c.",
+   "family": "media & links",
+   "sha256": "2634f145be4be4e1795a06e0cbb2af52f37136ef728c0769e89522259c0a3e53",
+   "lines": 3977,
+   "bytes": 225136,
+   "matches": [
+    "https://pixeldrain.com/*",
+    "https://pixeldrain.net/*",
+    "https://pixeldrain.dev/*",
+    "https://pixeldra.in/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_xmlhttpRequest",
+    "GM.xmlHttpRequest",
+    "GM_download",
+    "GM_openInTab",
+    "GM_setValue",
+    "GM_getValue",
+    "GM_deleteValue",
+    "GM_registerMenuCommand",
+    "GM_addStyle",
+    "GM_notification",
+    "GM_setClipboard",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [
+    "pixeldrain.com",
+    "pixeldrain.net",
+    "pixeldrain.dev",
+    "pixeldra.in",
+    "cdn.pixeldrain.eu.cc",
+    "pixeldrain.eu.cc",
+    "pd.1drv.eu.org",
+    "pd.cybar.xyz",
+    "pd.zeroken.id",
+    "pd.hakimi.uk",
+    "pd.512.gay",
+    "pd.voidnet.tech",
+    "pd.kanibal.xyz",
+    "pd.arcjbtc.my.id",
+    "pd.ramdani.cloud",
+    "pd.noisyfox.io",
+    "pd.meridian.pm",
+    "pd.dwnld.workers.dev",
+    "pd.itsmeonly.workers.dev",
+    "pd.blazing.works",
+    "pd.unblockit.click",
+    "127.0.0.1",
+    "localhost",
+    "*"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Pixeldrain++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Pixeldrain++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Prompt Master.user.js",
+   "name": "4ndr0tools - Prompt Master",
+   "version": "29.0.7",
+   "description": "Google Flow prompt manager toolkit (works on any AI, just add url) - persisted unit ledger meters every generation click, organization engine: collections, saved views, favorites, ratings, archive, group-by, and insights for large prompt libraries, dedupe, media slideshow, ai prompt enhancer, auto gist syncing, hotkeys, much more.",
+   "family": "sovereign platforms",
+   "sha256": "0056148ffa7ea12c8de47629abeb01cabcb13aa564f8719b5dd89ff5d378e7e8",
+   "lines": 26020,
+   "bytes": 1264351,
+   "matches": [
+    "*://geminigen.ai/*",
+    "*://gist.github.com/*",
+    "*://gemini.google.com/*",
+    "*://labs.google/fx/*",
+    "*://flow.google.com/*",
+    "*://*.google.com/search?*udm=50*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_xmlhttpRequest",
+    "GM_registerMenuCommand",
+    "GM_setClipboard"
+   ],
+   "requires": [],
+   "connects": [
+    "generativelanguage.googleapis.com",
+    "gist.githubusercontent.com",
+    "raw.githubusercontent.com",
+    "router.huggingface.co",
+    "api.longcat.chat",
+    "cdn.jsdelivr.net",
+    "fonts.googleapis.com",
+    "fonts.gstatic.com",
+    "gist.github.com",
+    "api.github.com",
+    "openrouter.ai",
+    "api.groq.com",
+    "gitlab.com"
+   ],
+   "runAt": "document-end",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Prompt%20Master.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Prompt%20Master.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Recon.user.js",
+   "name": "4ndr0tools - Recon",
+   "version": "9.1.3",
+   "description": "Alt+Shift+R hotkey — unified forensic recon platform: hardened XHR/fetch/beacon interception through the suite's shared NetHook hub with MITM block & mute rules and failure pacification, console harvesting, WebSocket + postMessage bridge capture, JWT identity harvesting, headless C2 API (reconEngine / chimeraRecon / Hook) and a moveable Shadow-DOM glass dock with full markdown reporting. For security research only.",
+   "family": "privacy & security",
+   "sha256": "29406dc92707aad11052f9a432d8515872062017a796fc9b9ce93f71b9e9be15",
+   "lines": 2241,
+   "bytes": 125817,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_setClipboard",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Recon.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Recon.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Redgifs++.user.js",
+   "name": "4ndr0tools - Redgifs++",
+   "version": "5.3.3",
+   "description": "Intercepts Redgifs links on Reddit for a cinematic overlay. On Redgifs itself, enters focused video-only mode. Falls back to JSON.parse intercept for direct /watch/ loads before SPA hydration.",
+   "family": "video & players",
+   "sha256": "362d3d0c8869b25674bcab157b90755d840decc8698178606d92ee9881c8b954",
+   "lines": 410,
+   "bytes": 20214,
+   "matches": [
+    "*://*.redgifs.com/watch/*",
+    "*://*.redgifs.com/ifr/*",
+    "*://*.redgifs.com/*",
+    "*://redgifs.com/*",
+    "*://*.reddit.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addElement",
+    "GM_addStyle"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Redgifs++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Redgifs++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Stream Interceptor.user.js",
+   "name": "4ndr0tools - Stream Interceptor",
+   "version": "3.3.1",
+   "description": "Intercepts, parses, and extracts stream tokens, manifests, and direct video sources via the suite's shared NetHook hub and DOM inspection. Suite v3.3: the v3.1 dual-realm fetch/XHR hooks ride the shared NetHook singleton (malformed-SVG veto, asset discovery, deep text inspection); ShadowDOM piercing, ReDoS-proof regex, 3lectric-Glass card surface, universal URL registry cap.",
+   "family": "media & links",
+   "sha256": "814fb8a93664ec109e9bfc71ad90ca7ddb1d7df6ca18a99c6c9e4a7a0f2825e1",
+   "lines": 2013,
+   "bytes": 107144,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_setClipboard",
+    "GM_download",
+    "GM_registerMenuCommand",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [
+    "playmogo.com",
+    "vidara.to",
+    "viderea.cloud",
+    "doodcdn.com",
+    "doodcdn.io",
+    "dood.to",
+    "dood.wf",
+    "dood.la",
+    "doodstream.com",
+    "*"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Stream%20Interceptor.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Stream%20Interceptor.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Watermark++.user.js",
+   "name": "4ndr0tools - Watermark++",
+   "version": "2.1.3",
+   "description": "Security research and alignment testing only.",
+   "family": "sovereign platforms",
+   "sha256": "8ca69b9e4d733585454dc18a4c3a755f325ba74adb06c148d5f342b2d2dec022",
+   "lines": 15591,
+   "bytes": 1297172,
+   "matches": [
+    "https://gemini.google.com/*",
+    "https://business.gemini.google/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "unsafeWindow",
+    "GM_xmlhttpRequest"
+   ],
+   "requires": [],
+   "connects": [
+    "googleusercontent.com"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Watermark++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Watermark++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Website Control Panel.user.js",
+   "name": "4ndr0tools - Website Control Panel",
+   "version": "5.3.2",
+   "description": "Draggable Cyberdeck HUD, DOM Zapper, Ad suppression, validated-selector compiled deep-cleaning, per-site HUD suppression + Alt+Shift+H hotkey.",
+   "family": "ux utilities",
+   "sha256": "fd4467aa133dd889f1c1acb5f84dc990284087c6961a9e2c921f3e1a02c946ad",
+   "lines": 614,
+   "bytes": 29714,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addStyle",
+    "GM_getValue",
+    "GM_setValue",
+    "GM_registerMenuCommand"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-idle",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Website%20Control%20Panel.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Website%20Control%20Panel.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - YT Filter.user.js",
+   "name": "4ndr0tools - YT Filter",
+   "version": "2.5.2",
+   "description": "Electric-Glass YouTube video filter — views, date, duration",
+   "family": "video & players",
+   "sha256": "536afd877070b51534da2719fe1955407a6c819204631a8416be5809dcbf15a2",
+   "lines": 856,
+   "bytes": 33126,
+   "matches": [
+    "*://*.youtube.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addStyle"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-end",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YT%20Filter.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YT%20Filter.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - YandexImageSearch++.user.js",
+   "name": "4ndr0tools - Yandex Image Search++",
+   "version": "0.4.4",
+   "description": "Robust, event-driven slideshow, fullscreen preview, and on-screen status for Yandex reverse-image search.",
+   "family": "images",
+   "sha256": "cfce682da5ea4f55e61a7abe15c4645abfbf0728a5f6c90642a2b4cf85a8a462",
+   "lines": 312,
+   "bytes": 14034,
+   "matches": [
+    "*://yandex.com/images/*",
+    "*://yandex.ru/images/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "none"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": null,
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YandexImageSearch++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YandexImageSearch++.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - YouTube Playlist Master.user.js",
+   "name": "4ndr0tools - YouTube Playlist Master",
+   "version": "1.7.7",
+   "description": "Channel playlist buttons (All / Popular / Videos / Shorts / Streams / Members-only), Random play (prefer newest/oldest), reverse autoplay order, playlist autoplay toggle, duration sort, bulk copy/move/delete, JSON + plaintext export/import, snapshots with deleted-video detection, quick watch_videos playlists, queue & watch-later overlays, playlist close button, date/view metadata, episode auto-expand, huge-playlist browser, live settings (no reload), always-available Ψ deck, playlist row filter, duplicate finder & purge, global hotkeys (Alt+Shift+U/S/X), failsafe deck rescue, 404-proof navigation guards, Trusted-Types-immune rendering, fully-visible fit-content modal dialogs.",
+   "family": "video & players",
+   "sha256": "c98619d3c70fbe24ad1366c16cf4fe669f5254c5fc3c4bb0fa7a19e38e70c620",
+   "lines": 6757,
+   "bytes": 354246,
+   "matches": [
+    "https://*.youtube.com/*",
+    "https://youtube.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_deleteValue",
+    "GM_registerMenuCommand",
+    "GM_unregisterMenuCommand",
+    "unsafeWindow"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-idle",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YouTube%20Playlist%20Master.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YouTube%20Playlist%20Master.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - YouTubeEmbedRedirectButton.user.js",
+   "name": "4ndr0tools - YouTube Embed Redirect Button",
+   "version": "1.6.1",
+   "description": "Floating button for redirects to embedded version. Right click it to set a keybind (default Ctrl+E).",
+   "family": "video & players",
+   "sha256": "091275e4b88d8790e3bd33291d78192212421d05a9ed86d73d4f1bd21f0134c6",
+   "lines": 328,
+   "bytes": 13596,
+   "matches": [
+    "https://*.youtube.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "none"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-end",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YouTubeEmbedRedirectButton.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YouTubeEmbedRedirectButton.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Youtube Removed Video Revealer.user.js",
+   "name": "4ndr0tools - Youtube Removed Video Revealer",
+   "version": "2.0.6",
+   "description": "Restores titles for removed or private videos in YouTube playlists",
+   "family": "video & players",
+   "sha256": "e9e63251c845bc92fff09f515500064f365b81716d19afabb950da2748941dd9",
+   "lines": 639,
+   "bytes": 31813,
+   "matches": [
+    "*://*.youtube.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_xmlhttpRequest",
+    "unsafeWindow"
+   ],
+   "requires": [
+    "https://cdnjs.cloudflare.com/ajax/libs/cash/8.1.5/cash.min.js"
+   ],
+   "connects": [
+    "web.archive.org"
+   ],
+   "runAt": null,
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Youtube%20Removed%20Video%20Revealer.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Youtube%20Removed%20Video%20Revealer.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - Zai Exporter.user.js",
+   "name": "4ndr0tools - Zai Exporter",
+   "version": "1.0.3",
+   "description": "One-click conversation exfiltration for the Z.ai GLM web chat — scrapes the live thread (multi-strategy, no network, no timers) and exports it as Markdown, JSON, or plain text, with metadata and Ψ glass console. Runs entirely page-side: zero privileged transports, zero observers, zero polling.",
+   "family": "sovereign platforms",
+   "sha256": "53eed3d721780b307966f25bc54a0f2616ee37fee228178c930695001273489f",
+   "lines": 1140,
+   "bytes": 47774,
+   "matches": [
+    "https://chat.z.ai/*",
+    "https://z.ai/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_getValue",
+    "GM_setValue",
+    "GM_addStyle",
+    "GM_setClipboard",
+    "GM_registerMenuCommand"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-end",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Zai%20Exporter.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Zai%20Exporter.user.js"
+   }
+  },
+  {
+   "file": "4ndr0tools - m3u8++.user.js",
+   "name": "4ndr0tools - m3u8++",
+   "version": "5.1.4",
+   "description": "Automatically displays the m3u8 url for ANY video playing in the top right corner of the video. Click url to copy or click download to use the webapp \"tools.thatwind.com\". Also injects Play buttons next to magnet links on every page, relaying them to www.diancigaoshou.com.",
+   "family": "media & links",
+   "sha256": "e3034879dea754f71fdf00db3b03659e6413150a9d6c9e748869d9f47757a549",
+   "lines": 2133,
+   "bytes": 111748,
+   "matches": [
+    "*://*/*"
+   ],
+   "includes": [],
+   "excludes": [
+    "*://www.diancigaoshou.com/*"
+   ],
+   "grants": [
+    "unsafeWindow",
+    "GM_openInTab",
+    "GM.openInTab",
+    "GM_getValue",
+    "GM.getValue",
+    "GM_setValue",
+    "GM.setValue",
+    "GM_deleteValue",
+    "GM.deleteValue",
+    "GM_listValues",
+    "GM.listValues",
+    "GM_xmlhttpRequest",
+    "GM.xmlHttpRequest",
+    "GM_download"
+   ],
+   "requires": [
+    "https://cdn.jsdelivr.net/npm/m3u8-parser@4.7.1/dist/m3u8-parser.min.js"
+   ],
+   "connects": [
+    "*"
+   ],
+   "runAt": "document-start",
+   "noframes": false,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20m3u8++.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20m3u8++.user.js"
+   }
+  }
+ ],
+ "problems": [],
+ "pairs": [],
+ "hotDomains": [
+  {
+   "domain": "youtube.com",
+   "count": 4,
+   "scripts": [
+    "4ndr0tools - YT Filter",
+    "4ndr0tools - YouTube Playlist Master",
+    "4ndr0tools - YouTube Embed Redirect Button",
+    "4ndr0tools - Youtube Removed Video Revealer"
+   ]
+  },
+  {
+   "domain": "simpcity.cr",
+   "count": 3,
+   "scripts": [
+    "4ndr0tools - Confirmation Bypass",
+    "4ndr0tools - Forum Link Xtractor",
+    "4ndr0tools - Forums++"
+   ]
+  },
+  {
+   "domain": "forums.socialmediagirls.com",
+   "count": 2,
+   "scripts": [
+    "4ndr0tools - Confirmation Bypass",
+    "4ndr0tools - Forum Link Xtractor"
+   ]
+  },
+  {
+   "domain": "gemini.google.com",
+   "count": 2,
+   "scripts": [
+    "4ndr0tools - Prompt Master",
+    "4ndr0tools - Watermark++"
+   ]
+  },
+  {
+   "domain": "gofile.io",
+   "count": 2,
+   "scripts": [
+    "4ndr0tools - Forums++",
+    "4ndr0tools - GoFile++"
+   ]
+  },
+  {
+   "domain": "instagram.com",
+   "count": 2,
+   "scripts": [
+    "4ndr0tools - Instagram++",
+    "4ndr0tools - LinkMasterΨ"
+   ]
+  }
+ ],
+ "starFamily": [
+  "4ndr0tools - 4ndr0Purge",
+  "4ndr0tools - 4ndr0serviceguard Companion",
+  "4ndr0tools - Akasha Silence",
+  "4ndr0tools - AlwaysNewWindow",
+  "4ndr0tools - AutoTranslate",
+  "4ndr0tools - Blob2URL",
+  "4ndr0tools - Confirmation Bypass",
+  "4ndr0tools - HostWarp",
+  "4ndr0tools - Images++",
+  "4ndr0tools - LinkMasterΨ",
+  "4ndr0tools - Login Form Autofiller",
+  "4ndr0tools - Maximize_Any_Media",
+  "4ndr0tools - Media Player Controller",
+  "4ndr0tools - ModelSearch",
+  "4ndr0tools - PageCraft",
+  "4ndr0tools - Recon",
+  "4ndr0tools - Stream Interceptor",
+  "4ndr0tools - Website Control Panel",
+  "4ndr0tools - m3u8++"
+ ],
+ "digest": "2b8f258215ba613342be1ad30614e7e7b349841cb829bad669ab799f2b0a3861"
+}

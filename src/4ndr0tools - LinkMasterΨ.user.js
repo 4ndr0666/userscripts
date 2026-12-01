@@ -2,7 +2,7 @@
 // @name           4ndr0tools - LinkMasterΨ
 // @namespace      https://github.com/4ndr0666/userscripts
 // @author         4ndr0666
-// @version      6.3.6
+// @version      6.4.0
 // @description    Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)
 // @downloadURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
 // @updateURL      https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
@@ -38,12 +38,19 @@
 // @grant          GM_xmlhttpRequest
 // @grant          GM_registerMenuCommand
 // @grant          GM_download
+// @grant          GM_setClipboard
 // @connect        *
 // @connect        127.0.0.1
 // @connect        cdninstagram.com
 // @connect        fbcdn.net
 // @connect        instagram.com
 // ==/UserScript==
+// 6.4.0 (4ndr0neering smart-download): Add intelligent CLI download router
+// in Check Links tab (routeDownloadTool deterministic truth table for
+// yt-dlp / aria2c / curl / wget, buildSmartDownloadScript bash exporter,
+// probe responseHeaders reuse for Content-Type/Content-Length/Accept-Ranges,
+// All|Valid|Broken filter pills, Ψ Smart Download (Copy) via GM_setClipboard,
+// Ψ Export .sh Blob download, and clickable per-row tool override badges).
 // 6.3.6 (WO-01 round 18): THE CROSS-TRAINING TWIN SETTLEMENTS — (1) the
 // harvest wrapper interpolates each host matcher into its two-branch
 // template UNGROUPED (the exact r17 Forums++ F01 class the twin never
@@ -257,6 +264,13 @@
     },
     xhrSupported() { try { return typeof GM_xmlhttpRequest === "function"; } catch (_) { return false; } },
     xhr(opts) { try { return GM_xmlhttpRequest(opts); } catch (_) { return null; } },
+    setClipboard(text, type = "text") {
+      try {
+        if (typeof GM_setClipboard === "function") { GM_setClipboard(text, type); return true; }
+      } catch (_) { console.debug("LMPsi interceptor:", _); }
+      copyText(text);
+      return false;
+    },
     menu(label, fn) {
       try { if (typeof GM_registerMenuCommand === "function") { GM_registerMenuCommand(label, fn); return true; } } catch (_) { console.debug("LMPsi interceptor:", _);}
       return false;
@@ -531,6 +545,44 @@
       display: flex;
       gap: 4px;
       flex-wrap: wrap;
+    }
+    .lm-check-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 6px;
+      background: rgba(10, 19, 26, 0.92);
+      border: 1px solid rgba(0, 229, 255, 0.25);
+    }
+    .lm-smart-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 10px; border-radius: 4px;
+      border: 1px solid #00E5FF;
+      background: rgba(10, 19, 26, 0.92);
+      color: #00E5FF;
+      font-family: 'JetBrains Mono', var(--font-hud), monospace;
+      font-size: 11px; font-weight: 500; cursor: pointer;
+      transition: all 150ms ease-in-out;
+    }
+    .lm-smart-btn:hover {
+      background: rgba(0, 229, 255, 0.16);
+      box-shadow: 0 0 10px rgba(0, 229, 255, 0.35);
+    }
+    .chip.lm-tool-badge {
+      font-family: 'JetBrains Mono', var(--font-hud), monospace;
+      font-size: 10px; text-transform: lowercase;
+      background: rgba(10, 19, 26, 0.92);
+      color: #00E5FF;
+      border: 1px solid rgba(0, 229, 255, 0.45);
+      cursor: pointer; user-select: none;
+      transition: all 150ms ease-in-out;
+    }
+    .chip.lm-tool-badge:hover {
+      background: rgba(0, 229, 255, 0.18);
+      border-color: #00E5FF;
     }
   `;
 
@@ -1165,7 +1217,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
   // [G1] Optional onComplete receives {total, alive, dead, unknown} tallies
   // when the queue drains — fired only while the queue is still fresh, so a
   // superseded run can never write the new run's status line.
-  function runCheckQueue(links, isFresh, idPrefix, onComplete) {
+  function runCheckQueue(links, isFresh, idPrefix, onComplete, onRowResult) {
     const MAX_CONCURRENT = 6;
     let active = 0;
     let idx    = 0;
@@ -1179,10 +1231,11 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         const i   = idx++;
         const url = links[i];
         active++;
-        checkMediaLink(url, (status, info) => {
+        checkMediaLink(url, (status, info, meta) => {
           if (isFresh()) {
             const td = document.getElementById(idPrefix + i);
             if (td && td.isConnected) renderCheckResult(status, info, td);
+            if (typeof onRowResult === "function") onRowResult(i, url, status, info, meta || null);
           }
           active--;
           if (Object.prototype.hasOwnProperty.call(tally, status)) tally[status]++;
@@ -1274,16 +1327,260 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       .catch(() => cb("unknown", "unreachable"));
   }
 
+  const DOWNLOAD_TOOLS = Object.freeze(["yt-dlp", "aria2c", "curl", "wget"]);
+
+  function parseProbeHeaders(rawHeaders) {
+    const headers = typeof rawHeaders === "string" ? rawHeaders : "";
+    const mimeMatch = headers.match(/^content-type:\s*([^\r\n;]+)/im);
+    const lenMatch = headers.match(/^content-length:\s*(\d+)/im);
+    const rangeMatch = headers.match(/^accept-ranges:\s*([^\r\n]+)/im);
+    const mime = mimeMatch ? mimeMatch[1].trim() : "";
+    const parsedLen = lenMatch ? Number(lenMatch[1]) : 0;
+    const size = Number.isFinite(parsedLen) && parsedLen > 0 ? parsedLen : 0;
+    const acceptRanges = rangeMatch ? /bytes/i.test(rangeMatch[1]) : false;
+    return { mime, size, acceptRanges };
+  }
+
+  /**
+   * Pure deterministic classifier for validated link entries.
+   * @param {{ url: string, mime?: string, size?: number, acceptRanges?: boolean, toolOverride?: string }} entry
+   * @returns {'yt-dlp' | 'aria2c' | 'curl' | 'wget'}
+   */
+  function routeDownloadTool(entry) {
+    const { url = "", mime = "", size = 0, acceptRanges = false, toolOverride = "" } = entry || {};
+    if (toolOverride && DOWNLOAD_TOOLS.includes(toolOverride)) return toolOverride;
+    const lowerUrl = String(url).toLowerCase();
+    const lowerMime = String(mime).toLowerCase();
+
+    // 1. Embed pages & adaptive streaming manifests -> yt-dlp
+    if (
+      /\/(embed|e|v|player|watch)\//i.test(lowerUrl) ||
+      /\.(m3u8|mpd)(\?|#|$)/i.test(lowerUrl) ||
+      lowerMime.includes("mpegurl") ||
+      lowerMime.includes("dash+xml")
+    ) {
+      return "yt-dlp";
+    }
+
+    // 2. Large binaries / segmented-capable downloads -> aria2c
+    const isLargeOrArchive =
+      /\.(mp4|mkv|webm|avi|mov|zip|7z|rar|tar\.gz|tgz|iso|exe|dmg|bin)(\?|#|$)/i.test(lowerUrl) ||
+      size > 25 * 1024 * 1024;
+    if (isLargeOrArchive && (acceptRanges || size === 0)) {
+      return "aria2c";
+    }
+
+    // 3. Direct assets / endpoints needing header preservation -> curl
+    if (
+      /\.(jpe?g|png|gif|webp|avif|svg|pdf|json|csv|txt|xml)(\?|#|$)/i.test(lowerUrl) ||
+      lowerMime.startsWith("image/") ||
+      lowerMime.includes("application/json") ||
+      lowerMime.includes("application/pdf")
+    ) {
+      return "curl";
+    }
+
+    // 4. Default resilient fallback -> wget
+    return "wget";
+  }
+
+  function buildSmartDownloadPayload(validLinks, referer = (typeof location !== "undefined" ? location.origin : "")) {
+    const buckets = { "yt-dlp": [], "aria2c": [], "curl": [], "wget": [] };
+    const seen = new Set();
+
+    for (const item of (Array.isArray(validLinks) ? validLinks : [])) {
+      const cleanUrl = item && typeof item.url === "string"
+        ? item.url.replace(/[\r\n]+/g, "").trim()
+        : "";
+      if (!/^https?:\/\//i.test(cleanUrl) || seen.has(cleanUrl)) continue;
+      seen.add(cleanUrl);
+      const tool = routeDownloadTool(item);
+      buckets[tool].push(cleanUrl);
+    }
+
+    const safeReferer = JSON.stringify(String(referer || "").replace(/[\r\n]+/g, ""))
+      .replace(/\$/g, "\\$")
+      .replace(/`/g, "\\`");
+
+    const lines = [
+      "#!/usr/bin/env bash",
+      "set -euo pipefail",
+      `REFERER=${safeReferer}`,
+      ""
+    ];
+
+    if (buckets["yt-dlp"].length) {
+      lines.push(
+        "# --- yt-dlp (Embeds & Streams) ---",
+        "cat << \'EOF\' | yt-dlp --no-mtime -N 4 --referer \"$REFERER\" -a -",
+        ...buckets["yt-dlp"],
+        "EOF",
+        ""
+      );
+    }
+
+    if (buckets["aria2c"].length) {
+      lines.push(
+        "# --- aria2c (Multi-connection Large Files) ---",
+        "cat << \'EOF\' | aria2c -c -x 8 -s 8 -k 1M --referer=\"$REFERER\" -i -",
+        ...buckets["aria2c"],
+        "EOF",
+        ""
+      );
+    }
+
+    if (buckets["curl"].length) {
+      lines.push(
+        "# --- curl (Direct Assets & Header-Sensitive URLs) ---",
+        "cat << \'EOF\' | xargs -r -n 1 -P 4 curl -fL -O -J -H \"Referer: $REFERER\"",
+        ...buckets["curl"],
+        "EOF",
+        ""
+      );
+    }
+
+    if (buckets["wget"].length) {
+      lines.push(
+        "# --- wget (Fallback / Content-Disposition) ---",
+        "cat << \'EOF\' | wget -nc -c --content-disposition --referer=\"$REFERER\" -i -",
+        ...buckets["wget"],
+        "EOF",
+        ""
+      );
+    }
+
+    const counts = {
+      "yt-dlp": buckets["yt-dlp"].length,
+      "aria2c": buckets["aria2c"].length,
+      "curl": buckets["curl"].length,
+      "wget": buckets["wget"].length,
+      total: seen.size,
+    };
+    return { script: lines.join("\n").trim() + "\n", counts };
+  }
+
+  /**
+   * Builds a single self-contained bash script grouping valid links by optimal CLI tool.
+   * @param {Array<{ url: string, mime?: string, size?: number, acceptRanges?: boolean, toolOverride?: string }>} validLinks
+   * @param {string} referer
+   * @returns {string}
+   */
+  function buildSmartDownloadScript(validLinks, referer = (typeof location !== "undefined" ? location.origin : "")) {
+    return buildSmartDownloadPayload(validLinks, referer).script;
+  }
+
+  function formatSmartDownloadBreakdown(counts) {
+    const parts = DOWNLOAD_TOOLS
+      .filter((t) => counts[t] > 0)
+      .map((t) => `${counts[t]} ${t}`);
+    return parts.join(" · ");
+  }
+
+  function exportSmartDownloadSh(script) {
+    const ts = new Date().toISOString().replace(/[:.]/g, "-");
+    const filename = `linkmaster-batch-${ts}.sh`;
+    const blob = new Blob([script], { type: "text/x-shellscript;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    try {
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      (document.body || document.documentElement).appendChild(a);
+      a.click();
+      a.remove();
+    } finally {
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2500);
+    }
+    return filename;
+  }
+
+  function createToolBadge(entry) {
+    const initialTool = routeDownloadTool(entry);
+    const badge = hudEl("span", {
+      class: "chip lm-tool-badge",
+      title: `Routed to ${initialTool} (click to cycle override)`
+    }, `[${initialTool}]`);
+    badge.onclick = (e) => {
+      e.stopPropagation();
+      const cur = routeDownloadTool(entry);
+      const nextTool = DOWNLOAD_TOOLS[(DOWNLOAD_TOOLS.indexOf(cur) + 1) % DOWNLOAD_TOOLS.length];
+      entry.toolOverride = nextTool;
+      badge.textContent = `[${nextTool}]`;
+      badge.title = `Manual override: ${nextTool} (click to cycle)`;
+    };
+    return badge;
+  }
+
+  function createSmartDownloadToolbar(getValidEntries, onFilterChange) {
+    let activeFilter = "all";
+    const filterBtns = {};
+    const makeFilterBtn = (key, label) => {
+      const btn = hudEl("button", {
+        class: `hud-btn${key === "all" ? " active" : ""}`,
+        "data-filter": key
+      }, label);
+      btn.onclick = () => {
+        activeFilter = key;
+        for (const k of Object.keys(filterBtns)) {
+          filterBtns[k].classList.toggle("active", k === activeFilter);
+        }
+        if (typeof onFilterChange === "function") onFilterChange(activeFilter);
+      };
+      filterBtns[key] = btn;
+      return btn;
+    };
+
+    const copyBtn = hudEl("button", {
+      class: "lm-smart-btn",
+      title: "Copy self-contained bash download script for all valid links"
+    }, "Ψ Smart Download (Copy)");
+    copyBtn.onclick = () => {
+      const valid = getValidEntries();
+      const { script, counts } = buildSmartDownloadPayload(valid, location.origin);
+      if (counts.total === 0) {
+        showToast("No valid links to export yet.");
+        return;
+      }
+      GMapi.setClipboard(script, "text");
+      showToast(`Copied: ${formatSmartDownloadBreakdown(counts)}`);
+    };
+
+    const exportBtn = hudEl("button", {
+      class: "lm-smart-btn",
+      title: "Download self-contained bash script (.sh) for all valid links"
+    }, "Ψ Export .sh");
+    exportBtn.onclick = () => {
+      const valid = getValidEntries();
+      const { script, counts } = buildSmartDownloadPayload(valid, location.origin);
+      if (counts.total === 0) {
+        showToast("No valid links to export yet.");
+        return;
+      }
+      const fname = exportSmartDownloadSh(script);
+      showToast(`Exported ${fname}: ${formatSmartDownloadBreakdown(counts)}`);
+    };
+
+    return hudEl("div", { class: "lm-check-toolbar" },
+      makeFilterBtn("all", "All"),
+      makeFilterBtn("valid", "Valid"),
+      makeFilterBtn("broken", "Broken"),
+      copyBtn,
+      exportBtn
+    );
+  }
+
   function checkMediaLink(url, cb) {
-    if (typeof url !== "string" || !/^https?:\/\//i.test(url)) { cb("unknown", "non-http link"); return; }
+    if (typeof url !== "string" || !/^https?:\/\//i.test(url)) { cb("unknown", "non-http link", null); return; }
 
     let settled = false; // guards against double-fire on transport edge cases
-    const done = (status, info) => { if (!settled) { settled = true; cb(status, info); } };
+    const done = (status, info, meta = null) => { if (!settled) { settled = true; cb(status, info, meta); } };
 
-    const finishFromStatus = (s) => {
-      if (s >= 200 && s < 300) return done("alive", `HTTP ${s}`);
-      if (s === 403 || s === 404 || s === 410 || s === 451) return done("dead", `HTTP ${s}`);
-      return done("unknown", `HTTP ${s}`);
+    const finishFromStatus = (resp) => {
+      const s = resp && typeof resp.status === "number" ? resp.status : -1;
+      const meta = Object.assign({ statusCode: s }, parseProbeHeaders(resp && resp.responseHeaders));
+      if (s >= 200 && s < 300) return done("alive", `HTTP ${s}`, meta);
+      if (s === 403 || s === 404 || s === 410 || s === 451) return done("dead", `HTTP ${s}`, meta);
+      return done("unknown", `HTTP ${s}`, meta);
     };
 
     if (!GMapi.xhrSupported()) { pageProbe(url, done); return; }
@@ -1305,18 +1602,18 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
             url,
             headers: { "Range": "bytes=0-0", "Accept": "*/*" },
             timeout: 12000,
-            onload: (r2) => finishFromStatus(r2 && typeof r2.status === "number" ? r2.status : -1),
+            onload: (r2) => finishFromStatus(r2),
             onerror:   () => pageProbe(url, done),
-            ontimeout: () => done("unknown", "Timeout"),
-            onabort:   () => done("unknown", "Aborted"), // [G7] a silent abort leaked the concurrency slot and stalled the whole queue
+            ontimeout: () => done("unknown", "Timeout", null),
+            onabort:   () => done("unknown", "Aborted", null), // [G7] a silent abort leaked the concurrency slot and stalled the whole queue
           });
           return;
         }
-        finishFromStatus(s);
+        finishFromStatus(resp);
       },
       onerror:   () => pageProbe(url, done),
-      ontimeout: () => done("unknown", "Timeout"),
-      onabort:   () => done("unknown", "Aborted"),
+      ontimeout: () => done("unknown", "Timeout", null),
+      onabort:   () => done("unknown", "Aborted", null),
     });
   }
 
@@ -1360,8 +1657,36 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     // AND the final alive/dead/unknown summary once the queue drains.
     const statusEl = document.getElementById("hud-bulk-check-status");
     if (statusEl) statusEl.textContent = `Checking ${urls.length} link${urls.length !== 1 ? "s" : ""}...`;
+
+    const entries = urls.map((url) => ({
+      url,
+      status: "pending",
+      mime: "",
+      size: 0,
+      acceptRanges: false,
+      toolOverride: "",
+    }));
+    const rowNodes = [];
+    let currentFilter = "all";
+
+    const applyFilter = (filterKey) => {
+      currentFilter = filterKey;
+      rowNodes.forEach((tr, i) => {
+        const st = entries[i].status;
+        const show = filterKey === "all"
+          || (filterKey === "valid" && st === "alive")
+          || (filterKey === "broken" && st === "dead");
+        tr.style.display = show ? "" : "none";
+      });
+    };
+
+    const toolbar = createSmartDownloadToolbar(
+      () => entries.filter((e) => e.status === "alive"),
+      applyFilter
+    );
+
     const th = (label) => hudEl("th", { style: "padding:8px 4px;" }, label);
-    const table = hudEl("table", { style: "width:100%;border-collapse:collapse; text-align:left;" },
+    const table = hudEl("table", { style: "width:100%;border-collapse:collapse; text-align:left; margin-top:10px;" },
       hudEl("thead", null, hudEl("tr", { style: "border-bottom: 1px solid var(--accent-cyan-border-idle); color:var(--text-cyan-active);" },
         th("Link"), th("Status"), th("Actions"))),
       hudEl("tbody", null, urls.map((url, idx) => {
@@ -1373,7 +1698,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         const urlCell = hudEl("td", { style: "max-width:300px;overflow-x:auto;padding:8px 4px;" }, url);
         for (const t of heuristics) urlCell.append(" ", hudEl("span", { class: "chip dead" }, t));
 
-        return hudEl("tr", { style: "border-bottom: 1px solid rgba(255,255,255,0.05);" },
+        const tr = hudEl("tr", { style: "border-bottom: 1px solid rgba(255,255,255,0.05);" },
           urlCell,
           hudEl("td", { id: "bulk-check-" + idx, style: "padding:8px 4px;" },
             hudEl("span", { class: "chip unknown" }, "\u2026")),
@@ -1382,8 +1707,10 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
             isBunkr ? actionBtn("stream", "Stream") : null,
             actionBtn("mpv-uri", "MPV (URI)", "Stream via OS protocol handler"),
             actionBtn("mpv-bridge", "MPV (Brdg)", "Stream via local HTTP bridge")));
+        rowNodes.push(tr);
+        return tr;
       })));
-    root.replaceChildren(table);
+    root.replaceChildren(toolbar, table);
 
     root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       btn.onclick = function () {
@@ -1398,12 +1725,32 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       };
     });
 
-    runCheckQueue(urls, () => epoch === bulkEpoch, "bulk-check-", (t) => {
-      // [G1] re-query at drain time: the panel may have been re-rendered since
-      // the queue started; writing into a stale node would be a ghost update.
-      const el = document.getElementById("hud-bulk-check-status");
-      if (el) el.textContent = `${t.total} checked — ${t.alive} alive / ${t.dead} dead / ${t.unknown} unknown.`;
-    });
+    runCheckQueue(
+      urls,
+      () => epoch === bulkEpoch,
+      "bulk-check-",
+      (t) => {
+        // [G1] re-query at drain time: the panel may have been re-rendered since
+        // the queue started; writing into a stale node would be a ghost update.
+        const el = document.getElementById("hud-bulk-check-status");
+        if (el) el.textContent = `${t.total} checked — ${t.alive} alive / ${t.dead} dead / ${t.unknown} unknown.`;
+      },
+      (i, _url, status, _info, meta) => {
+        const entry = entries[i];
+        if (!entry) return;
+        entry.status = status;
+        if (meta) {
+          entry.mime = meta.mime || "";
+          entry.size = meta.size || 0;
+          entry.acceptRanges = !!meta.acceptRanges;
+        }
+        if (status === "alive") {
+          const td = document.getElementById("bulk-check-" + i);
+          if (td && td.isConnected) td.append(" ", createToolBadge(entry));
+        }
+        if (currentFilter !== "all") applyFilter(currentFilter);
+      }
+    );
   }
 
   // ===========================================================================
@@ -3837,28 +4184,66 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
   async function checkLinkStatus(url) {
     try {
       const response = await h.http.gm_promise({ method: 'HEAD', url: url, headers: { 'Referer': window.location.origin } });
-      const contentType = response.responseHeaders.match(/content-type:\s*(.*)/i)?.[1] || 'N/A';
-      const contentLength = response.responseHeaders.match(/content-length:\s*(\d+)/i)?.[1];
-      return { url, status: response.status, contentType, size: contentLength ? h.prettyBytes(Number(contentLength)) : 'N/A' };
+      const meta = parseProbeHeaders(response.responseHeaders);
+      const contentType = meta.mime || 'N/A';
+      return {
+        url,
+        status: response.status,
+        contentType,
+        size: meta.size ? h.prettyBytes(meta.size) : 'N/A',
+        mime: meta.mime,
+        sizeBytes: meta.size,
+        acceptRanges: meta.acceptRanges,
+        toolOverride: '',
+      };
     } catch (error) {
-      return { url, status: 'Error', error: error.toString() };
+      return { url, status: 'Error', error: error.toString(), mime: '', sizeBytes: 0, acceptRanges: false, toolOverride: '' };
     }
   }
 
   function renderCheckResults(results) {
     const resultsPanel = document.getElementById('check-results');
-    const rows = [hudEl('h3', null, 'Check Complete')];
-    results.forEach(res => {
+    const rowItems = [];
+    const entries = results.map((res) => ({
+      url: res.url,
+      mime: res.mime || '',
+      size: res.sizeBytes || 0,
+      acceptRanges: !!res.acceptRanges,
+      toolOverride: res.toolOverride || '',
+      isValid: typeof res.status === 'number' && res.status >= 200 && res.status < 300,
+      isBroken: res.status === 'Error' || (typeof res.status === 'number' && res.status >= 400),
+    }));
+
+    const toolbar = createSmartDownloadToolbar(
+      () => entries.filter((e) => e.isValid),
+      (filterKey) => {
+        rowItems.forEach(({ node, entry }) => {
+          const show = filterKey === 'all'
+            || (filterKey === 'valid' && entry.isValid)
+            || (filterKey === 'broken' && entry.isBroken);
+          node.style.display = show ? '' : 'none';
+        });
+      }
+    );
+
+    const rows = [hudEl('h3', null, 'Check Complete'), toolbar];
+    results.forEach((res, idx) => {
+      const entry = entries[idx];
       let chip;
       if (res.status === 'Error') chip = hudEl('span', { class: 'chip dead' }, 'Error');
-      else if (res.status >= 200 && res.status < 300) chip = hudEl('span', { class: 'chip ok' }, `${res.status} OK`);
-      else if (res.status >= 400) chip = hudEl('span', { class: 'chip dead' }, `${res.status} Error`);
+      else if (entry.isValid) chip = hudEl('span', { class: 'chip ok' }, `${res.status} OK`);
+      else if (entry.isBroken) chip = hudEl('span', { class: 'chip dead' }, `${res.status} Error`);
       else chip = hudEl('span', { class: 'chip unknown' }, String(res.status));
       const details = res.status !== 'Error' ? ` | ${res.contentType} | ${res.size}` : '';
-      rows.push(hudEl('div', { style: 'margin-bottom: 0.5em;' },
-        chip, ' ',
+      const row = hudEl('div', { style: 'margin-bottom: 0.5em; margin-top: 0.5em;' },
+        chip,
+        entry.isValid ? ' ' : null,
+        entry.isValid ? createToolBadge(entry) : null,
+        ' ',
         hudEl('a', { href: res.url, target: '_blank', style: 'color: var(--text-secondary);' }, h.limit(res.url, 80)),
-        hudEl('span', { style: 'font-size: 0.9em; color: var(--text-secondary);' }, details)));
+        hudEl('span', { style: 'font-size: 0.9em; color: var(--text-secondary);' }, details));
+      rowItems.push({ node: row, entry });
+      rows.push(row);
     });
     resultsPanel.replaceChildren(...rows);
   }
