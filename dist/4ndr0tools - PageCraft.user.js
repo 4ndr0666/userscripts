@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         4ndr0tools - PageCraft
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      1.1.4
-// @description  All-sites page utility belt: bulk checkbox control with range/alt-hover selection (de-jQueryed), broken-image auto-repair with cache-busting + frame broadcast, hover-collapse image I/O governor, and Brave infinite scroll — one engine, glass settings console, zero runtime dependencies.
+// @version      2.0.0
+// @description  Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
 // @author       4ndr0666
 // @license      MIT
 // @match        *://*/*
@@ -18,8 +18,8 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20PageCraft.user.js
 // ==/UserScript==
 
-/* 4ndr0tools - PageCraft v1.1.4 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys}
- * All-sites page utility belt: bulk checkbox control with range/alt-hover selection (de-jQueryed), broken-image auto-repair with cache-busting + frame broadcast, hover-collapse image I/O governor, and Brave infinite scroll — one engine, glass settings console, zero runtime dependencies.
+/* 4ndr0tools - PageCraft v2.0.0 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys, hosts}
+ * Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
  * This is a generated file; edit src/ and run `npm run build`.
  */
 
@@ -920,14 +920,18 @@
         }
 
         /* Headerbar — spec §4.3 */
-        const collapseBtn = $new('button', { class: 'a4-btn a4-btn--sm', title: 'Collapse (double-click header)' }, '–');
+        const collapseBtn = $new('button', { class: 'a4-btn a4-btn--sm', title: 'Minimize / expand (double-click header)', 'aria-label': 'Minimize console' }, '–');
+        const closeBtn = $new('button', { class: 'a4-btn a4-btn--sm', title: 'Close / hide console (Esc)', 'aria-label': 'Close console' }, '×');
+        const controls = $new('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, collapseBtn, closeBtn);
         const header = $new('div', { class: 'a4-header' },
             glyphEl(18),
             $new('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '2px' } },
                 $new('h1', { class: 'a4-title' }, title),
                 subtitle ? $new('p', { class: 'a4-subtitle' }, subtitle) : null),
-            collapseBtn);
+            controls);
         header.addEventListener('dblclick', () => api.toggleCollapse());
+        collapseBtn.addEventListener('click', (e) => { e.stopPropagation(); api.toggleCollapse(); });
+        closeBtn.addEventListener('click', (e) => { e.stopPropagation(); api.hide(); });
 
         const tabbar = $new('div', { class: 'a4-tabbar' });
         const tabsRow = $new('div', { class: 'a4-tabs' });
@@ -1015,6 +1019,7 @@
                 return api;
             },
             isCollapsed: () => collapsed,
+            isOpen: () => mountRoot.isConnected,
             destroy() {
                 api.hide();
                 persistPos.cancel();
@@ -1106,7 +1111,8 @@
      * the kernel-export census proved zero external consumers (internal use
      * at the settings-console glyph only; brand.glyphNode is the live
      * clonable-glyph API). The function stays; the export does not. */
-    return Object.freeze({ injectStyles, toast, hud, settingsConsole });
+    const getHud = (id) => hudInstances.get(id) || null;
+    return Object.freeze({ injectStyles, toast, hud, getHud, settingsConsole });
     /* WO-01 round-1 (2-b F-07): consolePane (~45 LOC) and the COMPONENT_CSS export were removed — zero consumers (the stylesheet constant stays internal to injectStyles/shadow mounting). */
 })();
     /* ══ kernel/hotkeys.js ══ */
@@ -1361,6 +1367,124 @@
 
     return Object.freeze({ register, listBindings, normalizeCombo });
 })();
+    /* ══ kernel/hosts.js ══ */
+/* ═══════════════════════════════════════════════════════════════════════════
+ * kernel/hosts.js — longest-suffix domain resolver (the HostWarp engine)
+ * ----------------------------------------------------------------------------
+ * Generalizes the domain-handler pattern proven in HDImgsOnly: handlers
+ * registered per registrable domain, dispatched by longest-suffix match so
+ * `forum.candidshiny.com` resolves to the `candidshiny.com` handler and
+ * never to an unrelated suffix. Every handler executes inside an isolated
+ * try/catch (GUP D6): a broken host module can never take down the page or
+ * its sibling modules.
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+Ψ.hosts = (() => {
+    'use strict';
+
+    const handlers = new Map();   // "candidshiny.com" -> [{ id, handler, script }, …] (arrays: several modules may share a registrable domain)
+    const executed = new Set();   // idempotency: one execution per page load
+
+    /**
+     * Register a host handler.
+     * @param {string|string[]} domains registrable domains, e.g. "t.me" or ["simpcity.cr", "simpcity.su"]
+     * @param {function(ctx:{hostname:string, domain:string}): void} handler
+     * WO-01 round-2 (6-b F10): the JSDoc promised ctx.enabled — run() passes
+     * {hostname, domain} (the registrable domain that matched).
+     * @param {{id?: string, script?: string}} [opts]
+     * @returns {function()} unregister
+     */
+    function on(domains, handler, opts = {}) {
+        const id = opts.id || Ψ.core.uid('host');
+        const list = Array.isArray(domains) ? domains : [domains];
+        const entries = list.map((d) => {
+            const key = String(d).toLowerCase().replace(/^www\./, '').replace(/^\.+|\.+$/g, '');
+            const entry = { id, handler, script: opts.script || 'unknown' };
+            if (!handlers.has(key)) handlers.set(key, []);
+            handlers.get(key).push(entry);
+            return [key, entry];
+        });
+        return () => {
+            for (const [key, entry] of entries) {
+                const arr = handlers.get(key);
+                if (!arr) continue;
+                const i = arr.indexOf(entry);
+                if (i >= 0) arr.splice(i, 1);
+                if (arr.length === 0) handlers.delete(key);
+            }
+        };
+    }
+
+    /** Longest-suffix match against location.hostname. WO-01 round-1
+     * (F-08): `take >= 1` — single-label hostnames (localhost, intranet
+     * names) were structurally unreachable under the old `take >= 2` floor.
+     * TLD-length probes are harmless: a handler registered on "com" would
+     * be an explicit registration, not an accident this resolver creates. */
+    function resolve(hostname = location.hostname) {
+        const host = String(hostname).toLowerCase().replace(/^www\./, '');
+        const labels = host.split('.');
+        for (let take = labels.length; take >= 1; take--) {
+            const candidate = labels.slice(labels.length - take).join('.');
+            if (handlers.has(candidate)) return { domain: candidate, entries: handlers.get(candidate) };
+        }
+        return null;
+    }
+
+    /**
+     * Dispatch every handler whose domain matches the current hostname.
+     * Idempotent per handler id (safe to call from document-start AND
+     * document-idle bootstrap paths). Returns the number of handlers that
+     * completed.
+     *
+     * WO-01 round-18 (R18-F01) — the retry-signal contract: the once-only
+     * `executed` latch used to engage BEFORE the handler ran, so the
+     * document-start dispatch consumed DOM-dependent handlers on pages
+     * whose content only exists after the parse (every image-host
+     * interstitial: run #1 found no `.pic` — nothing in the DOM yet —
+     * latched the id, and the DOMContentLoaded re-run was a no-op;
+     * retryHandlersRun=0, the URL stayed interstitial forever). A handler
+     * may now return `false` to signal "incomplete — re-dispatch me on the
+     * next run()"; a THROWN handler is equally not latched. Re-dispatch is
+     * bounded by the boot contract itself (run() is only invoked from the
+     * document-start + DOMContentLoaded pair in the hostwarp body, and the
+     * re-entrancy guard below keeps a handler that calls hosts.run()
+     * from looping). Handlers that return undefined (every handler that
+     * predates the contract) keep the exact settle-on-first-dispatch
+     * semantics they shipped with — the superset holds.
+     */
+    let dispatching = false;
+    function run() {
+        if (dispatching) return 0;
+        const hit = resolve();
+        if (!hit) return 0;
+        let ran = 0;
+        dispatching = true;
+        try {
+            for (const entry of [...hit.entries]) {
+                if (executed.has(entry.id)) continue;
+                let complete = true;
+                try {
+                    const result = entry.handler({ hostname: location.hostname, domain: hit.domain });
+                    complete = result !== false;
+                } catch (e) {
+                    complete = false;
+                    console.debug(`[a4/hosts] handler "${entry.id}" failed:`, (e && e.message) || e);
+                }
+                if (complete) { executed.add(entry.id); ran++; }
+            }
+        } finally {
+            dispatching = false;
+        }
+        return ran;
+    }
+
+    /** Introspection for the settings console: registered domains. */
+    function listDomains() {
+        return [...handlers.keys()].sort();
+    }
+
+    return Object.freeze({ on, resolve, run, listDomains });
+})();
 
     /* ══ feature body ══ */
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1385,11 +1509,11 @@
  * ═══════════════════════════════════════════════════════════════════════ */
 
 const store = Ψ.store.ns('pagecraft');
-// WO-01 round 3 (3-b F9): $ and $$ pruned from the destructure — zero
-// call sites in this module (every query goes through document.querySelector
-// / querySelectorAll or $new); the dead bindings inflated the kernel-export
-// census's consumer picture by two.
-const { $new } = Ψ.core;
+const legacyHostwarpStore = Ψ.store.ns('hostwarp');
+const { $, $$, $new, waitFor } = Ψ.core;
+
+/* Delimiter-free RegExp source for SearXNG sticky preferences (merged from HostWarp). */
+const SEARXNG_PATTERN_DEFAULT = '^http://192\\.168\\.1\\.1(:\\d+)?/?$';
 
 const MODULES = [
     { key: 'checkboxes', label: 'Bulk checkbox control', dflt: true,
@@ -1400,7 +1524,27 @@ const MODULES = [
       hint: 'Thumbnails at 200px, full-size on hover — reduces page I/O' },
     { key: 'brave', label: 'Brave infinite scroll', dflt: true,
       hint: 'Auto-appends search result pages while scrolling' },
+    { key: 'imagehosts', label: 'Image-host interstitial bypass', dflt: true,
+      hint: 'imagetwist, imgspice, turboimagehost, acidimg, imx.to, pixhost, imagebam, imgbox, kropic, vipr.im, imagevenue' },
+    { key: 'mega', label: 'MEGA embed redirect + autoplay', dflt: true,
+      hint: 'mega.nz/file → /embed with autoplay + fullscreen' },
+    { key: 'planetsuzy', label: 'PlanetSuzy mobile skin', dflt: true,
+      hint: 'Forces styleid=4 (faster skin)' },
+    { key: 'telegram', label: 't.me "Open in Web" button', dflt: true,
+      hint: 'Glass button + hides desktop-only banner' },
+    { key: 'searxng', label: 'SearXNG sticky preferences', dflt: true,
+      hint: 'Applies your preferences hash on every visit' },
+    { key: 'gemini', label: 'Gemini Answer Now', dflt: true,
+      hint: 'Restores immediate-response control (Ctrl+Shift+A)' },
 ];
+
+/* Migrate legacy HostWarp store keys transparently on first read. */
+for (const k of ['mod:imagehosts', 'mod:mega', 'mod:planetsuzy', 'mod:telegram', 'mod:searxng', 'mod:gemini', 'searxng:pattern', 'searxng:hash']) {
+    if (store.get(k, null) === null) {
+        const legacyVal = legacyHostwarpStore.get(k, null);
+        if (legacyVal !== null) store.set(k, legacyVal);
+    }
+}
 
 const enabled = (key) => store.get(`mod:${key}`, MODULES.find((m) => m.key === key).dflt);
 
@@ -1706,20 +1850,370 @@ img:hover { max-width: 100%; max-height: 100%; }`;
 })();
 
 /* ═══════════════════════════════════════════════════════════════════════
- * Settings console (3lectric-Glass) + manager menu
+ * MODULE: imagehosts — superset of HDImgsOnly v1.1
+ * Every selector and click-through flow preserved verbatim; the 100 ms
+ * polling `waitForElement` is replaced by the kernel's MutationObserver-
+ * based `waitFor` (identical 3 s budget, zero idle CPU).
  * ═══════════════════════════════════════════════════════════════════════ */
 
-function openSettings() {
-    /* v1.1.0: fail-loud console opens (see the hostwarp twin + kernel
-     * glass.js v1.3.0 facade repair for why this used to be dead). */
+/** Redirect to the raw image behind an interstitial selector. */
+function redirectToImage(selector) {
+    const img = document.querySelector(selector);
+    if (img && typeof img.src === 'string' && img.src.length > 0) {
+        window.location.href = img.src;
+        return true;
+    }
+    return false;
+}
+
+const IMAGE_HOST_HANDLERS = [
+    /* WO-01 round-18 (R18-F01): every handler returns a completion signal —
+     * `true` = acted (redirect armed / continue clicked), `false` = nothing
+     * found in the current DOM (the dispatcher re-offers the handler at
+     * DOMContentLoaded instead of latching a document-start no-op). The
+     * acidimg/imx click-throughs return synchronously once the button is
+     * clicked (the waitFor chain is time-based, not dispatch-based) — the
+     * async bodies became sync-signaling .then chains for exactly that. */
+    ['imagetwist.com', () => {
+        if (redirectToImage('.pic')) return true;
+        const continueButton = $$('a').find((el) => el.innerText === 'Continue to your image');
+        if (continueButton) { continueButton.click(); return true; }
+        return false;
+    }],
+    ['imgspice.com', () => redirectToImage('#imgpreview')],
+    ['turboimagehost.com', () => redirectToImage('.uImage')],
+    ['acidimg.cc', () => {
+        const submitButton = $('input[type=\'submit\']');
+        if (!submitButton) return redirectToImage('.centred');
+        submitButton.click();
+        waitFor('.centred', { timeout: 3000 })
+            .then(() => { redirectToImage('.centred'); })
+            .catch((error) => { console.error('Ψ-PageCraft:', error.message); });
+        return true;
+    }],
+    ['imx.to', () => {
+        const blueButton = $('.button') || $('#continuebutton');
+        if (!blueButton) return redirectToImage('.centred');
+        blueButton.click();
+        waitFor('.centred', { timeout: 3000 })
+            .then(() => { redirectToImage('.centred'); })
+            .catch((error) => { console.error('Ψ-PageCraft:', error.message); });
+        return true;
+    }],
+    ['pixhost.to', () => redirectToImage('img#image')],
+    ['imagebam.com', () => {
+        if (redirectToImage('img.main-image')) return true;
+        const anchor = $('#continue > a');
+        if (anchor) { anchor.click(); return true; }
+        return false;
+    }],
+    ['imgbox.com', () => redirectToImage('img.image-content')],
+    ['kropic.com', () => {
+        if (redirectToImage('img.pic')) return true;
+        const continueButton = $$('input[type=\'submit\']').find((el) => el.value === 'Continue to image...');
+        if (continueButton) { continueButton.click(); return true; }
+        return false;
+    }],
+    ['vipr.im', () => redirectToImage('.img-responsive')],
+    ['imagevenue.com', () => redirectToImage('#main-image')],
+];
+
+for (const [domain, handler] of IMAGE_HOST_HANDLERS) {
+    Ψ.hosts.on(domain, () => {
+        if (!enabled('imagehosts')) return;
+        /* The handler's completion signal rides through — `false` tells the
+         * dispatcher "DOM not ready / nothing found — re-dispatch me at
+         * DOMContentLoaded" (the r18 retry contract). */
+        return handler();
+    }, { id: `imagehosts:${domain}`, script: 'PageCraft' });
+}
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * MODULE: mega — superset of MegaEmbedRedirector v1.0.0
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+Ψ.hosts.on('mega.nz', () => {
+    if (!enabled('mega')) return;
+
+    /* Redirect standard file URLs to embed URLs (regex preserved). */
+    const url = window.location.href;
+    const fileRegex = /^https:\/\/mega\.nz\/file\/([a-zA-Z0-9_-]+)(#[\w-]+)?$/;
+    const match = url.match(fileRegex);
+    if (match) {
+        window.location.replace(`https://mega.nz/embed/${match[1]}${match[2] || ''}`);
+        return;
+    }
+
+    if (!url.startsWith('https://mega.nz/embed/')) return;
+
+    /* Enhance playback on embed pages: autoplay + cross-vendor fullscreen. */
+    const enhance = () => {
+        const video = document.querySelector('video');
+        if (!video) return false;
+        video.addEventListener('loadedmetadata', () => {
+            const playPromise = video.play();
+            if (playPromise === undefined) return;
+            playPromise.then(() => {
+                /* WO-01 round-5 (5-b F01): the 1.1.5 commit message claimed this
+                 * catch but only its toast half landed — requestFullscreen()
+                 * rejects without user activation on every muted-autoplay embed
+                 * and the dropped promise surfaced as uncaught-in-promise console
+                 * noise per page-load. Every vendor form now routes through tryFs
+                 * (legacy non-promise forms return undefined and pass through). */
+                const tryFs = (p) => { if (p && typeof p.catch === 'function') p.catch(function (e) { console.debug('[HostWarp] fullscreen request deferred:', e && e.message ? e.message : e); }); };
+                if (video.requestFullscreen) tryFs(video.requestFullscreen());
+                else if (video.mozRequestFullScreen) tryFs(video.mozRequestFullScreen());
+                else if (video.webkitRequestFullscreen) tryFs(video.webkitRequestFullscreen());
+                else if (video.msRequestFullscreen) tryFs(video.msRequestFullscreen());
+            }).catch((e) => { console.debug('[HostWarp] autoplay deferred until user gesture:', e && e.message ? e.message : e); });
+        });
+        return true;
+    };
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', () => {
+            if (!enhance()) waitFor('video', { timeout: 15000 }).then(enhance).catch((e) => { console.debug('[HostWarp] mega video wait timed out:', e.message); });
+        }, { once: true });
+    } else if (!enhance()) {
+        waitFor('video', { timeout: 15000 }).then(enhance).catch((e) => { console.debug('[HostWarp] mega video wait timed out:', e.message); });
+    }
+}, { id: 'mega', script: 'PageCraft' });
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * MODULE: planetsuzy — superset of PlanetsuzyMobileSkinRedirect v1.2.0
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+Ψ.hosts.on('planetsuzy.org', () => {
+    if (!enabled('planetsuzy')) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('styleid') !== '4') {
+        url.searchParams.set('styleid', '4');
+        window.location.replace(url.toString());
+    }
+}, { id: 'planetsuzy', script: 'PageCraft' });
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * MODULE: telegram — superset of Telegram Web Redirect v1.0.0
+ * The legacy glass button CSS is preserved (it predates the kernel and is
+ * already 3lectric-Glass compliant); the channel-id parser, the fragment
+ * encoding bug-fix, and the observer flow are carried over verbatim.
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+const TELEGRAM_CSS = `
+.tg4-web-action { margin-top: 12px; }
+.tg4-web-btn {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 0.55rem 1.4rem; gap: 8px;
+    font-family: 'JetBrains Mono', monospace; font-size: 0.875rem; font-weight: 500;
+    letter-spacing: 0.05em; text-transform: uppercase; text-decoration: none; cursor: pointer;
+    background: rgba(10, 19, 26, 0.25);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(0, 229, 255, 0.2);
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37), 0 8px 32px 0 rgba(0, 229, 255, 0.15);
+    color: rgba(0,229,255,0.7);
+    transition: all 300ms ease-in-out;
+}
+@supports not (backdrop-filter: blur(1px)) { .tg4-web-btn { background: rgba(10, 19, 26, 0.92); } }
+.tg4-web-btn:hover {
+    color: #00E5FF; border-color: rgba(0, 229, 255, 0.5);
+    background-color: rgba(0, 229, 255, 0.05);
+    box-shadow: 0 0 15px rgba(0, 229, 255, 0.4), 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+}
+.tg4-web-btn:active {
+    color: #67E8F9; background-color: rgba(0, 229, 255, 0.2);
+    border-color: #00E5FF; box-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
+}
+.tg4-web-btn:focus-visible { outline: 2px solid #00E5FF; outline-offset: 2px; }
+.tg4-web-btn svg { width: 16px; height: 16px; flex-shrink: 0; stroke: currentColor; fill: none;
+    stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+`;
+
+function telegramChannelId(url) {
+    let decoded;
+    try { decoded = decodeURIComponent(url); } catch (e) { decoded = url; }
+    const m = decoded.match(/t\.me\/(?:s\/)?(\+?[^&?/]+)/);
+    return m ? m[1] : null;
+}
+
+Ψ.hosts.on('t.me', () => {
+    if (!enabled('telegram')) return;
+
+    Ψ.glass.injectStyles();
+    const style = $new('style');
+    style.textContent = TELEGRAM_CSS;
+    (document.head || document.documentElement).append(style);
+
+    const channelId = telegramChannelId(window.location.href);
+    if (!channelId) return;
+
+    const injectWebButton = () => {
+        const desktopCta = document.querySelector('.tgme_page_action');
+        if (!desktopCta) return false;
+        if (document.querySelector('.tg4-web-action')) return true;
+
+        const wrapper = $new('div', { class: 'tgme_page_action tg4-web-action' });
+        /* Fragment content is never percent-decoded by Telegram Web's router
+         * (legacy bug-fix preserved): pass channelId as-is after the anchor. */
+        const anchor = channelId.startsWith('+')
+            ? `https://web.telegram.org/a/#${channelId}`
+            : `https://web.telegram.org/a/#@${channelId}`;
+        const link = $new('a', {
+            class: 'tg4-web-btn', href: anchor, target: '_blank',
+            rel: 'noopener noreferrer', 'aria-label': 'Open channel in Telegram Web',
+        });
+        const NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('viewBox', '0 0 24 24');
+        svg.setAttribute('aria-hidden', 'true');
+        const circle = document.createElementNS(NS, 'circle');
+        circle.setAttribute('cx', '12'); circle.setAttribute('cy', '12'); circle.setAttribute('r', '9');
+        const p1 = document.createElementNS(NS, 'path');
+        p1.setAttribute('d', 'M12 3 C9 7 9 17 12 21 M12 3 C15 7 15 17 12 21');
+        const p2 = document.createElementNS(NS, 'path');
+        p2.setAttribute('d', 'M3 12 h18');
+        const p3 = document.createElementNS(NS, 'path');
+        p3.setAttribute('d', 'M4.5 7.5 h15 M4.5 16.5 h15');
+        svg.append(circle, p1, p2, p3);
+        link.append(svg, $new('span', null, 'Open in Web'));
+        wrapper.append(link);
+        desktopCta.insertAdjacentElement('afterend', wrapper);
+
+        const banner = document.querySelector('.tgme_page_context_link_wrap');
+        if (banner) banner.style.display = 'none';
+        return true;
+    };
+
+    if (injectWebButton()) return;
+    waitFor('.tgme_page_action', { timeout: 15000 }).then(injectWebButton).catch((e) => { console.debug('[HostWarp] telegram action wait timed out:', e.message); });
+}, { id: 'telegram', script: 'PageCraft' });
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * MODULE: searxng — superset of Searxng Sticky Settings v1.1
+ * The legacy script shipped `const settingsHash = "PLACEHOLDER"` — a hard
+ * gap. HostWarp promotes both the host pattern and the preferences hash to
+ * first-class persisted settings, editable from the glass console.
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+/* WO-01 round-1 (2-b F-20): the module no longer registers the literal
+ * current hostname as a hosts handler — that made the searxng body execute
+ * (dormant) on EVERY page and polluted the hosts registry + the settings
+ * console's About tab with every page's own hostname. The module is now
+ * top-level pattern-gated, exactly like its dormant-by-configuration
+ * semantics always were. */
+(() => {
+    const patternSrc = store.get('searxng:pattern', SEARXNG_PATTERN_DEFAULT);
+    let pattern;
     try {
+        pattern = new RegExp(patternSrc);
+    } catch (e) {
+        console.debug('[HostWarp] searxng pattern invalid:', e.message);
+        return;
+    }
+    if (!pattern.test(window.location.origin + '/')) return;   /* not a SearXNG host per the configured pattern */
+    Ψ.hosts.on(window.location.hostname, () => {
+        if (!enabled('searxng')) return;
+        const hash = store.get('searxng:hash', '');
+        if (!hash) return; // nothing configured — module dormant
+        if (!window.location.hash.startsWith('#/preferences?preferences=')) {
+            window.location.hash = hash;
+            window.location.reload();
+        }
+    }, { id: 'searxng', script: 'PageCraft' });
+})();
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * MODULE: gemini — superset of Gemini Answer Now v1.0
+ * Fixes carried in: (1) `button[contains("Stop")]` and `div:contains(...)`
+ * are invalid CSS that threw SyntaxError on every invocation — replaced
+ * with valid selectors only; (2) dead `thinking` selector removed;
+ * (3) hotkey now runs through the collision-aware registry.
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+Ψ.hosts.on('gemini.google.com', () => {
+    if (!enabled('gemini')) return;
+
+    const GEMINI_SELECTORS = {
+        input: 'textarea[placeholder*="Ask Gemini"], div[role="textbox"], [data-placeholder*="Ask"]',
+        sendButton: 'button[aria-label*="Send"], button[data-test-id*="send"]',
+        stopButton: 'button[aria-label*="Stop"], button svg path[d*="pause"]',
+    };
+
+    let answerNowBtn = null;
+
+    const forceImmediateAnswer = () => {
+        const input = document.querySelector(GEMINI_SELECTORS.input);
+        if (!input) return;
+
+        const hasValueProp = typeof input.value === 'string';
+        const promptText = (hasValueProp ? input.value : (input.textContent || '')).trim();
+        if (promptText) {
+            const forceText = '\n\nAnswer immediately. No thinking steps. Output only the final answer right now.';
+            if (!promptText.endsWith(forceText)) {
+                if (hasValueProp) input.value = promptText + forceText;
+                else input.textContent = promptText + forceText;
+            }
+        }
+
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+
+        setTimeout(() => {
+            for (const btn of document.querySelectorAll(GEMINI_SELECTORS.sendButton)) {
+                if (btn.offsetParent !== null) btn.click();
+            }
+        }, 50);
+
+        setTimeout(() => {
+            for (const btn of document.querySelectorAll(GEMINI_SELECTORS.stopButton)) {
+                btn.click();
+            }
+        }, 150);
+
+        Ψ.glass.toast('⚡ Answer Now — immediate response forced', { type: 'success' });
+    };
+
+    const createAnswerNowButton = () => {
+        if (answerNowBtn && answerNowBtn.isConnected) return;
+        const container = document.querySelector('main') || document.body;
+        if (!container) return;
+
         Ψ.glass.injectStyles();
-        const hud = Ψ.glass.hud({
-            id: 'pagecraft-settings',
-            title: 'PAGECRAFT',
-            subtitle: 'page utility belt — ' + Ψ.brand.SUITE,
-            width: 420, height: 380,
-            tabs: [
+        answerNowBtn = $new('button', { class: 'a4-btn', id: 'a4-answer-now-btn' }, '⚡ Answer Now');
+        Object.assign(answerNowBtn.style, {
+            position: 'fixed', bottom: '24px', right: '120px', zIndex: '2147483647',
+        });
+        answerNowBtn.classList.add('a4-scope');
+        answerNowBtn.addEventListener('click', forceImmediateAnswer);
+        container.append(answerNowBtn);
+    };
+
+    /* Ctrl/Cmd+Shift+A — registered through the collision-aware registry. */
+    Ψ.hotkeys.register('Ctrl+Shift+A', forceImmediateAnswer, {
+        id: 'gemini-answer-now', script: 'PageCraft',
+        allowInEditable: true, // the whole point is firing from the prompt box
+    });
+
+    const stopWatch = Ψ.core.watchDOM(document.documentElement, createAnswerNowButton, { debounceMs: 400 });
+    window.addEventListener('beforeunload', stopWatch, { once: true });
+    setTimeout(createAnswerNowButton, 800);
+    setTimeout(createAnswerNowButton, 2500);
+}, { id: 'gemini', script: 'PageCraft' });
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * Settings console (3lectric-Glass, toggleable) + manager menu
+ * ═══════════════════════════════════════════════════════════════════════ */
+
+function buildSettingsHud() {
+    Ψ.glass.injectStyles();
+    return Ψ.glass.hud({
+        id: 'pagecraft-settings',
+        title: 'PAGECRAFT',
+        subtitle: 'unified utility belt + host warp — ' + Ψ.brand.SUITE,
+        width: 440, height: 420,
+        tabs: [
             {
                 id: 'modules', label: 'MODULES',
                 render: (contentEl) => {
@@ -1738,6 +2232,18 @@ function openSettings() {
                 },
             },
             {
+                id: 'searxng', label: 'SEARXNG',
+                render: (contentEl) => {
+                    Ψ.glass.settingsConsole(contentEl, 'pagecraft', [
+                        { key: 'searxng:pattern', type: 'text', label: 'Host pattern (RegExp source)',
+                          default: SEARXNG_PATTERN_DEFAULT,
+                          hint: 'Tested against location.origin + "/"' },
+                        { key: 'searxng:hash', type: 'text', label: 'Preferences hash',
+                          default: '', hint: 'e.g. #/preferences?preferences=…' },
+                    ], () => Ψ.glass.toast('SearXNG settings saved — reload to apply the host pattern', { type: 'success' }));
+                },
+            },
+            {
                 id: 'hotkeys', label: 'KEYS',
                 render: (contentEl) => {
                     const rows = Ψ.hotkeys.listBindings()
@@ -1747,18 +2253,59 @@ function openSettings() {
                         : [$new('div', { class: 'a4-panel' }, 'No hotkeys registered on this page.')]));
                 },
             },
+            {
+                id: 'about', label: 'Ψ',
+                render: (contentEl) => {
+                    contentEl.append($new('div', { class: 'a4-panel' },
+                        $new('p', { style: { fontSize: '11px', lineHeight: '1.6' } },
+                            'PageCraft v2.0.0 unifies PageCraft + HostWarp (10 modules in one engine). ' +
+                            'Active host rules on this page: ' + (Ψ.hosts.resolve()
+                                ? 'matched — ' + Ψ.hosts.listDomains().filter((d) => location.hostname === d || location.hostname.endsWith('.' + d)).join(', ')
+                                : 'none') +
+                            '.')));
+                },
+            },
         ],
     });
+}
+
+function toggleSettings() {
+    try {
+        const existing = typeof Ψ.glass.getHud === 'function' ? Ψ.glass.getHud('pagecraft-settings') : null;
+        if (existing) {
+            existing.toggle();
+            return existing;
+        }
+        const hud = buildSettingsHud();
         hud.show();
+        return hud;
     } catch (e) {
         console.error('[Ψ PageCraft] settings console failed:', e);
         try { Ψ.glass.toast(`Settings console error: ${e && e.message ? e.message : e}`, { type: 'error' }); }
         catch (_) { alert(`Ψ PageCraft — settings console error:\n${e && e.message ? e.message : e}`); }
+        return null;
     }
 }
 
-if (typeof GM_registerMenuCommand === 'function') {
-    GM_registerMenuCommand('Ψ PageCraft — settings console', openSettings);
+function openSettings() {
+    return toggleSettings();
 }
+
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    const existing = typeof Ψ.glass.getHud === 'function' ? Ψ.glass.getHud('pagecraft-settings') : null;
+    if (existing && typeof existing.isOpen === 'function' && existing.isOpen()) {
+        existing.hide();
+    }
+});
+
+if (typeof GM_registerMenuCommand === 'function') {
+    GM_registerMenuCommand('Ψ PageCraft — toggle settings console', toggleSettings);
+}
+
+/* Boot host-warp rules: dispatch at document-start, retry once at DOMContentLoaded
+ * for late-registered or DOM-incomplete handlers (r18 retry contract). */
+Ψ.hosts.run();
+document.addEventListener('DOMContentLoaded', () => Ψ.hosts.run(), { once: true });
 
 })();

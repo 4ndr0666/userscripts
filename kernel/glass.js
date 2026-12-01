@@ -242,14 +242,18 @@
         }
 
         /* Headerbar — spec §4.3 */
-        const collapseBtn = $new('button', { class: 'a4-btn a4-btn--sm', title: 'Collapse (double-click header)' }, '–');
+        const collapseBtn = $new('button', { class: 'a4-btn a4-btn--sm', title: 'Minimize / expand (double-click header)', 'aria-label': 'Minimize console' }, '–');
+        const closeBtn = $new('button', { class: 'a4-btn a4-btn--sm', title: 'Close / hide console (Esc)', 'aria-label': 'Close console' }, '×');
+        const controls = $new('div', { style: { display: 'flex', alignItems: 'center', gap: '4px' } }, collapseBtn, closeBtn);
         const header = $new('div', { class: 'a4-header' },
             glyphEl(18),
             $new('div', { style: { flex: '1', display: 'flex', flexDirection: 'column', gap: '2px' } },
                 $new('h1', { class: 'a4-title' }, title),
                 subtitle ? $new('p', { class: 'a4-subtitle' }, subtitle) : null),
-            collapseBtn);
+            controls);
         header.addEventListener('dblclick', () => api.toggleCollapse());
+        collapseBtn.addEventListener('click', (e) => { e.stopPropagation(); api.toggleCollapse(); });
+        closeBtn.addEventListener('click', (e) => { e.stopPropagation(); api.hide(); });
 
         const tabbar = $new('div', { class: 'a4-tabbar' });
         const tabsRow = $new('div', { class: 'a4-tabs' });
@@ -337,6 +341,7 @@
                 return api;
             },
             isCollapsed: () => collapsed,
+            isOpen: () => mountRoot.isConnected,
             destroy() {
                 api.hide();
                 persistPos.cancel();
@@ -428,6 +433,7 @@
      * the kernel-export census proved zero external consumers (internal use
      * at the settings-console glyph only; brand.glyphNode is the live
      * clonable-glyph API). The function stays; the export does not. */
-    return Object.freeze({ injectStyles, toast, hud, settingsConsole });
+    const getHud = (id) => hudInstances.get(id) || null;
+    return Object.freeze({ injectStyles, toast, hud, getHud, settingsConsole });
     /* WO-01 round-1 (2-b F-07): consolePane (~45 LOC) and the COMPONENT_CSS export were removed — zero consumers (the stylesheet constant stays internal to injectStyles/shadow mounting). */
 })();

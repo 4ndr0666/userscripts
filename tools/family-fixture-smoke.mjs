@@ -522,7 +522,7 @@ export async function runFamilyFixtureSmoke(root = ROOT) {
     assert("Youtube Removed Video Revealer #TitleRestoredBtn wires ButtonClickActionFullView & dispatches format=1 on playlist view", processClickCalls.length === 2 && processClickCalls[1].fmt === 1);
 
     // 3B. HostWarp Gemini forceImmediateAnswer on contenteditable div[role="textbox"]
-    const hwSrc = fs.readFileSync(path.join(root, "src", "hostwarp", "body.js"), "utf8");
+    const hwSrc = fs.readFileSync(path.join(root, "src", "pagecraft", "body.js"), "utf8");
     const fiaStart = hwSrc.indexOf("const forceImmediateAnswer = () => {");
     const fiaEnd = hwSrc.indexOf("    const createAnswerNowButton = () => {");
     const fiaCode = hwSrc.slice(fiaStart, fiaEnd);
@@ -1362,7 +1362,7 @@ forceImmediateAnswer();`, hwCtx);
     let reentered = 0;
     hostsApi.on("imagetwist.com", () => { reentered++; const inner = hostsApi.run(); if (inner !== 0) throw new Error("re-entry returned handlers"); }, { id: "reentrant" });
     hostsApi.run();
-    const hwR18Src = fs.readFileSync(path.join(root, "src", "hostwarp", "body.js"), "utf8");
+    const hwR18Src = fs.readFileSync(path.join(root, "src", "pagecraft", "body.js"), "utf8");
     assert(
         "7A. the hosts retry contract (r18 R18-F01), EXECUTED from kernel/hosts.js: the document-start dispatch of a DOM-incomplete handler (returns false) does NOT latch it — the DOMContentLoaded re-run re-dispatches and completes it (first=0, second=1, third=0 with exactly 2 dispatches); an undefined-return handler settles on FIRST dispatch (the superset); a throwing handler is retried on the next run (2 dispatches, never latched); a handler calling hosts.run() re-enters through the guard (no loop); and the hostwarp body propagates the signal (return handler()) with the sync click-through shapes",
         hostsFirst === 0 && hostsSecond === 1 && hostsThird === 0 && hostDispatches === 2 &&

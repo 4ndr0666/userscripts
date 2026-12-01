@@ -903,7 +903,7 @@ const server = http.createServer((req, res) => {
         : url.pathname === "/tt-locked/" ? "locked"
         : url.pathname === "/nott/" ? "none" : null;
     if (ttRoute) {
-        const script = url.searchParams.get("script") || "HostWarp";
+        const script = url.searchParams.get("script") || "PageCraft";
         const candidates = fs.readdirSync(DIST).filter((f) => f.endsWith(".user.js"));
         const match = candidates.find((f) => f.replace(/4ndr0tools - /, "").replace(/\.user\.js$/, "") === script)
             || candidates.find((f) => f.includes(script));

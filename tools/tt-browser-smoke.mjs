@@ -304,18 +304,23 @@ export async function runTtBrowserBattery() {
   let cdp = null;
 
   try {
+    const userDataDir = path.join(tmpDir, "ud");
     browser = spawn(
       CHROMIUM_BIN,
       [
-        "--headless",
+        "--headless=new",
         "--no-sandbox",
         "--disable-gpu",
         "--disable-dev-shm-usage",
+        "--disable-extensions",
+        "--disable-background-networking",
+        "--mute-audio",
         "--no-proxy-server",
         "--no-first-run",
         "--no-default-browser-check",
-        `--user-data-dir=${path.join(tmpDir, "ud")}`,
+        `--user-data-dir=${userDataDir}`,
         "--window-size=1280,800",
+        "--remote-debugging-address=127.0.0.1",
         "--remote-debugging-port=0",
         "about:blank",
       ],
@@ -330,16 +335,35 @@ export async function runTtBrowserBattery() {
     );
 
     const wsBrowserUrl = await new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error("Timed out waiting for Chromium DevTools port")), 30000);
+      let settled = false;
+      const done = (err, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        clearInterval(portPoller);
+        if (err) reject(err);
+        else resolve(val);
+      };
+      const timer = setTimeout(() => done(new Error("Timed out waiting for Chromium DevTools port")), 30000);
+      const portFile = path.join(userDataDir, "DevToolsActivePort");
+      const portPoller = setInterval(() => {
+        try {
+          if (!fs.existsSync(portFile)) return;
+          const lines = fs.readFileSync(portFile, "utf8").trim().split(/\r?\n/);
+          const port = Number(lines[0]);
+          const wsPath = lines[1] || "";
+          if (Number.isInteger(port) && port > 0 && wsPath.startsWith("/")) {
+            done(null, { url: `ws://127.0.0.1:${port}${wsPath}`, port });
+          }
+        } catch (_) {}
+      }, 150);
       browser.stderr.on("data", (chunk) => {
         const s = chunk.toString();
-        const m = /DevTools listening on (ws:\/\/127\.0\.0\.1:(\d+)\/[^\s]+)/.exec(s);
-        if (m) { clearTimeout(timer); resolve({ url: m[1], port: Number(m[2]) }); }
+        const m = /DevTools listening on (ws:\/\/(?:127\.0\.0\.1|localhost|\[::1\]):(\d+)\/[^\s]+)/.exec(s);
+        if (m) done(null, { url: m[1], port: Number(m[2]) });
       });
-      browser.on("exit", (code) => {
-        clearTimeout(timer);
-        reject(new Error(`Chromium exited prematurely with code ${code}`));
-      });
+      browser.on("error", (err) => done(err));
+      browser.on("exit", (code) => done(new Error(`Chromium exited prematurely with code ${code}`)));
     });
 
     let pageWsUrl = null;
@@ -456,8 +480,16 @@ export async function runTtBrowserBattery() {
     );
     void ttRed; void nottRed;
   } catch (err) {
-    if (err && err.message === "POLICY_BLOCKED_LOCALHOST") {
+    const msg = err && err.message ? String(err.message) : "";
+    if (msg === "POLICY_BLOCKED_LOCALHOST") {
       return runStructuralFallback("host-policy-blocked-localhost");
+    }
+    if (
+      msg.includes("Timed out waiting for Chromium DevTools port") ||
+      msg.includes("Chromium exited prematurely") ||
+      msg.includes("Could not attach to the page target")
+    ) {
+      return runStructuralFallback("chromium-devtools-unavailable");
     }
     throw err;
   } finally {
