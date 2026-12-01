@@ -3,7 +3,7 @@
 // @name        4ndr0tools - Forums++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     1.14.3
+// @version     1.14.4
 // @description Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @match       https://simpcity.cr/threads/*
@@ -24,6 +24,7 @@
 // @connect self
 // @connect forums.socialmediagirls.com
 // @connect socialmediagirls.com
+// @connect *
 // @connect coomer.su
 // @connect coomer.st
 // @connect kemono.su
@@ -1564,7 +1565,7 @@ const __4NDR0_NET_API__ = (function () {
 // + log cleanup instead of a console.debug swallow); the per-post
 // config tooltip wires once (the 7d F12 accumulation class, closed
 // here too).
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.3 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.4 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* global JSZip, tippy, GM_xmlhttpRequest, saveAs, sha256, GM_download, GM_getValue, GM_setValue, GM_addValueChangeListener, GM_openInTab, GM_cookie, GM_deleteValue */
 
@@ -7545,6 +7546,31 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
              * resolve() calls this shipped with since 1.12.1 were free
              * variables (ReferenceError on every successful load — the batch
              * wedged with its slots never freed). */
+            const saveBlobUniversal = (blob, saveFilename) => {
+                const safeName = String(saveFilename || 'download.bin')
+                    .replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, '_')
+                    .trim() || 'download.bin';
+                try {
+                    const objUrl = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = objUrl;
+                    a.download = safeName;
+                    a.rel = 'noopener';
+                    a.style.display = 'none';
+                    (document.body || document.documentElement).appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 60000);
+                    return true;
+                } catch (e) {
+                    if (typeof saveAs === 'function') {
+                        try { saveAs(blob, safeName); return true; } catch (_) {}
+                    }
+                    log.post.error(postId, `Browser blob save failed for ${safeName}: ${e && e.message}`, postNumber);
+                    return false;
+                }
+            };
+
             const finishSuccessfulLoad = (response, settle) => {
                 completed++;
                 successful++;
@@ -7691,13 +7717,15 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                             },
                             onerror: err => {
                                 revokeBlobUrl();
-                                log.post.error(postId, `Error writing file ${finalPathInZip} to disk: ${err.error} - ${err.details}`, postNumber);
+                                log.post.error(postId, `GM_download failed for ${finalPathInZip} (${err && err.error}) — falling back to browser download`, postNumber);
+                                if (blobIsAttachable) saveBlobUniversal(response.response, finalBasename);
                                 settle();
                             },
                         });
                     } catch (saveDispatchError) {
                         revokeBlobUrl();
-                        log.post.error(postId, `Save dispatch failed for ${finalPathInZip}: ${saveDispatchError && saveDispatchError.message}`, postNumber);
+                        log.post.error(postId, `GM_download dispatch failed for ${finalPathInZip} (${saveDispatchError && saveDispatchError.message}) — falling back to browser download`, postNumber);
+                        if (blobIsAttachable) saveBlobUniversal(response.response, finalBasename);
                         settle();
                     }
                 } else {
@@ -8187,66 +8215,35 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
         }
 
         if (blob) {
-            if (isFF) {
-                saveAs(blob, filename);
-            } else if (postSettings.zipped && zipFileCount > 0) {
-                /* v1.13.2 (7d F08): revoke the URL STRING — the old arm
-                 * revoked the Blob object (coerced to '[object Blob]', a no-op
-                 * that pinned every multi-MB zip blob until page unload); the
-                 * saveAs fallback revokes after FileSaver has taken the blob. */
-                const zipUrl = URL.createObjectURL(blob);
-                /* v1.13.4 (9a F05): the zip-gate dispatches gain the arm-level
-                 * try/catch the per-file arm has had since v1.13.3 (8b F04) — a
-                 * synchronous dispatch throw (blocked manager API, revoked
-                 * grant) must not kill the post's save; the FileSaver fallback
-                 * takes the blob either way. */
+            const triggerZipDownload = (zipBlob, zipName) => {
+                const safeZip = String(zipName || `${title} #${postNumber}.zip`)
+                    .replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, '_')
+                    .trim();
                 try {
-                    GM_download({
-                        url: zipUrl,
-                        name: `${title}/#${postNumber}.zip`,
-                        onload: () => URL.revokeObjectURL(zipUrl),
-                        onerror: response => {
-                            log.post.error(postId, `Error writing zipped file to disk: ${response.error} - ${response.details}`, postNumber);
-                            console.log('Trying to write using FileSaver.js...');
-                            try { saveAs(blob, filename); } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); } // Fallback for GM_download errors (guarded v1.13.5, 10b F03)
-                            URL.revokeObjectURL(zipUrl);
-                        },
-                    });
-                } catch (zipDispatchError) {
-                    log.post.error(postId, `Zip dispatch failed: ${zipDispatchError && zipDispatchError.message}`, postNumber);
-                    console.log('Trying to write using FileSaver.js...');
-                    /* v1.13.5 (10b F03): FileSaver itself may be missing
-                     * (@require failure) — the guard's catch must not throw. */
-                    try { saveAs(blob, filename); } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
-                    URL.revokeObjectURL(zipUrl);
+                    const objUrl = URL.createObjectURL(zipBlob);
+                    const a = document.createElement('a');
+                    a.href = objUrl;
+                    a.download = safeZip;
+                    a.rel = 'noopener';
+                    a.style.display = 'none';
+                    (document.body || document.documentElement).appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 60000);
+                    return true;
+                } catch (e) {
+                    if (typeof saveAs === 'function') {
+                        try { saveAs(zipBlob, safeZip); return true; } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
+                    }
+                    log.post.error(postId, `Zip download failed: ${e && e.message}`, postNumber);
+                    return false;
                 }
+            };
+
+            if (postSettings.zipped && zipFileCount > 0) {
+                triggerZipDownload(blob, filename);
             } else if (postSettings.generateLog || postSettings.generateLinks) {
-                // Only generate a zip with logs/links when not zipping all files
-                const genUrl = URL.createObjectURL(blob);
-                /* v1.13.4 (9a F05): the generated.zip arm mirrors its sibling's
-                 * dispatch guard (same 8b F04 class, completed by symmetry). */
-                try {
-                    GM_download({
-                        url: genUrl,
-                        name: `${title}/#${postNumber}/generated.zip`, // Put it in a subfolder
-                        onload: () => URL.revokeObjectURL(genUrl),
-                        onerror: response => {
-                            log.post.error(postId, `Error writing generated.zip to disk: ${response.error} - ${response.details}`, postNumber);
-                            /* v1.13.3 (8b F01): the generated.zip arm gains the FileSaver
-                             * fallback its sibling has had since v1.12.1 — a GM_download
-                             * error silently dropped the log/links artifacts before. */
-                            console.log('Trying to write using FileSaver.js...');
-                            try { saveAs(blob, `${title} #${postNumber} - generated.zip`); } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
-                            URL.revokeObjectURL(genUrl);
-                        },
-                    });
-                } catch (genDispatchError) {
-                    log.post.error(postId, `Generated.zip dispatch failed: ${genDispatchError && genDispatchError.message}`, postNumber);
-                    console.log('Trying to write using FileSaver.js...');
-                    /* v1.13.5 (10b F03): the sibling's FileSaver guard, mirrored. */
-                    try { saveAs(blob, `${title} #${postNumber} - generated.zip`); } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
-                    URL.revokeObjectURL(genUrl);
-                }
+                triggerZipDownload(blob, `${title} #${postNumber} - generated.zip`);
             }
         }
     }

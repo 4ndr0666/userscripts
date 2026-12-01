@@ -819,37 +819,6 @@
    }
   },
   {
-   "file": "4ndr0tools - HostWarp.user.js",
-   "name": "4ndr0tools - HostWarp",
-   "version": "1.1.7",
-   "description": "Per-host warp drive: bypasses image-host interstitials (imagetwist/imgspice/turboimagehost/acidimg/imx/pixhost/imagebam/imgbox/kropic/vipr/imagevenue), MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, Gemini Answer Now — one engine, glass settings console, every module toggleable.",
-   "family": "ux utilities",
-   "sha256": "5a9b15c1030694b5183fe986b0372b024679df0f2c0b766938a553da4b29a8a2",
-   "lines": 1964,
-   "bytes": 103244,
-   "matches": [
-    "*://*/*"
-   ],
-   "includes": [],
-   "excludes": [],
-   "grants": [
-    "GM_getValue",
-    "GM_setValue",
-    "GM_registerMenuCommand",
-    "GM_deleteValue",
-    "GM_addValueChangeListener",
-    "GM_listValues"
-   ],
-   "requires": [],
-   "connects": [],
-   "runAt": "document-start",
-   "noframes": false,
-   "urls": {
-    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js",
-    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js"
-   }
-  },
-  {
    "file": "4ndr0tools - Images++.user.js",
    "name": "4ndr0tools - Images++",
    "version": "4.1.1",
@@ -1119,12 +1088,12 @@
   {
    "file": "4ndr0tools - PageCraft.user.js",
    "name": "4ndr0tools - PageCraft",
-   "version": "1.1.4",
-   "description": "All-sites page utility belt: bulk checkbox control with range/alt-hover selection (de-jQueryed), broken-image auto-repair with cache-busting + frame broadcast, hover-collapse image I/O governor, and Brave infinite scroll — one engine, glass settings console, zero runtime dependencies.",
+   "version": "2.0.0",
+   "description": "Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.",
    "family": "ux utilities",
-   "sha256": "3a9ebf32c46d83b215beb870bbdbcb8c6fa69ae69c6a2d1c2b203c49e9e361d0",
-   "lines": 1765,
-   "bytes": 90531,
+   "sha256": "9e1327c3ed1081a7daec05d90394247aa5e2dd5f5a48a30be536199059d5b1a0",
+   "lines": 2312,
+   "bytes": 119245,
    "matches": [
     "*://*/*"
    ],
@@ -1701,7 +1670,6 @@
   "4ndr0tools - AutoTranslate",
   "4ndr0tools - Blob2URL",
   "4ndr0tools - Confirmation Bypass",
-  "4ndr0tools - HostWarp",
   "4ndr0tools - Images++",
   "4ndr0tools - LinkMasterΨ",
   "4ndr0tools - Login Form Autofiller",
@@ -1714,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "1440559677a12f1307911d360794b9af831e2506b24c406e94159fd36b04e926"
+ "digest": "c6e3b78b2ba9fdc67da5abbafded575dd7ea734ce6fc3e7afd2b11b37f93caa9"
 }
