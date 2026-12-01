@@ -31,6 +31,21 @@ check("dist/ exists", fs.existsSync(path.join(ROOT, "dist")));
 check("legacy tier directories removed", !fs.existsSync(path.join(ROOT, "can" + "on")) && !fs.existsSync(path.join(ROOT, "mod" + "ules")));
 check("legacy GUP JSON registries removed", !fs.existsSync(path.join(ROOT, "tools", "base" + "line.json")) && !fs.existsSync(path.join(ROOT, "tools", "led" + "ger.json")));
 
+// Stray nested repo/kit artifacts inside src/ (e.g. src/dist/, src/README.md, src/<mod>/src)
+const straySrcArtifacts = [];
+for (const bad of ["dist", "kernel", "tools", "README.md", "inventory.json", "contract.json"]) {
+    if (fs.existsSync(path.join(ROOT, "src", bad))) straySrcArtifacts.push(`src/${bad}`);
+}
+for (const entry of fs.readdirSync(path.join(ROOT, "src"), { withFileTypes: true })) {
+    if (!entry.isDirectory()) continue;
+    for (const bad of ["src", "dist", "kernel", "tools", "README.md", "inventory.json", "contract.json"]) {
+        if (fs.existsSync(path.join(ROOT, "src", entry.name, bad))) {
+            straySrcArtifacts.push(`src/${entry.name}/${bad}`);
+        }
+    }
+}
+check("no stray nested repo/kit artifacts under src/", straySrcArtifacts.length === 0, straySrcArtifacts.join(", "));
+
 // 2. Kernel 7 modules
 const expectedKernel = ["brand.js", "core.js", "glass.js", "hosts.js", "hotkeys.js", "net.js", "store.js"];
 const actualKernel = fs.readdirSync(path.join(ROOT, "kernel")).filter((f) => f.endsWith(".js")).sort();

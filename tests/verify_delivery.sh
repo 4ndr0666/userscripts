@@ -18,6 +18,9 @@ step "verifying v2.0.0 flat source & dist layout"
 [ -f "$ROOT/inventory.json" ] || die "missing inventory.json"
 [ -f "$ROOT/README.md" ]      || die "missing README.md"
 
+for bad in dist kernel tools README.md inventory.json contract.json; do
+  [ ! -e "$ROOT/src/$bad" ] || die "stray nested artifact under src/: src/$bad (remove before shipping)"
+done
 SRC_COUNT=$(find "$ROOT/src" -maxdepth 2 \( -name '*.user.js' -o -name 'meta.json' \) | wc -l | tr -d ' ')
 DIST_COUNT=$(find "$ROOT/dist" -maxdepth 1 -name '*.user.js' | wc -l | tr -d ' ')
 [ "$SRC_COUNT" -eq "$DIST_COUNT" ] || die "src/ count ($SRC_COUNT) != dist/ count ($DIST_COUNT)"

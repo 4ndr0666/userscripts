@@ -355,21 +355,35 @@ if [ "$ALREADY" -eq 0 ]; then
     printf '[G3] Payload verified and fast-forwarded to %s.\n' "$PIN_TIP"
   else
     # CONTENT_PINNED application onto moving/host HEAD
+    APPLY_BASE="$TARGET_ABS"
+    if [ -n "$PIN_KEY_FILE" ] && [ -n "$RESOLVED_KEY_ABS" ]; then
+      case "$RESOLVED_KEY_ABS" in
+        *"/$PIN_KEY_FILE") APPLY_BASE="${RESOLVED_KEY_ABS%"/$PIN_KEY_FILE"}" ;;
+      esac
+    fi
     while IFS= read -r changed_rel; do
       [ -n "$changed_rel" ] || continue
       if [ -n "$PIN_KEY_FILE" ] && [ "$changed_rel" = "$PIN_KEY_FILE" ] && [ -n "$RESOLVED_KEY_ABS" ]; then
         dest_abs="$RESOLVED_KEY_ABS"
       else
-        dest_abs="$KEY_DIR/$changed_rel"
+        dest_abs="$APPLY_BASE/$changed_rel"
       fi
-      mkdir -p "$(dirname "$dest_abs")"
       if git -C "$TMP_DIR/bundle_repo" cat-file -e "$PIN_TIP:$changed_rel" 2>/dev/null; then
+        mkdir -p "$(dirname "$dest_abs")"
         git -C "$TMP_DIR/bundle_repo" show "$PIN_TIP:$changed_rel" > "$dest_abs"
         f_mode="$(git -C "$TMP_DIR/bundle_repo" ls-tree "$PIN_TIP" -- "$changed_rel" | awk '{print $1}')"
         if [ "$f_mode" = "100755" ]; then
           chmod +x "$dest_abs"
         fi
         git -C "$REPO_DIR" add -f -- "${dest_abs#"$REPO_DIR/"}"
+      else
+        rel_in_repo="${dest_abs#"$REPO_DIR/"}"
+        if git -C "$REPO_DIR" ls-files --error-unmatch -- "$rel_in_repo" >/dev/null 2>&1; then
+          git -C "$REPO_DIR" rm -qf -- "$rel_in_repo"
+        elif [ -e "$dest_abs" ]; then
+          rm -f "$dest_abs"
+        fi
+        rmdir "$(dirname "$dest_abs")" 2>/dev/null || true
       fi
     done < <(git -C "$TMP_DIR/bundle_repo" -c core.quotePath=false diff --name-only "$PIN_BASE" "$PIN_TIP")
 
