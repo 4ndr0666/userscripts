@@ -550,12 +550,12 @@
   {
    "file": "4ndr0tools - Forums++.user.js",
    "name": "4ndr0tools - Forums++",
-   "version": "1.14.7",
+   "version": "1.14.8",
    "description": "Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.",
    "family": "forums",
-   "sha256": "f2e7bf56356c68512a7820fceb66bfe0d213ac0c3183733ac388f5332261dc6f",
-   "lines": 8807,
-   "bytes": 429713,
+   "sha256": "fce6cdf292d1306c1af9ce6532f6c5ef461191608dc1f912f71c07ee8355b638",
+   "lines": 8881,
+   "bytes": 434393,
    "matches": [
     "https://simpcity.cr/threads/*",
     "https://simpcity.is/threads/*",
@@ -1713,5 +1713,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "05684d5bbec3b3ff99b7bc426e4921f3cd39e8e9fc9bab93743192f11021ccc3"
+ "digest": "f632ecf12b436160db6f3933a60988478c1ca24a4fe85e9cdd38c563e0ebf7a1"
 }

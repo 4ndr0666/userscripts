@@ -3,7 +3,7 @@
 // @name        4ndr0tools - Forums++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     1.14.7
+// @version     1.14.8
 // @description Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @match       https://simpcity.cr/threads/*
@@ -1565,7 +1565,7 @@ const __4NDR0_NET_API__ = (function () {
 // + log cleanup instead of a console.debug swallow); the per-post
 // config tooltip wires once (the 7d F12 accumulation class, closed
 // here too).
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.7 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.8 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* global JSZip, tippy, GM_xmlhttpRequest, saveAs, sha256, GM_download, GM_getValue, GM_setValue, GM_addValueChangeListener, GM_openInTab, GM_cookie, GM_deleteValue */
 
@@ -7763,10 +7763,34 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                         settle();
                     }
                 } else {
-                    // Add to zip
-                    zip.file(finalPathInZip, response.response);
-                    zipFileCount++;
-                    settle();
+                    // Convert sandbox-wrapped GM_xmlhttpRequest Blob to raw Uint8Array
+                    // so JSZip 3.1.5 never fails cross-realm Blob/FileReader checks.
+                    const addBlobToZip = async (blobVal) => {
+                        if (blobVal instanceof Uint8Array || blobVal instanceof ArrayBuffer) return blobVal;
+                        if (blobVal && typeof blobVal.arrayBuffer === 'function') {
+                            try { return new Uint8Array(await blobVal.arrayBuffer()); } catch (_) {}
+                        }
+                        if (blobVal && typeof FileReader === 'function') {
+                            try {
+                                return await new Promise((res, rej) => {
+                                    const fr = new FileReader();
+                                    fr.onload = () => res(new Uint8Array(fr.result));
+                                    fr.onerror = () => rej(fr.error);
+                                    fr.readAsArrayBuffer(blobVal);
+                                });
+                            } catch (_) {}
+                        }
+                        return blobVal;
+                    };
+                    addBlobToZip(response.response)
+                        .then((bytes) => {
+                            zip.file(finalPathInZip, bytes);
+                            zipFileCount++;
+                        })
+                        .catch((zipAddErr) => {
+                            log.post.error(postId, `Failed to stage ${finalPathInZip} into ZIP: ${zipAddErr && zipAddErr.message ? zipAddErr.message : zipAddErr}`, postNumber);
+                        })
+                        .finally(() => settle());
                 }
             };
 
@@ -8239,39 +8263,89 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
             );
         }
 
-        /* v1.12.1 (2e-F07): JSZip assembly failures are caught and logged — a
-         * raw throw here used to abort the completion callbacks below. */
+        /* v1.14.x: assemble with STORE compression (media is already compressed;
+         * avoids tab OOM/stalls), surface errors visibly, dispatch via privileged
+         * GM_download first (immune to expired user activation after long async
+         * batches), fall back to saveAs / <a download>, and render a clickable
+         * Save ZIP button in statusLabel.container as a guaranteed 1-click escape hatch. */
+        h.show(statusLabel.container);
+        h.ui.setElProps(statusLabel.el, { color: '#67E8F9', fontWeight: 'bold' });
+        h.ui.setText(statusLabel.el, `Packaging ZIP (${zipFileCount} file(s))…`);
+
         let blob = null;
         try {
-            blob = await zip.generateAsync({ type: 'blob' });
+            blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
         } catch (zipError) {
-            log.post.error(postId, `Zip assembly failed: ${zipError.message}`, postNumber);
+            const errMsg = zipError && zipError.message ? zipError.message : String(zipError);
+            log.post.error(postId, `Zip assembly failed: ${errMsg}`, postNumber);
+            h.ui.setElProps(statusLabel.el, { color: '#ff0055', fontWeight: 'bold' });
+            h.ui.setText(statusLabel.el, `ZIP assembly failed: ${errMsg}`);
         }
 
         if (blob) {
             const triggerZipDownload = (zipBlob, zipName) => {
                 const safeZip = String(zipName || `${title} #${postNumber}.zip`)
                     .replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, '_')
-                    .trim();
+                    .trim() || `post-${postNumber}.zip`;
+                const objUrl = URL.createObjectURL(zipBlob);
+                const revokeLater = () => setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 300000);
+
+                // Always surface a 1-click manual Save ZIP link in the post status bar
                 try {
-                    const objUrl = URL.createObjectURL(zipBlob);
-                    const a = document.createElement('a');
-                    a.href = objUrl;
-                    a.download = safeZip;
-                    a.rel = 'noopener';
-                    a.style.display = 'none';
-                    (document.body || document.documentElement).appendChild(a);
-                    a.click();
-                    a.remove();
-                    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 60000);
-                    return true;
-                } catch (e) {
+                    const sizeStr = typeof h.prettyBytes === 'function' ? h.prettyBytes(zipBlob.size || 0) : `${Math.round((zipBlob.size || 0) / 1024)} KB`;
+                    const saveLink = document.createElement('a');
+                    saveLink.href = objUrl;
+                    saveLink.download = safeZip;
+                    saveLink.rel = 'noopener';
+                    saveLink.textContent = `⬇ Save ZIP (${safeZip} · ${sizeStr})`;
+                    saveLink.style.cssText = 'display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid #00E5FF;border-radius:4px;background:rgba(10,19,26,0.92);color:#00E5FF;text-decoration:none;font-family:"JetBrains Mono",monospace;font-size:11px;cursor:pointer;';
+                    h.ui.setText(statusLabel.el, `ZIP ready (${zipFileCount} file(s)):`);
+                    statusLabel.el.appendChild(saveLink);
+                    h.show(statusLabel.container);
+                } catch (_) {}
+
+                const fallbackAnchorOrSaveAs = () => {
                     if (typeof saveAs === 'function') {
-                        try { saveAs(zipBlob, safeZip); return true; } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
+                        try { saveAs(zipBlob, safeZip); revokeLater(); return true; }
+                        catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
                     }
-                    log.post.error(postId, `Zip download failed: ${e && e.message}`, postNumber);
-                    return false;
+                    try {
+                        const a = document.createElement('a');
+                        a.href = objUrl;
+                        a.download = safeZip;
+                        a.rel = 'noopener';
+                        a.style.display = 'none';
+                        (document.body || document.documentElement).appendChild(a);
+                        a.click();
+                        a.remove();
+                        revokeLater();
+                        return true;
+                    } catch (e) {
+                        log.post.error(postId, `Zip download failed: ${e && e.message}`, postNumber);
+                        revokeLater();
+                        return false;
+                    }
+                };
+
+                if (typeof GM_download === 'function') {
+                    try {
+                        GM_download({
+                            url: objUrl,
+                            name: safeZip,
+                            saveAs: false,
+                            onload: () => revokeLater(),
+                            onerror: (err) => {
+                                log.post.error(postId, `GM_download ZIP error (${err && err.error ? err.error : 'unknown'}) — falling back to browser save`, postNumber);
+                                fallbackAnchorOrSaveAs();
+                            },
+                            ontimeout: () => fallbackAnchorOrSaveAs(),
+                        });
+                        return true;
+                    } catch (gmErr) {
+                        log.post.error(postId, `GM_download ZIP dispatch threw (${gmErr && gmErr.message}) — falling back`, postNumber);
+                    }
                 }
+                return fallbackAnchorOrSaveAs();
             };
 
             if (postSettings.zipped && zipFileCount > 0) {
