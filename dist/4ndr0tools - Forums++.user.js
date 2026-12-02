@@ -3,7 +3,7 @@
 // @name        4ndr0tools - Forums++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     1.14.6
+// @version     1.14.7
 // @description Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @match       https://simpcity.cr/threads/*
@@ -1565,7 +1565,7 @@ const __4NDR0_NET_API__ = (function () {
 // + log cleanup instead of a console.debug swallow); the per-post
 // config tooltip wires once (the 7d F12 accumulation class, closed
 // here too).
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.6 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.7 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* global JSZip, tippy, GM_xmlhttpRequest, saveAs, sha256, GM_download, GM_getValue, GM_setValue, GM_addValueChangeListener, GM_openInTab, GM_cookie, GM_deleteValue */
 
@@ -8407,7 +8407,7 @@ const addDownloadPageButton = () => {
 
     downloadAllButton.appendChild(buttonTextSpan);
 
-    const buttonGroup = h.element('.buttonGroup');
+    const buttonGroup = h.element('.buttonGroup') || h.element('.p-title-pageAction') || h.element('.block-outer-main');
     if (buttonGroup) {
         buttonGroup.prepend(downloadAllButton);
     }
@@ -8459,20 +8459,20 @@ const selectedPosts = [];
         // gone — the status-checked refresh helper owns the flow — and the
         // boot fetch only runs on /threads/ pages, not on the gofile.io /
         // goonbox.cr helper surfaces the v1.12.0 @match widening added).
+        init.injectCustomStyles(); // Inject custom CSS styles immediately
+
         if (location.pathname.startsWith('/threads/')) {
-            await redgifsFetchTempToken();
+            Promise.resolve().then(() => redgifsFetchTempToken()).catch(e => console.debug('[Forums++] redgifs boot refresh skipped:', e && e.message));
         }
 
-        init.injectCustomStyles(); // Inject custom CSS styles
-
-        // Initialize Thread Page Caching
-        await ThreadCache.init();
+        // Initialize Thread Page Caching in background (never block UI mount)
+        Promise.resolve().then(() => ThreadCache.init()).catch(e => console.debug('[Forums++] ThreadCache.init skipped:', e && e.message));
         // The cached-post search consumes this data (v1.13.2 wired the read
         // side — the in-thread search over ThreadCache pages; 7a F17's stale
         // 'future search/navigation UI' pointer is retired).
 
         const seenArticles = new Set();
-        const postAttributionNodes = h.elements('.message-attribution-opposite').filter(node => {
+        const postAttributionNodes = [...h.elements('.message-attribution-opposite')].filter(node => {
             if (node.closest?.('blockquote')) return false;
             const art = node.closest?.('article.message');
             if (art) {
