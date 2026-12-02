@@ -2393,6 +2393,41 @@ assert("7N. m3u8 facade decode (r18 R18-F16), EXECUTED from the shipped onload f
         typeof fppS7.zipFiles["links.txt"] === "string" && fppS7.statusEl.textContent.includes("1 file(s)")
     );
 
+    // 7R. LinkMasterΨ v6.5.4 gap mitigation contract (static + live VM execution of generateFilename)
+    assert(
+        '7R-1. LinkMasterΨ v6.5.4 closes L1-L9 (try/finally setProcessing+logs, successful>0 reaction gate, skipDownload+FF zipped sync, null-safe generateFilename+kemono.cr, batch ZIP catch+manual Save ZIP link, per-file ontimeout+URL guard, 300s revoke)',
+        /^\/\/ @version\s+6\.5\.4$/m.test(lmSrc) &&
+        lmSrc.includes('postDownloadCallbacks?.onComplete?.(totalDownloadable, completed, successful);') &&
+        lmSrc.includes('if (total > 0 && successful > 0 && parsedPost.footer) registerPostReaction(parsedPost.footer);') &&
+        lmSrc.includes('updateCheckbox(`#settings-${postId}-zipped`, "zipped");') &&
+        !lmSrc.includes('if (!isFF) updateCheckbox(`#settings-${postId}-zipped`, "zipped");') &&
+        lmSrc.includes('const safeHeaders = String(responseHeaders || "");') &&
+        lmSrc.includes('url.includes("kemono.cr")') &&
+        lmSrc.includes('return { total, ok, failed, zipName, zipUrl };') &&
+        lmSrc.includes('ontimeout: () => fallbackSave(),') &&
+        lmSrc.includes('const scheduleRevoke = () => {')
+    );
+
+    const lmGenFnStart = lmSrc.indexOf('generateFilename: (url, responseHeaders = "") => {');
+    const lmGenFnEnd = lmSrc.indexOf('prettyBytes: (number) => {', lmGenFnStart);
+    const lmGenFnCode = lmSrc.slice(lmGenFnStart, lmGenFnEnd).trim().replace(/,\s*$/, '');
+    const lmVmCtx = vm.createContext({
+        URL,
+        decodeURIComponent,
+        decodeURI,
+        h: { basename: u => String(u).split('/').filter(Boolean).pop() || '' },
+    });
+    const lmGenFn = vm.runInContext(`({ ${lmGenFnCode} }).generateFilename`, lmVmCtx);
+    const lmFnNullHdr = lmGenFn('https://example.com/path/photo.jpg?x=1', null);
+    const lmFnKemonoCr = lmGenFn('https://n1.kemono.cr/data/ab/cd/hash.bin?f=real_name.png', undefined);
+    const lmFnDisp = lmGenFn('https://example.com/x', 'content-disposition: attachment; filename="clip.mp4"\r\n');
+    assert(
+        '7R-2. LinkMasterΨ v6.5.4 live VM h.generateFilename handles null/undefined headers without TypeError, extracts kemono.cr ?f= filename, and parses Content-Disposition cleanly',
+        lmFnNullHdr === 'photo.jpg' &&
+        lmFnKemonoCr === 'real_name.png' &&
+        lmFnDisp === 'clip.mp4'
+    );
+
     // 7O & 7P retired with GUP operator-battery / production-score in v2.0.0
 
     return { problems, passed, total };

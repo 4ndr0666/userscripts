@@ -919,12 +919,12 @@
   {
    "file": "4ndr0tools - LinkMasterΨ.user.js",
    "name": "4ndr0tools - LinkMasterΨ",
-   "version": "6.5.3",
+   "version": "6.5.4",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "0149b40cdf37a46f65e903c7013b1fcd29c6b1e3995f6e6c75872150887f6a48",
-   "lines": 6201,
-   "bytes": 310285,
+   "sha256": "68d4c138ae6d23d74a9fbf7527a73c551f8fb7a352ba7b8472b984be400b52a5",
+   "lines": 6258,
+   "bytes": 313482,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -1682,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "1bcbef3688d0d140e0942e4ff15e1ce2c5791e9e82c6123280f62410fd8e4090"
+ "digest": "4aa7a6df3db20ab3809f1e50fedc2050787e9028e9f78cc8a5dc45db8fb81d4a"
 }

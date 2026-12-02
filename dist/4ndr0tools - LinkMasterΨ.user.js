@@ -2,7 +2,7 @@
 // @name           4ndr0tools - LinkMasterΨ
 // @namespace      https://github.com/4ndr0666/userscripts
 // @author         4ndr0666
-// @version      6.5.3
+// @version      6.5.4
 // @description    Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)
 // @downloadURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
 // @updateURL      https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
@@ -1213,6 +1213,12 @@ const __4NDR0_NET_API__ = (function () {
     return api;
 })();
 
+// 6.5.4 (4ndr0neering gap mitigation): Wrap downloadPost in try/finally
+// (prevents leaked processing/logs on throw), gate auto-reaction on
+// successful>0, sync skipDownload/zipped checkboxes (incl. Firefox),
+// null-guard h.generateFilename + kemono.cr, add fail-loud catch +
+// manual Save ZIP link to Check Links ZIP toolbar, add per-file ontimeout
+// & URL.createObjectURL guards, allow generateLog on 0 resolved.
 // 6.5.3 (4ndr0neering zip-delivery fix): Convert GM_xmlhttpRequest blobs to
 // Uint8Array before zip.file() (eliminates JSZip 3.1.5 cross-realm Blob
 // failures), wrap zip.generateAsync in fail-loud try/catch, restore
@@ -2768,6 +2774,8 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         }
         GMapi.setClipboard(script, "text");
         showToast(`Copied: ${formatSmartDownloadBreakdown(counts)}`);
+      } catch (err) {
+        showToast(`Copy export error: ${err && err.message ? err.message : err}`);
       } finally {
         copyBtn.textContent = prevLabel;
         copyBtn.disabled = false;
@@ -2793,6 +2801,8 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         }
         const fname = exportSmartDownloadSh(script);
         showToast(`Exported ${fname}: ${formatSmartDownloadBreakdown(counts)}`);
+      } catch (err) {
+        showToast(`Export error: ${err && err.message ? err.message : err}`);
       } finally {
         exportBtn.textContent = prevLabel;
         exportBtn.disabled = false;
@@ -2814,6 +2824,18 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
           const stats = await ForumEngine.downloadResolvedEntriesAsZip(valid, (msg) => { zipBtn.textContent = msg; });
           if (stats.ok > 0) {
             showToast(`Zipped ${stats.ok}/${stats.total} file(s) → ${stats.zipName}${stats.failed ? ` (${stats.failed} failed)` : ""}.`);
+            if (stats.zipUrl && zipBtn.parentNode) {
+              const oldLink = zipBtn.parentNode.querySelector(".lm-manual-zip-link");
+              if (oldLink) oldLink.remove();
+              const manualLink = hudEl("a", {
+                class: "lm-manual-zip-link",
+                href: stats.zipUrl,
+                download: stats.zipName,
+                rel: "noopener",
+                style: "display:inline-block;margin-left:6px;padding:3px 8px;border:1px solid #00E5FF;border-radius:4px;color:#00E5FF;background:rgba(10,19,26,0.92);font-family:'JetBrains Mono',monospace;font-size:11px;text-decoration:none;"
+              }, `⬇ Save ZIP (${stats.ok})`);
+              zipBtn.parentNode.appendChild(manualLink);
+            }
           } else {
             showToast(`ZIP skipped: 0/${stats.total} file(s) downloaded.`);
           }
@@ -3801,20 +3823,22 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       let basename;
       let dispositionMatch;
 
-      dispositionMatch = responseHeaders.match(/(?<=filename=")([^"]+)|(?<=filename=)([^;]+)/i);
+      const safeHeaders = String(responseHeaders || "");
+      dispositionMatch = safeHeaders.match(/filename\*?=(?:UTF-8'')?(?:"([^"]+)"|([^;\r\n]+))/i);
       // v6.3.3 (4-c F05): a bare '%' in a Content-Disposition filename must
       // not abort filename extraction — degrade to the raw token.
       const safeDecodeURI = (s) => { try { return decodeURI(s); } catch { return s; } };
       if (dispositionMatch) {
-        return safeDecodeURI(dispositionMatch[1] || dispositionMatch[2]);
+        return safeDecodeURI((dispositionMatch[1] || dispositionMatch[2] || "").trim());
       }
 
       if (url.includes("pixeldrain.com")) {
         basename = h.basename(url.split("?")[0]);
       } else if (/\/attachments\//i.test(url)) {
         basename = h.basename(url).replace(/(.*)-(.{3,4})\.\d*$/i, "$1.$2");
-      } else if (url.includes("kemono.su")) {
-        basename = new URL(url).searchParams.get("f") || h.basename(url);
+      } else if (url.includes("kemono.su") || url.includes("kemono.cr")) {
+        try { basename = new URL(url).searchParams.get("f") || h.basename(url); }
+        catch (_) { basename = h.basename(url); }
       } else if (url.includes("cyberdrop")) {
         basename = safeDecodeURI(h.basename(url));
         const extMatch = basename.match(/\.\w{3,6}$/);
@@ -4171,23 +4195,28 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
                 updateCheckbox(`#settings-${postId}-flatten`, "flatten");
                 updateCheckbox(`#settings-${postId}-skip-duplicates`, "skipDuplicates");
                 updateCheckbox(`#settings-${postId}-verify-bunkr-links`, "verifyBunkrLinks");
-                if (!isFF) updateCheckbox(`#settings-${postId}-zipped`, "zipped");
+                updateCheckbox(`#settings-${postId}-zipped`, "zipped");
 
                 const skipDownloadEl = h.element(`#settings-${postId}-skip-download`);
                 if (skipDownloadEl) skipDownloadEl.onchange = e => {
                   const checked = e.target.checked;
                   settings.skipDownload = checked;
-                  const dependentElems = ["flatten", "skip-duplicates"];
-                  dependentElems.forEach(key => {
-                    const el = h.element(`#settings-${postId}-${key}`);
+                  if (checked) {
+                    settings.flatten = false;
+                    settings.skipDuplicates = false;
+                    settings.generateLinks = true;
+                  }
+                  const dependentElems = [["flatten", "flatten"], ["skip-duplicates", "skipDuplicates"]];
+                  dependentElems.forEach(([domKey, stateKey]) => {
+                    const el = h.element(`#settings-${postId}-${domKey}`);
                     if (el) {
-                      el.checked = false;
+                      el.checked = Boolean(settings[stateKey]);
                       el.disabled = checked;
                     }
                   });
                   const genLinks = h.element(`#settings-${postId}-generate-links`);
                   if (genLinks) {
-                    genLinks.checked = true;
+                    genLinks.checked = Boolean(settings.generateLinks);
                     genLinks.disabled = checked;
                   }
                 };
@@ -5326,12 +5355,15 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     h.ui.setElProps(statusLabel, { color: "#67E8F9", fontWeight: "bold" });
     h.ui.setText(statusLabel, `Resolved ${totalDownloadable} unique links. Starting download...`);
 
-    if (totalDownloadable === 0) {
+    if (totalDownloadable === 0 && !postSettings.generateLog) {
+      h.ui.setElProps(statusLabel, { color: "#ff0055", fontWeight: "bold" });
       h.ui.setText(statusLabel, "No downloadable links found after resolution.");
+      logs = logs.filter((l) => l.postId !== postId);
       return;
     }
 
     setProcessing(true, postId);
+    try {
     log.separator(postId);
     log.post.info(postId, `::Found ${totalDownloadable} resource(s)::`, postNumber);
     log.separator(postId);
@@ -5410,35 +5442,43 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
             }
             usedPaths.add(fn);
 
-            if (isFF || postSettings.zipped) {
+            if (postSettings.zipped) {
               const bytes = await blobToUint8Array(response.response);
               zip.file(fn, bytes);
             } else {
-              const blobUrl = URL.createObjectURL(response.response);
+              let blobUrl = "";
+              try { blobUrl = URL.createObjectURL(response.response); } catch (_) {}
               const fallbackSave = () => {
-                try {
-                  const a = document.createElement("a");
-                  a.href = blobUrl;
-                  a.download = fn.split("/").pop() || fn;
-                  a.rel = "noopener";
-                  a.style.display = "none";
-                  (document.body || document.documentElement).appendChild(a);
-                  a.click();
-                  a.remove();
-                  setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 60000);
-                } catch (_) {
-                  if (typeof saveAs === "function") try { saveAs(response.response, fn.split("/").pop() || fn); } catch (__) {}
-                  try { URL.revokeObjectURL(blobUrl); } catch (_) {}
+                if (blobUrl) {
+                  try {
+                    const a = document.createElement("a");
+                    a.href = blobUrl;
+                    a.download = fn.split("/").pop() || fn;
+                    a.rel = "noopener";
+                    a.style.display = "none";
+                    (document.body || document.documentElement).appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} }, 60000);
+                    return;
+                  } catch (_) {}
                 }
+                if (typeof saveAs === "function") try { saveAs(response.response, fn.split("/").pop() || fn); } catch (__) {}
+                if (blobUrl) try { URL.revokeObjectURL(blobUrl); } catch (_) {}
               };
-              try {
-                GM_download({
-                  url: blobUrl,
-                  name: `${threadTitle.replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, '_')}/${fn}`,
-                  onload: () => URL.revokeObjectURL(blobUrl),
-                  onerror: () => fallbackSave(),
-                });
-              } catch (_) {
+              if (blobUrl && typeof GM_download === "function") {
+                try {
+                  GM_download({
+                    url: blobUrl,
+                    name: `${threadTitle.replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, '_')}/${fn}`,
+                    onload: () => { try { URL.revokeObjectURL(blobUrl); } catch (_) {} },
+                    onerror: () => fallbackSave(),
+                    ontimeout: () => fallbackSave(),
+                  });
+                } catch (_) {
+                  fallbackSave();
+                }
+              } else {
                 fallbackSave();
               }
             }
@@ -5461,11 +5501,11 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
 
     h.ui.setText(statusLabel, "Finalizing package...");
 
-    if (totalDownloadable > 0 && (postSettings.zipped || postSettings.generateLinks || postSettings.generateLog)) {
+    if ((totalDownloadable > 0 && (postSettings.zipped || postSettings.generateLinks || postSettings.generateLog)) || (totalDownloadable === 0 && postSettings.generateLog)) {
       let title = threadTitle.replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, '_');
       const filename = customFilename || `${title} #${postNumber}.zip`;
       if (postSettings.generateLog) zip.file("log.txt", logs.filter((l) => l.postId === postId).map((l) => l.message).join("\n"));
-      if (postSettings.generateLinks) zip.file("links.txt", resolved.filter((r) => r.url).map((r) => r.url).join("\n"));
+      if (postSettings.generateLinks && totalDownloadable > 0) zip.file("links.txt", resolved.filter((r) => r.url).map((r) => r.url).join("\n"));
 
       const zipFileCount = Object.keys(zip.files).length;
       if (zipFileCount > 0) {
@@ -5479,7 +5519,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
           showToast(`ZIP build failed: ${genErr && genErr.message ? genErr.message : genErr}`);
         }
         if (blob) {
-          const targetZipName = (isFF || postSettings.zipped) ? filename : `${title} #${postNumber} - generated.zip`;
+          const targetZipName = (postSettings.zipped && successful > 0) ? filename : `${title} #${postNumber} - generated.zip`;
           const safeZipName = String(targetZipName).replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, "_").trim() || `post-${postNumber}.zip`;
           const savedUrl = saveZipBlob(blob, safeZipName, (err) => {
             log.post.error(postId, `Zip save failed: ${err && err.message ? err.message : err}`, postNumber);
@@ -5496,14 +5536,18 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       }
     }
 
-    setProcessing(false, postId);
-    if (!postSettings.skipDownload && successful === 0 && failedCount > 0) {
+    if (!postSettings.skipDownload && successful === 0 && (failedCount > 0 || totalDownloadable === 0)) {
       h.ui.setText(statusLabel, `Download for post #${postNumber} failed (${failedCount}/${totalDownloadable} failed).`);
+      h.ui.setElProps(statusLabel, { color: "#ff0055", fontWeight: "bold" });
     } else {
       h.ui.setText(statusLabel, `Download for post #${postNumber} complete (${successful}/${totalDownloadable}${failedCount ? `, ${failedCount} failed` : ""})!`);
+      h.ui.setElProps(statusLabel, { color: failedCount > 0 ? "#e8a838" : "#67E8F9" });
     }
-    h.ui.setElProps(statusLabel, { color: "#67E8F9" }); // Use setElProps to set style
-    postDownloadCallbacks?.onComplete?.(totalDownloadable, completed);
+    postDownloadCallbacks?.onComplete?.(totalDownloadable, completed, successful);
+    } finally {
+      setProcessing(false, postId);
+      logs = logs.filter((l) => l.postId !== postId);
+    }
   };
 
   const registerPostReaction = (postFooter) => {
@@ -5863,8 +5907,8 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       enabledHostsCB: (hosts) => hosts.filter((h) => h.enabled),
       resolvers,
       postDownloadCallbacks: {
-        onComplete: (total, completed) => {
-          if (total > 0 && completed > 0 && parsedPost.footer) registerPostReaction(parsedPost.footer);
+        onComplete: (total, completed, successful) => {
+          if (total > 0 && successful > 0 && parsedPost.footer) registerPostReaction(parsedPost.footer);
         }
       }
     });
@@ -6007,7 +6051,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     return out;
   }
 
-  const sanitizeSegment = (s) => String(s).replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, "_");
+  const sanitizeSegment = (s) => { const c = String(s).replace(/[\x00-\x1F\x7F-\uFFFF<>:"/\\|?*]/g, "_").trim(); return (!c || c === "." || c === "..") ? "_" : c; };
 
   async function blobToUint8Array(data) {
     if (!data) return new Uint8Array(0);
@@ -6055,23 +6099,29 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       return false;
     };
 
-    if (!isFF && objUrl && typeof GM_download === "function") {
+    const scheduleRevoke = () => {
+      if (!objUrl) return;
+      setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 300000);
+    };
+    if (objUrl && typeof GM_download === "function") {
       try {
         GM_download({
           url: objUrl,
           name: safeName,
-          onload: () => setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 60000),
-          onerror: () => { anchorOrSaveAs(); },
-          ontimeout: () => { anchorOrSaveAs(); },
+          onload: () => scheduleRevoke(),
+          onerror: () => { anchorOrSaveAs(); scheduleRevoke(); },
+          ontimeout: () => { anchorOrSaveAs(); scheduleRevoke(); },
         });
         return objUrl;
       } catch (_) {
         anchorOrSaveAs();
+        scheduleRevoke();
         return objUrl || true;
       }
     }
-    anchorOrSaveAs();
-    return objUrl || true;
+    const ok = anchorOrSaveAs();
+    scheduleRevoke();
+    return objUrl || ok;
   }
 
   function saveZipBlob(blob, filename, onError) {
@@ -6166,14 +6216,21 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       }
     }
     let zipName = "";
+    let zipUrl = "";
     if (ok > 0) {
       if (typeof onProgress === "function") onProgress("Ψ Packaging ZIP…");
-      const blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+      let blob = null;
+      try {
+        blob = await zip.generateAsync({ type: "blob", compression: "STORE" });
+      } catch (genErr) {
+        console.error("[LinkMasterΨ] batch zip.generateAsync failed:", genErr);
+        throw new Error(`ZIP packaging failed: ${genErr && genErr.message ? genErr.message : genErr}`);
+      }
       const ts = new Date().toISOString().replace(/[:.]/g, "-");
       zipName = `linkmaster-batch-${ts}.zip`;
-      triggerBlobDownload(blob, zipName);
+      zipUrl = saveZipBlob(blob, zipName);
     }
-    return { total, ok, failed, zipName };
+    return { total, ok, failed, zipName, zipUrl };
   }
 
   return { boot, renderForumPanel, renderCheckSection, renderSettingsSection, resolveUrl, resolveEntries, downloadResolvedEntries, downloadResolvedEntriesAsZip };
