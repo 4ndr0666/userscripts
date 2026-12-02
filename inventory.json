@@ -418,12 +418,12 @@
   {
    "file": "4ndr0tools - ChatGPT++.user.js",
    "name": "4ndr0tools - ChatGPT++",
-   "version": "1.8.3",
+   "version": "1.9.0",
    "description": "Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.",
    "family": "sovereign platforms",
-   "sha256": "150d6818aed1ac7b26515223e196eb1cdf93970fa8d247cc9e07724a9eab0615",
-   "lines": 1860,
-   "bytes": 89141,
+   "sha256": "074a0c0271fbf66f18340228b070fda92329c2bb82cd28c496155dd2bcc09141",
+   "lines": 1961,
+   "bytes": 93779,
    "matches": [
     "https://chatgpt.com/*"
    ],
@@ -819,37 +819,6 @@
    }
   },
   {
-   "file": "4ndr0tools - HostWarp.user.js",
-   "name": "4ndr0tools - HostWarp",
-   "version": "1.1.7",
-   "description": "Per-host warp drive: bypasses image-host interstitials (imagetwist/imgspice/turboimagehost/acidimg/imx/pixhost/imagebam/imgbox/kropic/vipr/imagevenue), MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, Gemini Answer Now — one engine, glass settings console, every module toggleable.",
-   "family": "ux utilities",
-   "sha256": "5a9b15c1030694b5183fe986b0372b024679df0f2c0b766938a553da4b29a8a2",
-   "lines": 1964,
-   "bytes": 103244,
-   "matches": [
-    "*://*/*"
-   ],
-   "includes": [],
-   "excludes": [],
-   "grants": [
-    "GM_getValue",
-    "GM_setValue",
-    "GM_registerMenuCommand",
-    "GM_deleteValue",
-    "GM_addValueChangeListener",
-    "GM_listValues"
-   ],
-   "requires": [],
-   "connects": [],
-   "runAt": "document-start",
-   "noframes": false,
-   "urls": {
-    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js",
-    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20HostWarp.user.js"
-   }
-  },
-  {
    "file": "4ndr0tools - Images++.user.js",
    "name": "4ndr0tools - Images++",
    "version": "4.1.1",
@@ -950,12 +919,12 @@
   {
    "file": "4ndr0tools - LinkMasterΨ.user.js",
    "name": "4ndr0tools - LinkMasterΨ",
-   "version": "6.3.6",
+   "version": "6.5.2",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "d1a575e884ddc2369b581d9b30d9d6c928f03ecbbda9218537dea596e9064be8",
-   "lines": 5228,
-   "bytes": 271817,
+   "sha256": "27ca7f46c36923515fbe0da2cb7e008bd4bb5e193cdf3d6de63d27b09225af15",
+   "lines": 6126,
+   "bytes": 307223,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -968,7 +937,8 @@
     "GM_deleteValue",
     "GM_xmlhttpRequest",
     "GM_registerMenuCommand",
-    "GM_download"
+    "GM_download",
+    "GM_setClipboard"
    ],
    "requires": [
     "https://unpkg.com/@popperjs/core@2",
@@ -1118,12 +1088,12 @@
   {
    "file": "4ndr0tools - PageCraft.user.js",
    "name": "4ndr0tools - PageCraft",
-   "version": "1.1.4",
-   "description": "All-sites page utility belt: bulk checkbox control with range/alt-hover selection (de-jQueryed), broken-image auto-repair with cache-busting + frame broadcast, hover-collapse image I/O governor, and Brave infinite scroll — one engine, glass settings console, zero runtime dependencies.",
+   "version": "2.0.0",
+   "description": "Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.",
    "family": "ux utilities",
-   "sha256": "3a9ebf32c46d83b215beb870bbdbcb8c6fa69ae69c6a2d1c2b203c49e9e361d0",
-   "lines": 1765,
-   "bytes": 90531,
+   "sha256": "9e1327c3ed1081a7daec05d90394247aa5e2dd5f5a48a30be536199059d5b1a0",
+   "lines": 2312,
+   "bytes": 119245,
    "matches": [
     "*://*/*"
    ],
@@ -1700,7 +1670,6 @@
   "4ndr0tools - AutoTranslate",
   "4ndr0tools - Blob2URL",
   "4ndr0tools - Confirmation Bypass",
-  "4ndr0tools - HostWarp",
   "4ndr0tools - Images++",
   "4ndr0tools - LinkMasterΨ",
   "4ndr0tools - Login Form Autofiller",
@@ -1713,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "5d80ac2a53c85593d209dd39727ede52bf9adaef7545a47be1bc307ad88e959a"
+ "digest": "de17ee0896da38dda4ae738cf6975b98bb36e1cbc9d90e8854ec5ea7ed7e39d9"
 }
