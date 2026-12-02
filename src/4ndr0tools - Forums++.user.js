@@ -3,7 +3,7 @@
 // @name        4ndr0tools - Forums++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     1.14.4
+// @version     1.14.6
 // @description Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @match       https://simpcity.cr/threads/*
@@ -397,7 +397,7 @@
 // + log cleanup instead of a console.debug swallow); the per-post
 // config tooltip wires once (the 7d F12 accumulation class, closed
 // here too).
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.4 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.6 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* global JSZip, tippy, GM_xmlhttpRequest, saveAs, sha256, GM_download, GM_getValue, GM_setValue, GM_addValueChangeListener, GM_openInTab, GM_cookie, GM_deleteValue */
 
@@ -843,8 +843,17 @@ const parsers = {
          */
         parseTitle: () => {
             const emojisPattern =
-                  /[\u{1f300}-\u{1f5ff}\u{1f900}-\u{1f9ff}\u{1f600}-\u{1f64f}\u{1f680}-\u{1f6ff}\u{2600}-\u{26ff}\u{2700}-\u{27bf}\u{1f191}-\u{1f251}\u{1f004}\u{1f0cf}\u{1f170}-\u{1f171}\u{1f17e}-\u{1f17f}\u{1f18e}\u{3030}\u{2b50}\u{2b55}\u{2934}-\u{2935}\u{2b05}-\u{2b07}\u{2b1b}-\u{2b1c}\u{3297}\u{3299}\u{303d}\u{00a9}\u{00ae}\u{2122}\u{23f3}\u{24c2}\u{23e9}-\u{23ef}\u{25b6}\u{23f8}-\u{23fa}]/gu;
-            let parsed = h.stripTags(['a', 'span'], h.element('.p-title-value')?.innerHTML ?? '').replace(/\n/g, '');
+                  /[\u{1f300}-\u{1f5ff}\u{1f900}-\u{1f9ff}\u{1f600}-\u{1f64f}\u{1f680}-\u{1f6ff}\u{2600}-\u{26ff}\u{2700}-\u{27bf}\u{1f191}-\u{1f251}\u{1f004}-\u{1f0cf}\u{1f170}-\u{1f171}\u{1f17e}-\u{1f17f}\u{1f18e}\u{3030}\u{2b50}\u{2b55}\u{2934}-\u{2935}\u{2b05}-\u{2b07}\u{2b1b}-\u{2b1c}\u{3297}\u{3299}\u{303d}\u{00a9}\u{00ae}\u{2122}\u{23f3}\u{24c2}\u{23e9}-\u{23ef}\u{25b6}\u{23f8}-\u{23fa}]/gu;
+            const titleEl = h.element('.p-title-value');
+            let parsed = '';
+            if (titleEl) {
+                const clone = titleEl.cloneNode(true);
+                clone.querySelectorAll('a, .labelLink, .label, .label-append').forEach(el => el.remove());
+                parsed = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+                if (!parsed) {
+                    parsed = (titleEl.textContent || '').replace(/\s+/g, ' ').trim();
+                }
+            }
             return !settings.naming.allowEmojis ? parsed.replace(emojisPattern, settings.naming.invalidCharSubstitute).trim() : parsed.trim();
         },
         /**
@@ -853,19 +862,44 @@ const parsers = {
          * @returns {object}
          */
         parsePost: postEl => {
+            const articleEl = postEl.closest?.('article.message') || null;
             const postRoot = postEl.closest?.('.message-inner, article.message') || postEl.parentNode?.parentNode;
-            const messageContent = postRoot?.querySelector('.message-content > .message-userContent, .message-userContent');
+            const messageContent = postRoot?.querySelector('.message-content')
+                || postRoot?.querySelector('.message-userContent')
+                || null;
             const footer = postRoot?.querySelector('footer');
             const messageContentClone = messageContent?.cloneNode(true);
 
-            const postIdAnchor = postEl.querySelector('li:last-of-type > a[href*="/post-"], li:last-of-type > a[href*="/posts/"], li:last-of-type > a')
-                || postEl.querySelector('a[href*="/post-"], a[href*="/posts/"], a[href*="#post-"]');
+            // Include XenForo 2.x attachments if rendered as a sibling outside .message-content
+            if (messageContentClone && postRoot) {
+                const extraAttachments = postRoot.querySelectorAll('.message-attachments, .attachmentList');
+                extraAttachments.forEach(att => {
+                    if (messageContent && !messageContent.contains(att)) {
+                        messageContentClone.appendChild(att.cloneNode(true));
+                    }
+                });
+                // Promote lazy data-src / data-original onto src inside the clone so parseHosts catches them
+                messageContentClone.querySelectorAll('[data-src], [data-original]').forEach(node => {
+                    const curSrc = node.getAttribute('src') || '';
+                    const lazy = node.getAttribute('data-src') || node.getAttribute('data-original') || '';
+                    if (lazy && (!curSrc || curSrc.startsWith('data:'))) {
+                        node.setAttribute('src', lazy);
+                    }
+                });
+            }
+
+            const headerAnchors = [...(postEl.querySelectorAll?.('a[href]') ?? [])];
+            const numberAnchor = headerAnchors.find(a => /^#\s*\d+$/.test((a.textContent || '').trim()));
+            const postIdAnchor = numberAnchor
+                || headerAnchors.find(a => /\/post-|\/posts\/\d+\/?$|#post-/i.test(a.getAttribute('href') || '') && !/\/(bookmark|react|report)/i.test(a.getAttribute('href') || ''))
+                || postEl.querySelector('li:last-of-type > a');
             const postHref = postIdAnchor?.getAttribute('href') ?? '';
             const postId = (/(?:\/post-|\/posts\/|#post-)(\d+)/i.exec(postHref)?.[1])
                 || (/(?<=\/post-)[^/?#]+/i.exec(postHref)?.[0])
-                || (postEl.closest?.('article.message')?.getAttribute('data-content')?.replace(/^post-/i, ''))
+                || (articleEl?.getAttribute('data-content')?.replace(/^post-/i, ''))
+                || (articleEl?.id?.replace(/^js-post-/i, ''))
                 || '';
-            const postNumber = postIdAnchor?.textContent.replace('#', '').trim() ?? '';
+            const postNumber = (numberAnchor || postIdAnchor)?.textContent.replace('#', '').trim() || postId;
 
             // Remove elements not relevant for content extraction or that cause issues.
             ['.contentRow-figure', '.js-unfurl-favicon', 'blockquote', '.button-text > span']
@@ -2846,7 +2880,7 @@ const redgifsFetchTempToken = async () => {
  *
  */
 const hosts = [
-    ['Forum:Attachments', [/(\/attachments\/|\/data\/video\/)/]],
+    ['Forum:Attachments', [/(?:[a-z0-9.-]+\.[a-z]{2,})?(\/attachments\/|\/data\/video\/)/]],
     ['Coomer:Profiles', [/coomer.(su|st)\/[~an@._-]+\/user/]],
     ['Coomer:image', [/(\w+\.)?coomer.(su|st)\/(data|thumbnail)/]],
     ['JPGX:image', [/(simp\d+\.)?(cuckcapital\.cr|jpe?g\d?\.(church|fish|fishing|pet|su|cr))\/(?!(img\/|a\/|album\/))/, /jpe?g\d?\.(church|fish|fishing|pet|su|cr)(\/a\/|\/album\/)[~an@-_.]+<no_qs>/]],
@@ -7247,7 +7281,7 @@ const selectedPosts = [];
         }
     });
 
-    document.addEventListener('DOMContentLoaded', async () => {
+    const bootForumsThread = async () => {
         // v1.12.0 (round 6): the legacy GoFile boot-token block (unreachable
         // createAccount path against the dead pre-2026-08 API) is removed — the
         // resolver now creates/activates/persists the guest token lazily
@@ -7269,7 +7303,19 @@ const selectedPosts = [];
         // side — the in-thread search over ThreadCache pages; 7a F17's stale
         // 'future search/navigation UI' pointer is retired).
 
-        h.elements('.message-attribution-opposite').forEach(post => {
+        const seenArticles = new Set();
+        const postAttributionNodes = h.elements('.message-attribution-opposite').filter(node => {
+            if (node.closest?.('blockquote')) return false;
+            const art = node.closest?.('article.message');
+            if (art) {
+                if (seenArticles.has(art)) return false;
+                seenArticles.add(art);
+            }
+            return true;
+        });
+
+        postAttributionNodes.forEach((post, postIdx) => {
+          try {
             // Default settings for each post's download configuration
             const postDefaultSettings = {
                 zipped: true,
@@ -7311,10 +7357,15 @@ const selectedPosts = [];
             const filePBar = ui.pBars.createFileProgressBar();
             const totalPBar = ui.pBars.createTotalProgressBar();
 
+            if (!parsedPost.postId) parsedPost.postId = `idx-${postIdx + 1}`;
+            if (!parsedPost.postNumber) parsedPost.postNumber = String(postIdx + 1);
+
             // Append status UI elements to the post's content container
-            contentContainer.prepend(totalPBar);
-            contentContainer.prepend(filePBar);
-            contentContainer.prepend(statusTextContainer); // Prepend the container for the label
+            if (contentContainer) {
+                contentContainer.prepend(totalPBar);
+                contentContainer.prepend(filePBar);
+                contentContainer.prepend(statusTextContainer); // Prepend the container for the label
+            }
 
             h.hide(statusTextContainer); // Hide the label container
             h.hide(filePBar);
@@ -7381,6 +7432,9 @@ const selectedPosts = [];
                 if (processing.find(p => p.postId === parsedPost.postId && p.processing)) return;
                 downloadPostGuarded(parsedPost, parsedHosts, getEnabledHostsCB, resolvers, getSettingsCB, statusUI, postDownloadCallbacks);
             });
+          } catch (postInitErr) {
+            console.warn('[Forums++] skipped post initialization error:', postInitErr);
+          }
         });
 
         // Initialize "Download Page" button if there are any downloadable posts
@@ -7575,5 +7629,10 @@ const selectedPosts = [];
                 },
             });
         }
-    });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootForumsThread, { once: true });
+    } else {
+        bootForumsThread();
+    }
 })();
