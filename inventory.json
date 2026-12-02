@@ -418,12 +418,12 @@
   {
    "file": "4ndr0tools - ChatGPT++.user.js",
    "name": "4ndr0tools - ChatGPT++",
-   "version": "1.8.3",
+   "version": "1.9.0",
    "description": "Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.",
    "family": "sovereign platforms",
-   "sha256": "150d6818aed1ac7b26515223e196eb1cdf93970fa8d247cc9e07724a9eab0615",
-   "lines": 1860,
-   "bytes": 89141,
+   "sha256": "074a0c0271fbf66f18340228b070fda92329c2bb82cd28c496155dd2bcc09141",
+   "lines": 1961,
+   "bytes": 93779,
    "matches": [
     "https://chatgpt.com/*"
    ],
@@ -550,12 +550,12 @@
   {
    "file": "4ndr0tools - Forums++.user.js",
    "name": "4ndr0tools - Forums++",
-   "version": "1.14.8",
+   "version": "1.14.4",
    "description": "Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.",
    "family": "forums",
-   "sha256": "fce6cdf292d1306c1af9ce6532f6c5ef461191608dc1f912f71c07ee8355b638",
-   "lines": 8881,
-   "bytes": 434393,
+   "sha256": "b5f9562606340352cf8175481f17e479b946e608b036937dc34d483a4dfe44c2",
+   "lines": 8748,
+   "bytes": 426522,
    "matches": [
     "https://simpcity.cr/threads/*",
     "https://simpcity.is/threads/*",
@@ -950,12 +950,12 @@
   {
    "file": "4ndr0tools - LinkMasterΨ.user.js",
    "name": "4ndr0tools - LinkMasterΨ",
-   "version": "6.3.6",
+   "version": "6.5.3",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "d1a575e884ddc2369b581d9b30d9d6c928f03ecbbda9218537dea596e9064be8",
-   "lines": 5228,
-   "bytes": 271817,
+   "sha256": "0149b40cdf37a46f65e903c7013b1fcd29c6b1e3995f6e6c75872150887f6a48",
+   "lines": 6201,
+   "bytes": 310285,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -968,7 +968,8 @@
     "GM_deleteValue",
     "GM_xmlhttpRequest",
     "GM_registerMenuCommand",
-    "GM_download"
+    "GM_download",
+    "GM_setClipboard"
    ],
    "requires": [
     "https://unpkg.com/@popperjs/core@2",
@@ -1713,5 +1714,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "f632ecf12b436160db6f3933a60988478c1ca24a4fe85e9cdd38c563e0ebf7a1"
+ "digest": "3877a6b61fd192846a3d40c0262b3c231e75344da69b9697491c2ed9f0c6c797"
 }

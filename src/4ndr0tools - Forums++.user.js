@@ -3,7 +3,7 @@
 // @name        4ndr0tools - Forums++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     1.14.8
+// @version     1.14.4
 // @description Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @match       https://simpcity.cr/threads/*
@@ -397,7 +397,7 @@
 // + log cleanup instead of a console.debug swallow); the per-post
 // config tooltip wires once (the 7d F12 accumulation class, closed
 // here too).
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.8 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.4 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* global JSZip, tippy, GM_xmlhttpRequest, saveAs, sha256, GM_download, GM_getValue, GM_setValue, GM_addValueChangeListener, GM_openInTab, GM_cookie, GM_deleteValue */
 
@@ -843,17 +843,8 @@ const parsers = {
          */
         parseTitle: () => {
             const emojisPattern =
-                  /[\u{1f300}-\u{1f5ff}\u{1f900}-\u{1f9ff}\u{1f600}-\u{1f64f}\u{1f680}-\u{1f6ff}\u{2600}-\u{26ff}\u{2700}-\u{27bf}\u{1f191}-\u{1f251}\u{1f004}-\u{1f0cf}\u{1f170}-\u{1f171}\u{1f17e}-\u{1f17f}\u{1f18e}\u{3030}\u{2b50}\u{2b55}\u{2934}-\u{2935}\u{2b05}-\u{2b07}\u{2b1b}-\u{2b1c}\u{3297}\u{3299}\u{303d}\u{00a9}\u{00ae}\u{2122}\u{23f3}\u{24c2}\u{23e9}-\u{23ef}\u{25b6}\u{23f8}-\u{23fa}]/gu;
-            const titleEl = h.element('.p-title-value');
-            let parsed = '';
-            if (titleEl) {
-                const clone = titleEl.cloneNode(true);
-                clone.querySelectorAll('a, .labelLink, .label, .label-append').forEach(el => el.remove());
-                parsed = (clone.textContent || '').replace(/\s+/g, ' ').trim();
-                if (!parsed) {
-                    parsed = (titleEl.textContent || '').replace(/\s+/g, ' ').trim();
-                }
-            }
+                  /[\u{1f300}-\u{1f5ff}\u{1f900}-\u{1f9ff}\u{1f600}-\u{1f64f}\u{1f680}-\u{1f6ff}\u{2600}-\u{26ff}\u{2700}-\u{27bf}\u{1f191}-\u{1f251}\u{1f004}\u{1f0cf}\u{1f170}-\u{1f171}\u{1f17e}-\u{1f17f}\u{1f18e}\u{3030}\u{2b50}\u{2b55}\u{2934}-\u{2935}\u{2b05}-\u{2b07}\u{2b1b}-\u{2b1c}\u{3297}\u{3299}\u{303d}\u{00a9}\u{00ae}\u{2122}\u{23f3}\u{24c2}\u{23e9}-\u{23ef}\u{25b6}\u{23f8}-\u{23fa}]/gu;
+            let parsed = h.stripTags(['a', 'span'], h.element('.p-title-value')?.innerHTML ?? '').replace(/\n/g, '');
             return !settings.naming.allowEmojis ? parsed.replace(emojisPattern, settings.naming.invalidCharSubstitute).trim() : parsed.trim();
         },
         /**
@@ -862,44 +853,19 @@ const parsers = {
          * @returns {object}
          */
         parsePost: postEl => {
-            const articleEl = postEl.closest?.('article.message') || null;
             const postRoot = postEl.closest?.('.message-inner, article.message') || postEl.parentNode?.parentNode;
-            const messageContent = postRoot?.querySelector('.message-content')
-                || postRoot?.querySelector('.message-userContent')
-                || null;
+            const messageContent = postRoot?.querySelector('.message-content > .message-userContent, .message-userContent');
             const footer = postRoot?.querySelector('footer');
             const messageContentClone = messageContent?.cloneNode(true);
 
-            // Include XenForo 2.x attachments if rendered as a sibling outside .message-content
-            if (messageContentClone && postRoot) {
-                const extraAttachments = postRoot.querySelectorAll('.message-attachments, .attachmentList');
-                extraAttachments.forEach(att => {
-                    if (messageContent && !messageContent.contains(att)) {
-                        messageContentClone.appendChild(att.cloneNode(true));
-                    }
-                });
-                // Promote lazy data-src / data-original onto src inside the clone so parseHosts catches them
-                messageContentClone.querySelectorAll('[data-src], [data-original]').forEach(node => {
-                    const curSrc = node.getAttribute('src') || '';
-                    const lazy = node.getAttribute('data-src') || node.getAttribute('data-original') || '';
-                    if (lazy && (!curSrc || curSrc.startsWith('data:'))) {
-                        node.setAttribute('src', lazy);
-                    }
-                });
-            }
-
-            const headerAnchors = [...(postEl.querySelectorAll?.('a[href]') ?? [])];
-            const numberAnchor = headerAnchors.find(a => /^#\s*\d+$/.test((a.textContent || '').trim()));
-            const postIdAnchor = numberAnchor
-                || headerAnchors.find(a => /\/post-|\/posts\/\d+\/?$|#post-/i.test(a.getAttribute('href') || '') && !/\/(bookmark|react|report)/i.test(a.getAttribute('href') || ''))
-                || postEl.querySelector('li:last-of-type > a');
+            const postIdAnchor = postEl.querySelector('li:last-of-type > a[href*="/post-"], li:last-of-type > a[href*="/posts/"], li:last-of-type > a')
+                || postEl.querySelector('a[href*="/post-"], a[href*="/posts/"], a[href*="#post-"]');
             const postHref = postIdAnchor?.getAttribute('href') ?? '';
             const postId = (/(?:\/post-|\/posts\/|#post-)(\d+)/i.exec(postHref)?.[1])
                 || (/(?<=\/post-)[^/?#]+/i.exec(postHref)?.[0])
-                || (articleEl?.getAttribute('data-content')?.replace(/^post-/i, ''))
-                || (articleEl?.id?.replace(/^js-post-/i, ''))
+                || (postEl.closest?.('article.message')?.getAttribute('data-content')?.replace(/^post-/i, ''))
                 || '';
-            const postNumber = (numberAnchor || postIdAnchor)?.textContent.replace('#', '').trim() || postId;
+            const postNumber = postIdAnchor?.textContent.replace('#', '').trim() ?? '';
 
             // Remove elements not relevant for content extraction or that cause issues.
             ['.contentRow-figure', '.js-unfurl-favicon', 'blockquote', '.button-text > span']
@@ -2880,7 +2846,7 @@ const redgifsFetchTempToken = async () => {
  *
  */
 const hosts = [
-    ['Forum:Attachments', [/(?:[a-z0-9.-]+\.[a-z]{2,})?(\/attachments\/|\/data\/video\/)/]],
+    ['Forum:Attachments', [/(\/attachments\/|\/data\/video\/)/]],
     ['Coomer:Profiles', [/coomer.(su|st)\/[~an@._-]+\/user/]],
     ['Coomer:image', [/(\w+\.)?coomer.(su|st)\/(data|thumbnail)/]],
     ['JPGX:image', [/(simp\d+\.)?(cuckcapital\.cr|jpe?g\d?\.(church|fish|fishing|pet|su|cr))\/(?!(img\/|a\/|album\/))/, /jpe?g\d?\.(church|fish|fishing|pet|su|cr)(\/a\/|\/album\/)[~an@-_.]+<no_qs>/]],
@@ -6595,34 +6561,10 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                         settle();
                     }
                 } else {
-                    // Convert sandbox-wrapped GM_xmlhttpRequest Blob to raw Uint8Array
-                    // so JSZip 3.1.5 never fails cross-realm Blob/FileReader checks.
-                    const addBlobToZip = async (blobVal) => {
-                        if (blobVal instanceof Uint8Array || blobVal instanceof ArrayBuffer) return blobVal;
-                        if (blobVal && typeof blobVal.arrayBuffer === 'function') {
-                            try { return new Uint8Array(await blobVal.arrayBuffer()); } catch (_) {}
-                        }
-                        if (blobVal && typeof FileReader === 'function') {
-                            try {
-                                return await new Promise((res, rej) => {
-                                    const fr = new FileReader();
-                                    fr.onload = () => res(new Uint8Array(fr.result));
-                                    fr.onerror = () => rej(fr.error);
-                                    fr.readAsArrayBuffer(blobVal);
-                                });
-                            } catch (_) {}
-                        }
-                        return blobVal;
-                    };
-                    addBlobToZip(response.response)
-                        .then((bytes) => {
-                            zip.file(finalPathInZip, bytes);
-                            zipFileCount++;
-                        })
-                        .catch((zipAddErr) => {
-                            log.post.error(postId, `Failed to stage ${finalPathInZip} into ZIP: ${zipAddErr && zipAddErr.message ? zipAddErr.message : zipAddErr}`, postNumber);
-                        })
-                        .finally(() => settle());
+                    // Add to zip
+                    zip.file(finalPathInZip, response.response);
+                    zipFileCount++;
+                    settle();
                 }
             };
 
@@ -7095,89 +7037,39 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
             );
         }
 
-        /* v1.14.x: assemble with STORE compression (media is already compressed;
-         * avoids tab OOM/stalls), surface errors visibly, dispatch via privileged
-         * GM_download first (immune to expired user activation after long async
-         * batches), fall back to saveAs / <a download>, and render a clickable
-         * Save ZIP button in statusLabel.container as a guaranteed 1-click escape hatch. */
-        h.show(statusLabel.container);
-        h.ui.setElProps(statusLabel.el, { color: '#67E8F9', fontWeight: 'bold' });
-        h.ui.setText(statusLabel.el, `Packaging ZIP (${zipFileCount} file(s))…`);
-
+        /* v1.12.1 (2e-F07): JSZip assembly failures are caught and logged — a
+         * raw throw here used to abort the completion callbacks below. */
         let blob = null;
         try {
-            blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+            blob = await zip.generateAsync({ type: 'blob' });
         } catch (zipError) {
-            const errMsg = zipError && zipError.message ? zipError.message : String(zipError);
-            log.post.error(postId, `Zip assembly failed: ${errMsg}`, postNumber);
-            h.ui.setElProps(statusLabel.el, { color: '#ff0055', fontWeight: 'bold' });
-            h.ui.setText(statusLabel.el, `ZIP assembly failed: ${errMsg}`);
+            log.post.error(postId, `Zip assembly failed: ${zipError.message}`, postNumber);
         }
 
         if (blob) {
             const triggerZipDownload = (zipBlob, zipName) => {
                 const safeZip = String(zipName || `${title} #${postNumber}.zip`)
                     .replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, '_')
-                    .trim() || `post-${postNumber}.zip`;
-                const objUrl = URL.createObjectURL(zipBlob);
-                const revokeLater = () => setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 300000);
-
-                // Always surface a 1-click manual Save ZIP link in the post status bar
+                    .trim();
                 try {
-                    const sizeStr = typeof h.prettyBytes === 'function' ? h.prettyBytes(zipBlob.size || 0) : `${Math.round((zipBlob.size || 0) / 1024)} KB`;
-                    const saveLink = document.createElement('a');
-                    saveLink.href = objUrl;
-                    saveLink.download = safeZip;
-                    saveLink.rel = 'noopener';
-                    saveLink.textContent = `⬇ Save ZIP (${safeZip} · ${sizeStr})`;
-                    saveLink.style.cssText = 'display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid #00E5FF;border-radius:4px;background:rgba(10,19,26,0.92);color:#00E5FF;text-decoration:none;font-family:"JetBrains Mono",monospace;font-size:11px;cursor:pointer;';
-                    h.ui.setText(statusLabel.el, `ZIP ready (${zipFileCount} file(s)):`);
-                    statusLabel.el.appendChild(saveLink);
-                    h.show(statusLabel.container);
-                } catch (_) {}
-
-                const fallbackAnchorOrSaveAs = () => {
+                    const objUrl = URL.createObjectURL(zipBlob);
+                    const a = document.createElement('a');
+                    a.href = objUrl;
+                    a.download = safeZip;
+                    a.rel = 'noopener';
+                    a.style.display = 'none';
+                    (document.body || document.documentElement).appendChild(a);
+                    a.click();
+                    a.remove();
+                    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 60000);
+                    return true;
+                } catch (e) {
                     if (typeof saveAs === 'function') {
-                        try { saveAs(zipBlob, safeZip); revokeLater(); return true; }
-                        catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
+                        try { saveAs(zipBlob, safeZip); return true; } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
                     }
-                    try {
-                        const a = document.createElement('a');
-                        a.href = objUrl;
-                        a.download = safeZip;
-                        a.rel = 'noopener';
-                        a.style.display = 'none';
-                        (document.body || document.documentElement).appendChild(a);
-                        a.click();
-                        a.remove();
-                        revokeLater();
-                        return true;
-                    } catch (e) {
-                        log.post.error(postId, `Zip download failed: ${e && e.message}`, postNumber);
-                        revokeLater();
-                        return false;
-                    }
-                };
-
-                if (typeof GM_download === 'function') {
-                    try {
-                        GM_download({
-                            url: objUrl,
-                            name: safeZip,
-                            saveAs: false,
-                            onload: () => revokeLater(),
-                            onerror: (err) => {
-                                log.post.error(postId, `GM_download ZIP error (${err && err.error ? err.error : 'unknown'}) — falling back to browser save`, postNumber);
-                                fallbackAnchorOrSaveAs();
-                            },
-                            ontimeout: () => fallbackAnchorOrSaveAs(),
-                        });
-                        return true;
-                    } catch (gmErr) {
-                        log.post.error(postId, `GM_download ZIP dispatch threw (${gmErr && gmErr.message}) — falling back`, postNumber);
-                    }
+                    log.post.error(postId, `Zip download failed: ${e && e.message}`, postNumber);
+                    return false;
                 }
-                return fallbackAnchorOrSaveAs();
             };
 
             if (postSettings.zipped && zipFileCount > 0) {
@@ -7313,7 +7205,7 @@ const addDownloadPageButton = () => {
 
     downloadAllButton.appendChild(buttonTextSpan);
 
-    const buttonGroup = h.element('.buttonGroup') || h.element('.p-title-pageAction') || h.element('.block-outer-main');
+    const buttonGroup = h.element('.buttonGroup');
     if (buttonGroup) {
         buttonGroup.prepend(downloadAllButton);
     }
@@ -7355,7 +7247,7 @@ const selectedPosts = [];
         }
     });
 
-    const bootForumsThread = async () => {
+    document.addEventListener('DOMContentLoaded', async () => {
         // v1.12.0 (round 6): the legacy GoFile boot-token block (unreachable
         // createAccount path against the dead pre-2026-08 API) is removed — the
         // resolver now creates/activates/persists the guest token lazily
@@ -7365,31 +7257,19 @@ const selectedPosts = [];
         // gone — the status-checked refresh helper owns the flow — and the
         // boot fetch only runs on /threads/ pages, not on the gofile.io /
         // goonbox.cr helper surfaces the v1.12.0 @match widening added).
-        init.injectCustomStyles(); // Inject custom CSS styles immediately
-
         if (location.pathname.startsWith('/threads/')) {
-            Promise.resolve().then(() => redgifsFetchTempToken()).catch(e => console.debug('[Forums++] redgifs boot refresh skipped:', e && e.message));
+            await redgifsFetchTempToken();
         }
 
-        // Initialize Thread Page Caching in background (never block UI mount)
-        Promise.resolve().then(() => ThreadCache.init()).catch(e => console.debug('[Forums++] ThreadCache.init skipped:', e && e.message));
+        init.injectCustomStyles(); // Inject custom CSS styles
+
+        // Initialize Thread Page Caching
+        await ThreadCache.init();
         // The cached-post search consumes this data (v1.13.2 wired the read
         // side — the in-thread search over ThreadCache pages; 7a F17's stale
         // 'future search/navigation UI' pointer is retired).
 
-        const seenArticles = new Set();
-        const postAttributionNodes = [...h.elements('.message-attribution-opposite')].filter(node => {
-            if (node.closest?.('blockquote')) return false;
-            const art = node.closest?.('article.message');
-            if (art) {
-                if (seenArticles.has(art)) return false;
-                seenArticles.add(art);
-            }
-            return true;
-        });
-
-        postAttributionNodes.forEach((post, postIdx) => {
-          try {
+        h.elements('.message-attribution-opposite').forEach(post => {
             // Default settings for each post's download configuration
             const postDefaultSettings = {
                 zipped: true,
@@ -7431,15 +7311,10 @@ const selectedPosts = [];
             const filePBar = ui.pBars.createFileProgressBar();
             const totalPBar = ui.pBars.createTotalProgressBar();
 
-            if (!parsedPost.postId) parsedPost.postId = `idx-${postIdx + 1}`;
-            if (!parsedPost.postNumber) parsedPost.postNumber = String(postIdx + 1);
-
             // Append status UI elements to the post's content container
-            if (contentContainer) {
-                contentContainer.prepend(totalPBar);
-                contentContainer.prepend(filePBar);
-                contentContainer.prepend(statusTextContainer); // Prepend the container for the label
-            }
+            contentContainer.prepend(totalPBar);
+            contentContainer.prepend(filePBar);
+            contentContainer.prepend(statusTextContainer); // Prepend the container for the label
 
             h.hide(statusTextContainer); // Hide the label container
             h.hide(filePBar);
@@ -7506,9 +7381,6 @@ const selectedPosts = [];
                 if (processing.find(p => p.postId === parsedPost.postId && p.processing)) return;
                 downloadPostGuarded(parsedPost, parsedHosts, getEnabledHostsCB, resolvers, getSettingsCB, statusUI, postDownloadCallbacks);
             });
-          } catch (postInitErr) {
-            console.warn('[Forums++] skipped post initialization error:', postInitErr);
-          }
         });
 
         // Initialize "Download Page" button if there are any downloadable posts
@@ -7703,10 +7575,5 @@ const selectedPosts = [];
                 },
             });
         }
-    };
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', bootForumsThread, { once: true });
-    } else {
-        bootForumsThread();
-    }
+    });
 })();
