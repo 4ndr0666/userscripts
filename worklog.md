@@ -237,3 +237,15 @@ conversations via navigation queueing (currently deliberately conservative).
 ### Convergence status
 
 All engineer-owned verification planes (functional, static/structural, live browser CDP, measured paired performance, and declarative contract) are green with `0 MISSING` units across Rounds 6–10. Only operator-side live authenticated testing (`chatgpt.com` and `flow.google.com` in Tampermonkey/Violentmonkey) remains outside automated reach.
+
+---
+
+## Round 11 — Forums++ v1.14.9 Superset Restoration & Download-Wiring Hardening (2026-12-01)
+
+- **Baseline:** `b978ee42b70831615dd8e901d6e471a7afabb491` (where `src/4ndr0tools - Forums++.user.js` had been accidentally reverted to `v1.14.4`, dropping `v1.14.6`–`v1.14.8`).
+- **Superset & Mitigations (`src/4ndr0tools - Forums++.user.js` -> `v1.14.9`):**
+  1. Restored `0788894` (`v1.14.8`) superset (`parseTitle` clone stripping, SMG post/attachment extraction, `[...h.elements(...)]` spread, non-blocking boot, `Uint8Array` JSZip staging, `STORE` compression, `GM_download`-first ZIP save, manual `⬇ Save ZIP` button).
+  2. **Root-cause ZIP crash fix:** Hoisted `successful` and `zipFileCount` from block scope inside `if (!postSettings.skipDownload)` to `downloadPost` function scope, eliminating the `ReferenceError` thrown before ZIP assembly and `onComplete` on every run.
+  3. **Failure visibility & accounting:** Switched final summary check from `completed < totalDownloadable` to `successful < totalDownloadable`, preserved failure counts in `ZIP ready`, deferred `successful++` until ZIP staging or per-file save succeeds, and allowed `generateLog` to produce `generated.zip` even when `totalDownloadable === 0`.
+  4. **Transport & UI resilience:** Removed stale `if (!isFF)` guard on `#settings-${postId}-zipped`, scoped `#filtered-count` to the active post form, added `ontimeout` + single-shot settle to per-file `GM_download`, returned immediately on sync `GM_xmlhttpRequest` dispatch throw so the stall watchdog never arms, null-guarded `response.responseHeaders` / `err` with `onload` header fallback, guarded `URL.createObjectURL` in `triggerZipDownload`, added single-shot/progress handling to `startDirectDownload`, expanded MIME-to-ext + empty ZIP segment guards, normalized protocol-relative `Forum:Attachments` URLs, guarded empty-page `parsePost` in cache search, and opened the `Download Page` tooltip when clicked with 0 posts selected.
+- **Verification:** `npm run check` (9/9 gates CERTIFIED, 38/38 scripts), `tests/static_checks.mjs` PASS, `tests/behavior.test.mjs` PASS (7/7), `tools/family-fixture-smoke.mjs` 69/69 (including `7Q-1` static contract + `7Q-2` 7-scenario live VM `downloadPost` battery), `npm run smoke` ALL PASS, `tests/verify_delivery.sh` PASS (38/38).

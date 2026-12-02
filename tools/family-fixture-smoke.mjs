@@ -2247,6 +2247,152 @@ assert("7N. m3u8 facade decode (r18 R18-F16), EXECUTED from the shipped onload f
     new Uint8Array(m3u8Ab).length === m3u8JsonBytes.length && m3u8Blob instanceof Blob && m3u8Blob.size === m3u8JsonBytes.length &&
     m3u8EdgeText === "edge-text");
 
+    // 7Q. Forums++ v1.14.9 superset & download-wiring contract (static + live VM execution of downloadPost)
+    assert(
+        "7Q-1. Forums++ v1.14.9 restores v1.14.6-v1.14.8 superset and hoists successful/zipFileCount to downloadPost function scope while closing D2-D8",
+        /^\/\/ @version\s+1\.14\.9$/m.test(fppSrc) &&
+        fppSrc.includes("Forums++.user v1.14.9") &&
+        fppSrc.includes("[...h.elements('.message-attribution-opposite')].filter(") &&
+        fppSrc.includes("compression: 'STORE'") &&
+        fppSrc.includes("const addBlobToZip = async (blobVal) => {") &&
+        fppSrc.includes("let successful = 0;      // staged-or-saved count (function-scoped") &&
+        fppSrc.includes("let zipFileCount = 0;    // files staged into the zip (function-scoped") &&
+        !fppSrc.includes("if (!isFF) {\n                                h.element(`#settings-${postId}-zipped`)") &&
+        fppSrc.includes("const failedCount = (!postSettings.skipDownload && totalDownloadable > 0) ? Math.max(0, totalDownloadable - successful) : 0;") &&
+        fppSrc.includes("const onceSettle = (didSave) => {") &&
+        fppSrc.includes("const settleDownload = () => {") &&
+        fppSrc.includes("const rawHeaders = String(response.responseHeaders || '');") &&
+        fppSrc.includes("if (url.startsWith('//')) {") &&
+        fppSrc.includes("if (!activeSelected.length) {") &&
+        fppSrc.includes("const firstAttrNode = h.elements('.message-attribution-opposite')[0];")
+    );
+
+    const fppDlStart = fppSrc.indexOf("const downloadPost = async (");
+    const fppDlEnd = fppSrc.indexOf("\nconst downloadPostGuarded = async (");
+    const fppDownloadPostCode = (fppDlStart >= 0 && fppDlEnd > fppDlStart) ? fppSrc.slice(fppDlStart, fppDlEnd) : "";
+    const runFppDlScenario = async (opts = {}) => {
+        const zipFiles = {};
+        let zipGenOpts = null;
+        const gmDownloads = [];
+        const saveAsCalls = [];
+        let createdUrls = 0;
+        const makeEl = () => ({
+            style: {}, children: [], textContent: "", href: "", download: "", rel: "",
+            appendChild(c) { this.children.push(c); return c; },
+            click() { this.clicked = true; },
+            remove() { this.removed = true; },
+        });
+        const statusEl = makeEl();
+        const statusContainer = makeEl();
+        const filePB = makeEl();
+        const totalPB = makeEl();
+        let completedCbArgs = null;
+        class MockJSZip {
+            file(pth, data) { zipFiles[pth] = data; }
+            async generateAsync(o) { zipGenOpts = o; return { size: 4096, type: "application/zip" }; }
+        }
+        const sbox = {
+            console, Date, Math, Set, Map, WeakMap, Promise, Uint8Array, ArrayBuffer, Error,
+            URL: opts.brokenCreateObjectURL
+                ? { createObjectURL() { throw new Error("blocked"); }, revokeObjectURL() {} }
+                : { createObjectURL() { createdUrls++; return `blob:mock-${createdUrls}`; }, revokeObjectURL() {} },
+            setTimeout: fn => setTimeout(fn, 0),
+            clearTimeout,
+            setInterval: (fn, ms) => setInterval(fn, Math.min(ms, 20)),
+            clearInterval,
+            window: { setTimeout: fn => setTimeout(fn, 0) },
+            document: { createElement: () => makeEl(), body: makeEl(), documentElement: makeEl() },
+            isFF: !!opts.isFF,
+            logs: [],
+            log: {
+                separator() {},
+                post: {
+                    info(pid, msg) { sbox.logs.push({ postId: pid, message: msg }); },
+                    error(pid, msg) { sbox.logs.push({ postId: pid, message: msg }); },
+                },
+            },
+            settings: { naming: { invalidCharSubstitute: "_", allowEmojis: true } },
+            parsers: { thread: { parseTitle: () => "Test: Thread/Title" } },
+            h: {
+                ui: { setElProps(el, props) { Object.assign(el.style, props); }, setText(el, txt) { el.textContent = txt; } },
+                show(el) { el._visible = true; },
+                hide(el) { el._visible = false; },
+                limit: (s, n) => String(s).slice(0, n),
+                contains: (sub, s) => String(s).includes(sub),
+                re: { toString: s => String(s).replace(/^\/|\/[a-z]*$/gi, ""), toRegExp: (s, f) => new RegExp(s, f) },
+                isNullOrUndef: v => v === null || v === undefined,
+                isObject: v => v && typeof v === "object" && !Array.isArray(v),
+                isArray: Array.isArray,
+                basename: u => String(u).split("/").filter(Boolean).pop() || "",
+                ext: fn => { const i = String(fn).lastIndexOf("."); return i > 0 ? fn.slice(i + 1) : ""; },
+                fnNoExt: fn => { const i = String(fn).lastIndexOf("."); return i > 0 ? fn.slice(0, i) : fn; },
+                prettyBytes: b => `${b} B`,
+            },
+            JSZipGlobal: MockJSZip,
+            bunkrNameByUrl: new Map(), cyberdropNameByUrl: new Map(), gofileNameByUrl: new Map(),
+            filesterNameByUrl: new Map(), filesterRefByUrl: new Map(), turboIdBySignedUrl: new Map(),
+            isFilesterUrl: () => false, xfpdCloseTabHandle: () => {}, xfpdTurboSignUrlWithTimeout: async () => null,
+            GM_openInTab: () => null,
+            saveAs: (blob, fn) => { saveAsCalls.push({ blob, fn }); },
+            GM_download: cfg => {
+                gmDownloads.push(cfg);
+                if (opts.gmDownloadMode === "timeout") setTimeout(() => cfg.ontimeout && cfg.ontimeout(), 0);
+                else if (opts.gmDownloadMode === "error") setTimeout(() => cfg.onerror && cfg.onerror({ error: "failed" }), 0);
+                else setTimeout(() => cfg.onload && cfg.onload(), 0);
+            },
+            GM_xmlhttpRequest: cfg => {
+                if (opts.xhrMode === "sync-throw") throw new Error("grant revoked");
+                if (opts.xhrMode === "http-500") {
+                    setTimeout(() => cfg.onload({ status: 500, responseHeaders: "content-type: text/plain", response: null }), 0);
+                    return { abort() {} };
+                }
+                const bytes = new Uint8Array([1, 2, 3, 4]);
+                const mockBlob = { size: 4, slice: () => mockBlob, arrayBuffer: async () => bytes.buffer };
+                setTimeout(() => {
+                    cfg.onreadystatechange && cfg.onreadystatechange({ readyState: 2, responseHeaders: undefined });
+                    cfg.onload({ status: 200, responseHeaders: "content-type: image/webp", response: mockBlob });
+                }, 0);
+                return { abort() {} };
+            },
+        };
+        vm.createContext(sbox);
+        vm.runInContext(fppDownloadPostCode + "\nthis.downloadPost = downloadPost;", sbox);
+        const parsedPost = { postId: "p1", postNumber: "1", spoilers: [] };
+        const parsedHosts = [{ name: "TestHost", enabled: true, resources: opts.resources || ["https://example.com/media/1"] }];
+        const resolversArg = opts.resolvers || [[[/example\.com/], async u => u]];
+        const postSettings = Object.assign({
+            zipped: true, flatten: false, generateLinks: false, generateLog: false,
+            skipDuplicates: false, skipDownload: false, verifyBunkrLinks: false, output: [],
+        }, opts.settings || {});
+        await sbox.downloadPost(
+            parsedPost, parsedHosts, h => h, resolversArg, () => postSettings,
+            { status: { el: statusEl, container: statusContainer }, filePB, totalPB },
+            { onComplete: (...a) => { completedCbArgs = a; } }
+        );
+        await new Promise(r => setTimeout(r, 25));
+        return { zipFiles, zipGenOpts, gmDownloads, saveAsCalls, statusEl, statusContainer, completedCbArgs };
+    };
+    const fppS1 = await runFppDlScenario({});
+    const fppS2 = await runFppDlScenario({ xhrMode: "http-500", resources: ["https://example.com/a.jpg", "https://example.com/b.jpg"] });
+    const fppS3 = await runFppDlScenario({ xhrMode: "sync-throw" });
+    const fppS4 = await runFppDlScenario({ settings: { zipped: false }, gmDownloadMode: "timeout" });
+    const fppS5 = await runFppDlScenario({ resolvers: [[[/example\.com/], async () => null]], settings: { generateLog: true } });
+    const fppS6 = await runFppDlScenario({ brokenCreateObjectURL: true });
+    const fppS7 = await runFppDlScenario({ settings: { skipDownload: true, generateLinks: true } });
+    assert(
+        "7Q-2. Forums++ v1.14.9 live downloadPost VM battery (7 scenarios): Uint8Array ZIP + STORE + GM_download-first + Save ZIP link + onload MIME fallback; all-failed banner visible; sync XHR throw settles once; per-file GM_download timeout falls back; 0-resolved generateLog emits log.txt; broken createObjectURL degrades to saveAs; skipDownload+generateLinks counts 1 file(s)",
+        (fppS1.zipFiles["1.webp"] instanceof Uint8Array) &&
+        fppS1.zipGenOpts?.compression === "STORE" &&
+        fppS1.gmDownloads.length === 1 && fppS1.gmDownloads[0].name.endsWith(".zip") &&
+        fppS1.statusEl.children.length === 1 && fppS1.statusEl.children[0].textContent.includes("Save ZIP") &&
+        fppS2.statusContainer._visible === true && fppS2.statusEl.textContent.includes("0 / 2 downloaded (2 failed)") &&
+        fppS3.completedCbArgs?.[1] === 1 && fppS3.completedCbArgs?.[2] === 0 &&
+        fppS4.gmDownloads.length === 1 && fppS4.completedCbArgs?.[2] === 1 &&
+        typeof fppS5.zipFiles["log.txt"] === "string" && fppS5.zipFiles["log.txt"].length > 0 && fppS5.gmDownloads[0]?.name.includes("generated.zip") &&
+        fppS6.saveAsCalls.length === 1 &&
+        typeof fppS7.zipFiles["links.txt"] === "string" && fppS7.statusEl.textContent.includes("1 file(s)")
+    );
+
     // 7O & 7P retired with GUP operator-battery / production-score in v2.0.0
 
     return { problems, passed, total };

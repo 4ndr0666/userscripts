@@ -3,7 +3,7 @@
 // @name        4ndr0tools - Forums++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     1.14.4
+// @version     1.14.9
 // @description Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @match       https://simpcity.cr/threads/*
@@ -397,7 +397,7 @@
 // + log cleanup instead of a console.debug swallow); the per-post
 // config tooltip wires once (the 7d F12 accumulation class, closed
 // here too).
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.4 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Forums++.user v1.14.9 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* global JSZip, tippy, GM_xmlhttpRequest, saveAs, sha256, GM_download, GM_getValue, GM_setValue, GM_addValueChangeListener, GM_openInTab, GM_cookie, GM_deleteValue */
 
@@ -843,8 +843,17 @@ const parsers = {
          */
         parseTitle: () => {
             const emojisPattern =
-                  /[\u{1f300}-\u{1f5ff}\u{1f900}-\u{1f9ff}\u{1f600}-\u{1f64f}\u{1f680}-\u{1f6ff}\u{2600}-\u{26ff}\u{2700}-\u{27bf}\u{1f191}-\u{1f251}\u{1f004}\u{1f0cf}\u{1f170}-\u{1f171}\u{1f17e}-\u{1f17f}\u{1f18e}\u{3030}\u{2b50}\u{2b55}\u{2934}-\u{2935}\u{2b05}-\u{2b07}\u{2b1b}-\u{2b1c}\u{3297}\u{3299}\u{303d}\u{00a9}\u{00ae}\u{2122}\u{23f3}\u{24c2}\u{23e9}-\u{23ef}\u{25b6}\u{23f8}-\u{23fa}]/gu;
-            let parsed = h.stripTags(['a', 'span'], h.element('.p-title-value')?.innerHTML ?? '').replace(/\n/g, '');
+                  /[\u{1f300}-\u{1f5ff}\u{1f900}-\u{1f9ff}\u{1f600}-\u{1f64f}\u{1f680}-\u{1f6ff}\u{2600}-\u{26ff}\u{2700}-\u{27bf}\u{1f191}-\u{1f251}\u{1f004}-\u{1f0cf}\u{1f170}-\u{1f171}\u{1f17e}-\u{1f17f}\u{1f18e}\u{3030}\u{2b50}\u{2b55}\u{2934}-\u{2935}\u{2b05}-\u{2b07}\u{2b1b}-\u{2b1c}\u{3297}\u{3299}\u{303d}\u{00a9}\u{00ae}\u{2122}\u{23f3}\u{24c2}\u{23e9}-\u{23ef}\u{25b6}\u{23f8}-\u{23fa}]/gu;
+            const titleEl = h.element('.p-title-value');
+            let parsed = '';
+            if (titleEl) {
+                const clone = titleEl.cloneNode(true);
+                clone.querySelectorAll('a, .labelLink, .label, .label-append').forEach(el => el.remove());
+                parsed = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+                if (!parsed) {
+                    parsed = (titleEl.textContent || '').replace(/\s+/g, ' ').trim();
+                }
+            }
             return !settings.naming.allowEmojis ? parsed.replace(emojisPattern, settings.naming.invalidCharSubstitute).trim() : parsed.trim();
         },
         /**
@@ -853,19 +862,44 @@ const parsers = {
          * @returns {object}
          */
         parsePost: postEl => {
+            const articleEl = postEl.closest?.('article.message') || null;
             const postRoot = postEl.closest?.('.message-inner, article.message') || postEl.parentNode?.parentNode;
-            const messageContent = postRoot?.querySelector('.message-content > .message-userContent, .message-userContent');
+            const messageContent = postRoot?.querySelector('.message-content')
+                || postRoot?.querySelector('.message-userContent')
+                || null;
             const footer = postRoot?.querySelector('footer');
             const messageContentClone = messageContent?.cloneNode(true);
 
-            const postIdAnchor = postEl.querySelector('li:last-of-type > a[href*="/post-"], li:last-of-type > a[href*="/posts/"], li:last-of-type > a')
-                || postEl.querySelector('a[href*="/post-"], a[href*="/posts/"], a[href*="#post-"]');
+            // Include XenForo 2.x attachments if rendered as a sibling outside .message-content
+            if (messageContentClone && postRoot) {
+                const extraAttachments = postRoot.querySelectorAll('.message-attachments, .attachmentList');
+                extraAttachments.forEach(att => {
+                    if (messageContent && !messageContent.contains(att)) {
+                        messageContentClone.appendChild(att.cloneNode(true));
+                    }
+                });
+                // Promote lazy data-src / data-original onto src inside the clone so parseHosts catches them
+                messageContentClone.querySelectorAll('[data-src], [data-original]').forEach(node => {
+                    const curSrc = node.getAttribute('src') || '';
+                    const lazy = node.getAttribute('data-src') || node.getAttribute('data-original') || '';
+                    if (lazy && (!curSrc || curSrc.startsWith('data:'))) {
+                        node.setAttribute('src', lazy);
+                    }
+                });
+            }
+
+            const headerAnchors = [...(postEl.querySelectorAll?.('a[href]') ?? [])];
+            const numberAnchor = headerAnchors.find(a => /^#\s*\d+$/.test((a.textContent || '').trim()));
+            const postIdAnchor = numberAnchor
+                || headerAnchors.find(a => /\/post-|\/posts\/\d+\/?$|#post-/i.test(a.getAttribute('href') || '') && !/\/(bookmark|react|report)/i.test(a.getAttribute('href') || ''))
+                || postEl.querySelector('li:last-of-type > a');
             const postHref = postIdAnchor?.getAttribute('href') ?? '';
             const postId = (/(?:\/post-|\/posts\/|#post-)(\d+)/i.exec(postHref)?.[1])
                 || (/(?<=\/post-)[^/?#]+/i.exec(postHref)?.[0])
-                || (postEl.closest?.('article.message')?.getAttribute('data-content')?.replace(/^post-/i, ''))
+                || (articleEl?.getAttribute('data-content')?.replace(/^post-/i, ''))
+                || (articleEl?.id?.replace(/^js-post-/i, ''))
                 || '';
-            const postNumber = postIdAnchor?.textContent.replace('#', '').trim() ?? '';
+            const postNumber = (numberAnchor || postIdAnchor)?.textContent.replace('#', '').trim() || postId;
 
             // Remove elements not relevant for content extraction or that cause issues.
             ['.contentRow-figure', '.js-unfurl-favicon', 'blockquote', '.button-text > span']
@@ -1528,11 +1562,9 @@ const ui = {
                                 currentSettings.verifyBunkrLinks = e.target.checked;
                             });
 
-                            if (!isFF) {
-                                h.element(`#settings-${postId}-zipped`)?.addEventListener('change', e => {
-                                    currentSettings.zipped = e.target.checked;
-                                });
-                            }
+                            h.element(`#settings-${postId}-zipped`)?.addEventListener('change', e => {
+                                currentSettings.zipped = e.target.checked;
+                            });
 
                             h.element(`#settings-${postId}-generate-links`)?.addEventListener('change', e => {
                                 currentSettings.generateLinks = e.target.checked;
@@ -1586,7 +1618,7 @@ const ui = {
                                 h.element(`#downloader-host-${host.id}-${postId}`)?.addEventListener('change', e => {
                                     host.enabled = e.target.checked;
                                     const filteredCount = totalDownloadableResourcesForPostCB(parsedHosts);
-                                    const filteredCountEl = h.element('#filtered-count');
+                                    const filteredCountEl = formAnchor?.querySelector('#filtered-count') || h.element('#filtered-count');
                                     if (filteredCountEl) filteredCountEl.textContent = `(${filteredCount})`;
 
                                     if (parsedHosts.length > 0) {
@@ -2846,7 +2878,7 @@ const redgifsFetchTempToken = async () => {
  *
  */
 const hosts = [
-    ['Forum:Attachments', [/(\/attachments\/|\/data\/video\/)/]],
+    ['Forum:Attachments', [/(?:[a-z0-9.-]+\.[a-z]{2,})?(\/attachments\/|\/data\/video\/)/]],
     ['Coomer:Profiles', [/coomer.(su|st)\/[~an@._-]+\/user/]],
     ['Coomer:image', [/(\w+\.)?coomer.(su|st)\/(data|thumbnail)/]],
     ['JPGX:image', [/(simp\d+\.)?(cuckcapital\.cr|jpe?g\d?\.(church|fish|fishing|pet|su|cr))\/(?!(img\/|a\/|album\/))/, /jpe?g\d?\.(church|fish|fishing|pet|su|cr)(\/a\/|\/album\/)[~an@-_.]+<no_qs>/]],
@@ -5585,7 +5617,10 @@ const resolvers = [
     [
         [/(\/attachments\/|\/data\/video\/)/],
         async (url) => {
-            // Ensure full URL for local attachments if not already present
+            // Ensure full URL for local or protocol-relative attachments
+            if (url.startsWith('//')) {
+                return `${window.location.protocol}${url}`;
+            }
             if (url.startsWith('/attachments/') || url.startsWith('/data/video/')) {
                 return `${window.location.origin}${url}`;
             }
@@ -5957,6 +5992,8 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
     log.post.info(postId, `::Preparing download::`, postNumber);
 
     let completed = 0;
+    let successful = 0;      // staged-or-saved count (function-scoped so summary, zip gate & onComplete see it)
+    let zipFileCount = 0;    // files staged into the zip (function-scoped so zip gate sees it)
     const zip = new JSZipGlobal(); // Use global JSZip
     let resolved = [];
 
@@ -6272,8 +6309,7 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
             return resource.original;
         };
 
-        let successful = 0;      // staged-or-saved count (7d F19: consumed by the onComplete reaction gate — F23)
-        let zipFileCount = 0;    // files staged into the zip (2e-F07)
+        // successful and zipFileCount are hoisted to downloadPost function scope (v1.14.9 fix for ReferenceError before ZIP assembly)
 
         /* v1.13.2 (7d F20): the dead bookkeeping is gone — activeDownloads
          * and resource._downloadPromise were written and deleted but NEVER
@@ -6311,33 +6347,39 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
             resource._direct = true;
             log.post.info(postId, `::DIRECT download${sizeHint ? ` (${(sizeHint / 1024 / 1024).toFixed(0)} MB)` : ''}::: ${resource.url} ::as:: ${winPath}`, postNumber);
             return new Promise(resolve => {
+                let directSettled = false;
+                const finishDirect = (ok, errMsg) => {
+                    if (directSettled) return;
+                    directSettled = true;
+                    completed++;
+                    if (ok) {
+                        successful++;
+                        h.ui.setElProps(statusLabel.el, { color: '#67E8F9' });
+                        h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${h.limit(resource.url, 80)}`);
+                        log.post.info(postId, `::Completed (direct)::: ${resource.url}`, postNumber);
+                    } else {
+                        h.ui.setElProps(statusLabel.el, { color: '#ff0055' });
+                        h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${h.limit(resource.url, 80)}`);
+                        log.post.error(postId, errMsg, postNumber);
+                    }
+                    h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
+                    resolve(ok);
+                };
+                if (typeof GM_download !== 'function') {
+                    finishDirect(false, `DIRECT download unavailable (GM_download missing) for ${resource.url}`);
+                    return;
+                }
                 try {
                     GM_download({
                         url: resource.url,
                         name: winPath,
                         headers: { Referer: reflinkFor(resource) },
-                        onload: () => {
-                            successful++;
-                            completed++;
-                            h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
-                            log.post.info(postId, `::Completed (direct)::: ${resource.url}`, postNumber);
-                            resolve(true);
-                        },
-                        onerror: err => {
-                            completed++;
-                            log.post.error(postId, `DIRECT download failed for ${resource.url}: ${err?.error} - ${err?.details}`, postNumber);
-                            resolve(false);
-                        },
-                        ontimeout: () => {
-                            completed++;
-                            log.post.error(postId, `DIRECT download timed out for ${resource.url}`, postNumber);
-                            resolve(false);
-                        },
+                        onload: () => finishDirect(true),
+                        onerror: err => finishDirect(false, `DIRECT download failed for ${resource.url}: ${err?.error} - ${err?.details}`),
+                        ontimeout: () => finishDirect(false, `DIRECT download timed out for ${resource.url}`),
                     });
                 } catch (e) {
-                    completed++;
-                    log.post.error(postId, `DIRECT download dispatch failed for ${resource.url}: ${e.message}`, postNumber);
-                    resolve(false);
+                    finishDirect(false, `DIRECT download dispatch failed for ${resource.url}: ${e && e.message ? e.message : e}`);
                 }
             });
         };
@@ -6404,8 +6446,14 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
             };
 
             const finishSuccessfulLoad = (response, settle) => {
+                let saveSettled = false;
+                const onceSettle = (didSave) => {
+                    if (saveSettled) return;
+                    saveSettled = true;
+                    if (didSave) successful++;
+                    settle();
+                };
                 completed++;
-                successful++;
                 h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${ellipsedUrl}`);
                 h.ui.setElProps(statusLabel.el, { color: '#67E8F9' });
                 h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
@@ -6451,19 +6499,32 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
 
                 let ext = h.ext(basename);
                 if (!ext && resource._mimeType) {
-                    switch (resource._mimeType.split(';')[0].trim()) {
+                    switch (resource._mimeType.split(';')[0].trim().toLowerCase()) {
                         case 'image/jpeg':
+                        case 'image/jpg':
                             ext = 'jpg'; break;
                         case 'image/png':
                             ext = 'png'; break;
                         case 'image/gif':
                             ext = 'gif'; break;
+                        case 'image/webp':
+                            ext = 'webp'; break;
+                        case 'image/avif':
+                            ext = 'avif'; break;
                         case 'video/mp4':
                             ext = 'mp4'; break;
+                        case 'video/webm':
+                            ext = 'webm'; break;
+                        case 'video/quicktime':
+                            ext = 'mov'; break;
+                        case 'video/x-m4v':
+                            ext = 'm4v'; break;
+                        case 'application/zip':
+                            ext = 'zip'; break;
                         default:
-                            ext = 'unknown';
+                            ext = '';
                     }
-                    if (ext !== 'unknown') {
+                    if (ext) {
                         basename = `${h.fnNoExt(basename)}.${ext}`;
                     }
                 }
@@ -6505,7 +6566,19 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                 // log/links paths and the folder-aware dedup both assume.
                 finalPathInZip = finalPathInZip
                     .split('/')
-                    .map(seg => seg.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\uFFFF]/g, '').replace(/[\\:\*?"<>|]/g, settings.naming.invalidCharSubstitute))
+                    .map((seg, idx, arr) => {
+                        let cleaned = seg
+                            .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\uFFFF]/g, '')
+                            .replace(/[\\:\*?"<>|]/g, settings.naming.invalidCharSubstitute)
+                            .trim();
+                        if (idx === arr.length - 1 && /^\.[a-z0-9]{1,8}$/i.test(cleaned)) {
+                            cleaned = `file_${completed}${cleaned}`;
+                        }
+                        if (!cleaned || cleaned === '.' || cleaned === '..') {
+                            cleaned = idx === arr.length - 1 ? `file_${completed}` : '_';
+                        }
+                        return cleaned;
+                    })
                     .join('/');
 
                 if (!postSettings.zipped) {
@@ -6539,37 +6612,83 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                     /* v1.13.3 (8b F04): a synchronous dispatch throw (blocked
                      * manager API, revoked grant) counts and settles — the
                      * per-file promise must not hang on the save arm. */
-                    try {
-                        GM_download({
-                            url: blobUrl,
-                            name: saveName,
-                            onload: () => {
-                                revokeBlobUrl();
-                                settle();
-                            },
-                            onerror: err => {
-                                revokeBlobUrl();
-                                log.post.error(postId, `GM_download failed for ${finalPathInZip} (${err && err.error}) — falling back to browser download`, postNumber);
-                                if (blobIsAttachable) saveBlobUniversal(response.response, finalBasename);
-                                settle();
-                            },
-                        });
-                    } catch (saveDispatchError) {
+                    const fallbackPerFileSave = (reasonMsg) => {
                         revokeBlobUrl();
-                        log.post.error(postId, `GM_download dispatch failed for ${finalPathInZip} (${saveDispatchError && saveDispatchError.message}) — falling back to browser download`, postNumber);
-                        if (blobIsAttachable) saveBlobUniversal(response.response, finalBasename);
-                        settle();
+                        log.post.error(postId, reasonMsg, postNumber);
+                        const saved = blobIsAttachable ? saveBlobUniversal(response.response, finalBasename) : false;
+                        onceSettle(saved);
+                    };
+                    if (typeof GM_download !== 'function') {
+                        fallbackPerFileSave(`GM_download unavailable for ${finalPathInZip} — falling back to browser download`);
+                    } else {
+                        try {
+                            GM_download({
+                                url: blobUrl,
+                                name: saveName,
+                                onload: () => {
+                                    revokeBlobUrl();
+                                    onceSettle(true);
+                                },
+                                onerror: err => {
+                                    fallbackPerFileSave(`GM_download failed for ${finalPathInZip} (${err && err.error}) — falling back to browser download`);
+                                },
+                                ontimeout: () => {
+                                    fallbackPerFileSave(`GM_download timed out for ${finalPathInZip} — falling back to browser download`);
+                                },
+                            });
+                        } catch (saveDispatchError) {
+                            fallbackPerFileSave(`GM_download dispatch failed for ${finalPathInZip} (${saveDispatchError && saveDispatchError.message}) — falling back to browser download`);
+                        }
                     }
                 } else {
-                    // Add to zip
-                    zip.file(finalPathInZip, response.response);
-                    zipFileCount++;
-                    settle();
+                    // Convert sandbox-wrapped GM_xmlhttpRequest Blob to raw Uint8Array
+                    // so JSZip 3.1.5 never fails cross-realm Blob/FileReader checks.
+                    const addBlobToZip = async (blobVal) => {
+                        if (blobVal == null) throw new Error('Empty/null response payload');
+                        if (blobVal instanceof Uint8Array || blobVal instanceof ArrayBuffer) return blobVal;
+                        if (blobVal && typeof blobVal.arrayBuffer === 'function') {
+                            try { return new Uint8Array(await blobVal.arrayBuffer()); } catch (_) {}
+                        }
+                        if (blobVal && typeof FileReader === 'function') {
+                            try {
+                                return await new Promise((res, rej) => {
+                                    const fr = new FileReader();
+                                    fr.onload = () => res(new Uint8Array(fr.result));
+                                    fr.onerror = () => rej(fr.error);
+                                    fr.readAsArrayBuffer(blobVal);
+                                });
+                            } catch (_) {}
+                        }
+                        return blobVal;
+                    };
+                    addBlobToZip(response.response)
+                        .then((bytes) => {
+                            if (bytes == null) throw new Error('Empty payload bytes');
+                            zip.file(finalPathInZip, bytes);
+                            zipFileCount++;
+                            onceSettle(true);
+                        })
+                        .catch((zipAddErr) => {
+                            log.post.error(postId, `Failed to stage ${finalPathInZip} into ZIP: ${zipAddErr && zipAddErr.message ? zipAddErr.message : zipAddErr}`, postNumber);
+                            onceSettle(false);
+                        });
                 }
             };
 
             const downloadPromise = new Promise(resolve => {
                 let request = null;
+                let downloadSettled = false;
+                const settleDownload = () => {
+                    if (downloadSettled) return false;
+                    downloadSettled = true;
+                    transferDone = true;
+                    if (progress.intervalId) {
+                        clearInterval(progress.intervalId);
+                        progress.intervalId = null;
+                    }
+                    resolve();
+                    return true;
+                };
                 try {
                 request = GM_xmlhttpRequest({
                     url,
@@ -6585,10 +6704,11 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                      * and 1.6 GB at 2 Mbps completes inside the bound. */
                     onreadystatechange: response => {
                         if (response.readyState === 2) {
+                            const rawHeaders = String(response.responseHeaders || '');
                             // Extract filename from headers early
-                            let filenameMatch = response.responseHeaders.match(/(?<=filename\*?=([^;]+'')?").*?(?=")/i);
+                            let filenameMatch = rawHeaders.match(/(?<=filename\*?=([^;]+'')?").*?(?=")/i);
                             if (!filenameMatch) { // Fallback for basic filename detection
-                                filenameMatch = response.responseHeaders.match(/(?<=filename=").*?(?=")/i);
+                                filenameMatch = rawHeaders.match(/(?<=filename=").*?(?=")/i);
                             }
                             // v1.11.1 (4-c F05): a bare '%' in the header value must not
                             // abort filename detection — degrade to the raw token.
@@ -6596,8 +6716,8 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                             const dispositionFilename = filenameMatch ? safeDecodeURIComponent(filenameMatch[0]) : null;
 
                             // Extract MIME type
-                            const mimeTypeMatch = response.responseHeaders.match(/(?<=content-type:\s).*$/i);
-                            const mimeType = mimeTypeMatch ? mimeTypeMatch[0] : null;
+                            const mimeTypeMatch = rawHeaders.match(/(?<=content-type:\s)[^\r\n]+/i);
+                            const mimeType = mimeTypeMatch ? mimeTypeMatch[0].trim() : null;
 
                             if (!resource._filename) resource._filename = dispositionFilename;
                             if (!resource._mimeType) resource._mimeType = mimeType;
@@ -6605,7 +6725,7 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                             /* v1.12.1 (2e-F05): Bunkr maintenance placeholder
                              * redirect — abort BEFORE the body lands. */
                             if (isBunkr && !abortReason) {
-                                const loc = (response.responseHeaders.match(/(?<=location:\s)[^\r\n]+/i) || [''])[0].trim();
+                                const loc = (rawHeaders.match(/(?<=location:\s)[^\r\n]+/i) || [''])[0].trim();
                                 const fu = String(response.finalUrl || '');
                                 if (/\/maint\.mp4(\?|$)/i.test(loc) || /\/maint\.mp4(\?|$)/i.test(fu)) {
                                     abortReason = 'bunkr_maint';
@@ -6701,17 +6821,26 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                             return;
                         }
 
-                        const contentType = String((response.responseHeaders || '').match(/(?<=content-type:\s)[^\r\n]+/i)?.[0] || '');
+                        const onloadHeaders = String(response.responseHeaders || '');
+                        const contentType = String(onloadHeaders.match(/(?<=content-type:\s)[^\r\n]+/i)?.[0] || '').trim();
+                        if (!resource._mimeType && contentType) resource._mimeType = contentType;
+                        if (!resource._filename && onloadHeaders) {
+                            const fnM = onloadHeaders.match(/(?<=filename\*?=([^;]+'')?").*?(?=")/i) || onloadHeaders.match(/(?<=filename=").*?(?=")/i);
+                            if (fnM && fnM[0]) {
+                                try { resource._filename = decodeURIComponent(fnM[0]); } catch { resource._filename = fnM[0]; }
+                            }
+                        }
                         const isHtml = /text\/html|application\/xhtml\+xml/i.test(contentType);
                         const badStatus = !response.status || response.status >= 400;
 
                         const countFailure = reason => {
+                            if (downloadSettled) return;
                             completed++;
                             h.ui.setElProps(statusLabel.el, { color: '#ff0055' });
                             h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${ellipsedUrl}`);
                             h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
                             log.post.error(postId, reason, postNumber);
-                            resolve();
+                            settleDownload();
                         };
 
                         if (isGoFile && (badStatus || isHtml)) {
@@ -6780,7 +6909,7 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                                     if (isPlaceholder) {
                                         countFailure(`::Bunkr skipped (tiny HTML placeholder)::: ${url}`);
                                     } else {
-                                        finishSuccessfulLoad(response, resolve);
+                                        finishSuccessfulLoad(response, settleDownload);
                                     }
                                 }).catch(sniffChainError => {
                                     /* v1.13.3 (8b F04): the sniff chain's terminal
@@ -6794,7 +6923,7 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                                 return;
                             }
 
-                            finishSuccessfulLoad(response, resolve);
+                            finishSuccessfulLoad(response, settleDownload);
                             return;
                         }
 
@@ -6813,22 +6942,30 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                             return;
                         }
 
-                        finishSuccessfulLoad(response, resolve);
+                        finishSuccessfulLoad(response, settleDownload);
                     },
                     onerror: err => {
+                        if (downloadSettled) return;
                         transferDone = true; // 7d F03: the watchdog stands down
                         completed++;
-                        log.post.error(postId, `Download failed for ${url}: ${err.error} - ${err.details}`, postNumber);
-                        resolve();
+                        h.ui.setElProps(statusLabel.el, { color: '#ff0055' });
+                        h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${ellipsedUrl}`);
+                        h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
+                        log.post.error(postId, `Download failed for ${url}: ${err?.error} - ${err?.details}`, postNumber);
+                        settleDownload();
                     },
                     ontimeout: () => {
                         /* v1.12.1: the 2 h ultimate bound fired — count it like
                          * any other failure (the stall watchdog should have
                          * caught genuinely dead transfers long before). */
+                        if (downloadSettled) return;
                         transferDone = true; // 7d F03: the watchdog stands down
                         completed++;
+                        h.ui.setElProps(statusLabel.el, { color: '#ff0055' });
+                        h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${ellipsedUrl}`);
+                        h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
                         log.post.error(postId, `Download timed out (2h hard bound) for ${url}`, postNumber);
-                        resolve();
+                        settleDownload();
                     },
                     /* v1.12.1 (2e-F05): abort completion handler — recovery-owned
                      * aborts (DIRECT switch, maint, retries) are counted by their
@@ -6854,21 +6991,28 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                             }
                             return;
                         }
-                        if (recoveryArmed || switchedToDirect) return;
+                        if (recoveryArmed || switchedToDirect || downloadSettled) return;
                         completed++;
+                        h.ui.setElProps(statusLabel.el, { color: '#ff0055' });
+                        h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${ellipsedUrl}`);
+                        h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
                         log.post.error(postId, `Download aborted for ${url}`, postNumber);
-                        resolve();
+                        settleDownload();
                     },
                 });
                 } catch (e) {
                     /* v1.13.1 (7d F16): a synchronous dispatch throw (revoked
                      * grant, blocked manager API) counts and settles instead
                      * of hanging the per-file promise on an unhandled
-                     * rejection — request stays null and every request.abort()
-                     * site is already try-guarded. */
+                     * rejection — request stays null and we return immediately
+                     * so the stall watchdog never arms for an unstarted request. */
                     completed++;
+                    h.ui.setElProps(statusLabel.el, { color: '#ff0055' });
+                    h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} 🢒 ${ellipsedUrl}`);
+                    h.ui.setElProps(totalPB, { width: `${(completed / totalDownloadable) * 100}%` });
                     log.post.error(postId, `Download dispatch failed for ${url}: ${e && e.message}`, postNumber);
-                    resolve();
+                    settleDownload();
+                    return;
                 }
 
                 /* v1.12.1 (2e-F02): the no-progress stall watchdog — aborts when
@@ -6881,7 +7025,7 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
                  * from outliving a wedged request handle. */
                 const WATCHDOG_MAX_MS = 7260000; // 2 h + 1 min > the transport bound
                 progress.intervalId = setInterval(async () => {
-                    if (switchedToDirect || recoveryArmed || transferDone) {
+                    if (switchedToDirect || recoveryArmed || transferDone || downloadSettled) {
                         clearInterval(progress.intervalId);
                         return;
                     }
@@ -6983,13 +7127,19 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
      * count. */
     await pipelinePromise;
 
-    /* v1.12.1 (2e-F17): the final summary — an incomplete run keeps an amber
-     * X / Y label visible instead of vanishing silently. */
+    /* v1.14.9: check successful < totalDownloadable (completed increments on
+     * failures too, so all-failed / partial-failed runs previously hid the
+     * status banner silently). */
+    const failedCount = (!postSettings.skipDownload && totalDownloadable > 0) ? Math.max(0, totalDownloadable - successful) : 0;
     h.hide(filePB);
     h.hide(totalPB);
-    if (!postSettings.skipDownload && totalDownloadable > 0 && completed < totalDownloadable) {
-        h.ui.setElProps(statusLabel.el, { color: '#e8a838', fontWeight: 'bold' });
-        h.ui.setText(statusLabel.el, `${completed} / ${totalDownloadable} downloaded`);
+    if (failedCount > 0) {
+        h.ui.setElProps(statusLabel.el, { color: successful === 0 ? '#ff0055' : '#e8a838', fontWeight: 'bold' });
+        h.ui.setText(statusLabel.el, `${successful} / ${totalDownloadable} downloaded (${failedCount} failed)`);
+        h.show(statusLabel.container);
+    } else if (totalDownloadable === 0 && totalResolveTargets > 0) {
+        h.ui.setElProps(statusLabel.el, { color: '#ff0055', fontWeight: 'bold' });
+        h.ui.setText(statusLabel.el, `0 / ${totalResolveTargets} resolved (check console/log)`);
         h.show(statusLabel.container);
     } else {
         h.hide(statusLabel.container);
@@ -6999,21 +7149,23 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
      * clear ride downloadPostGuarded's finally now (7d F04) — they run on
      * every exit path, not just the happy one. */
 
-    /* v1.12.1 (2e-F07): the zip gate — needZipBlob is true only when the zip
-     * actually carries files, or the log/links artifacts were requested; an
-     * all-DIRECT or all-failed run no longer downloads an empty archive. */
-    const needZipBlob = postSettings.generateLog || postSettings.generateLinks || (postSettings.zipped && zipFileCount > 0);
+    /* v1.12.1 (2e-F07) + v1.14.9: the zip gate — needZipBlob is true only when
+     * the zip carries staged files or requested log/links artifacts; allow
+     * generateLog even when totalDownloadable === 0 so failed-resolution logs
+     * are still downloadable. */
+    const needZipBlob = postSettings.generateLog || (postSettings.generateLinks && totalDownloadable > 0) || (postSettings.zipped && zipFileCount > 0);
 
-    if (totalDownloadable > 0 && needZipBlob) {
+    if (needZipBlob && (totalDownloadable > 0 || (postSettings.generateLog && totalResolveTargets > 0))) {
         /* v1.13.3 (8b F01): safeThreadTitle at the zip gate too — the old
          * slash-only replace left ': ? *' in the GM_download names, the exact
          * GM_download name-validation failure 7d F22 was filed for (it landed
          * at the per-file arm only). */
         let title = safeThreadTitle;
         const filename = customFilename || `${title} #${postNumber}.zip`;
+        const zipEntryCount = zipFileCount + (postSettings.generateLog ? 1 : 0) + ((postSettings.generateLinks && totalDownloadable > 0) ? 1 : 0);
 
         log.separator(postId);
-        log.post.info(postId, `::Preparing zip (${zipFileCount} file(s))::`, postNumber);
+        log.post.info(postId, `::Preparing zip (${zipEntryCount} file(s))::`, postNumber);
 
         if (postSettings.generateLog) {
             log.post.info(postId, `::Generating log file::`, postNumber);
@@ -7026,7 +7178,7 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
             );
         }
 
-        if (postSettings.generateLinks) {
+        if (postSettings.generateLinks && totalDownloadable > 0) {
             log.post.info(postId, `::Generating links::`, postNumber);
             zip.file(
                 isFF ? 'generated/links.txt' : 'links.txt',
@@ -7037,39 +7189,107 @@ const downloadPost = async (parsedPost, parsedHosts, enabledHostsCB, resolvers, 
             );
         }
 
-        /* v1.12.1 (2e-F07): JSZip assembly failures are caught and logged — a
-         * raw throw here used to abort the completion callbacks below. */
+        /* v1.14.x: assemble with STORE compression (media is already compressed;
+         * avoids tab OOM/stalls), surface errors visibly, dispatch via privileged
+         * GM_download first (immune to expired user activation after long async
+         * batches), fall back to saveAs / <a download>, and render a clickable
+         * Save ZIP button in statusLabel.container as a guaranteed 1-click escape hatch. */
+        h.show(statusLabel.container);
+        h.ui.setElProps(statusLabel.el, { color: '#67E8F9', fontWeight: 'bold' });
+        h.ui.setText(statusLabel.el, `Packaging ZIP (${zipEntryCount} file(s))…`);
+
         let blob = null;
         try {
-            blob = await zip.generateAsync({ type: 'blob' });
+            blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
         } catch (zipError) {
-            log.post.error(postId, `Zip assembly failed: ${zipError.message}`, postNumber);
+            const errMsg = zipError && zipError.message ? zipError.message : String(zipError);
+            log.post.error(postId, `Zip assembly failed: ${errMsg}`, postNumber);
+            h.ui.setElProps(statusLabel.el, { color: '#ff0055', fontWeight: 'bold' });
+            h.ui.setText(statusLabel.el, `ZIP assembly failed: ${errMsg}`);
         }
 
         if (blob) {
             const triggerZipDownload = (zipBlob, zipName) => {
                 const safeZip = String(zipName || `${title} #${postNumber}.zip`)
                     .replace(/[\x00-\x1F\x7F<>:"/\\|?*]/g, '_')
-                    .trim();
+                    .trim() || `post-${postNumber}.zip`;
+                let objUrl = null;
                 try {
-                    const objUrl = URL.createObjectURL(zipBlob);
-                    const a = document.createElement('a');
-                    a.href = objUrl;
-                    a.download = safeZip;
-                    a.rel = 'noopener';
-                    a.style.display = 'none';
-                    (document.body || document.documentElement).appendChild(a);
-                    a.click();
-                    a.remove();
-                    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 60000);
-                    return true;
-                } catch (e) {
-                    if (typeof saveAs === 'function') {
-                        try { saveAs(zipBlob, safeZip); return true; } catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
+                    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+                        objUrl = URL.createObjectURL(zipBlob);
                     }
-                    log.post.error(postId, `Zip download failed: ${e && e.message}`, postNumber);
-                    return false;
+                } catch (urlErr) {
+                    log.post.error(postId, `URL.createObjectURL failed for ZIP: ${urlErr && urlErr.message}`, postNumber);
                 }
+                const revokeLater = () => {
+                    if (!objUrl) return;
+                    setTimeout(() => { try { URL.revokeObjectURL(objUrl); } catch (_) {} }, 300000);
+                };
+
+                // Always surface a 1-click manual Save ZIP link in the post status bar
+                if (objUrl) {
+                    try {
+                        const sizeStr = typeof h.prettyBytes === 'function' ? h.prettyBytes(zipBlob.size || 0) : `${Math.round((zipBlob.size || 0) / 1024)} KB`;
+                        const saveLink = document.createElement('a');
+                        saveLink.href = objUrl;
+                        saveLink.download = safeZip;
+                        saveLink.rel = 'noopener';
+                        saveLink.textContent = `⬇ Save ZIP (${safeZip} · ${sizeStr})`;
+                        saveLink.style.cssText = 'display:inline-block;margin-left:8px;padding:2px 8px;border:1px solid #00E5FF;border-radius:4px;background:rgba(10,19,26,0.92);color:#00E5FF;text-decoration:none;font-family:"JetBrains Mono",monospace;font-size:11px;cursor:pointer;';
+                        const failSuffix = failedCount > 0 ? `, ${failedCount} failed` : '';
+                        h.ui.setElProps(statusLabel.el, { color: failedCount > 0 ? '#e8a838' : '#67E8F9', fontWeight: 'bold' });
+                        h.ui.setText(statusLabel.el, `ZIP ready (${zipEntryCount} file(s)${failSuffix}):`);
+                        statusLabel.el.appendChild(saveLink);
+                        h.show(statusLabel.container);
+                    } catch (_) {}
+                }
+
+                const fallbackAnchorOrSaveAs = () => {
+                    if (typeof saveAs === 'function') {
+                        try { saveAs(zipBlob, safeZip); revokeLater(); return true; }
+                        catch (fsErr) { log.post.error(postId, `FileSaver fallback failed: ${fsErr && fsErr.message}`, postNumber); }
+                    }
+                    if (!objUrl) {
+                        log.post.error(postId, `Zip download failed: no object URL or FileSaver available`, postNumber);
+                        return false;
+                    }
+                    try {
+                        const a = document.createElement('a');
+                        a.href = objUrl;
+                        a.download = safeZip;
+                        a.rel = 'noopener';
+                        a.style.display = 'none';
+                        (document.body || document.documentElement).appendChild(a);
+                        a.click();
+                        a.remove();
+                        revokeLater();
+                        return true;
+                    } catch (e) {
+                        log.post.error(postId, `Zip download failed: ${e && e.message}`, postNumber);
+                        revokeLater();
+                        return false;
+                    }
+                };
+
+                if (objUrl && typeof GM_download === 'function') {
+                    try {
+                        GM_download({
+                            url: objUrl,
+                            name: safeZip,
+                            saveAs: false,
+                            onload: () => revokeLater(),
+                            onerror: (err) => {
+                                log.post.error(postId, `GM_download ZIP error (${err && err.error ? err.error : 'unknown'}) — falling back to browser save`, postNumber);
+                                fallbackAnchorOrSaveAs();
+                            },
+                            ontimeout: () => fallbackAnchorOrSaveAs(),
+                        });
+                        return true;
+                    } catch (gmErr) {
+                        log.post.error(postId, `GM_download ZIP dispatch threw (${gmErr && gmErr.message}) — falling back`, postNumber);
+                    }
+                }
+                return fallbackAnchorOrSaveAs();
             };
 
             if (postSettings.zipped && zipFileCount > 0) {
@@ -7205,7 +7425,7 @@ const addDownloadPageButton = () => {
 
     downloadAllButton.appendChild(buttonTextSpan);
 
-    const buttonGroup = h.element('.buttonGroup');
+    const buttonGroup = h.element('.buttonGroup') || h.element('.p-title-pageAction') || h.element('.block-outer-main');
     if (buttonGroup) {
         buttonGroup.prepend(downloadAllButton);
     }
@@ -7247,7 +7467,7 @@ const selectedPosts = [];
         }
     });
 
-    document.addEventListener('DOMContentLoaded', async () => {
+    const bootForumsThread = async () => {
         // v1.12.0 (round 6): the legacy GoFile boot-token block (unreachable
         // createAccount path against the dead pre-2026-08 API) is removed — the
         // resolver now creates/activates/persists the guest token lazily
@@ -7257,19 +7477,31 @@ const selectedPosts = [];
         // gone — the status-checked refresh helper owns the flow — and the
         // boot fetch only runs on /threads/ pages, not on the gofile.io /
         // goonbox.cr helper surfaces the v1.12.0 @match widening added).
+        init.injectCustomStyles(); // Inject custom CSS styles immediately
+
         if (location.pathname.startsWith('/threads/')) {
-            await redgifsFetchTempToken();
+            Promise.resolve().then(() => redgifsFetchTempToken()).catch(e => console.debug('[Forums++] redgifs boot refresh skipped:', e && e.message));
         }
 
-        init.injectCustomStyles(); // Inject custom CSS styles
-
-        // Initialize Thread Page Caching
-        await ThreadCache.init();
+        // Initialize Thread Page Caching in background (never block UI mount)
+        Promise.resolve().then(() => ThreadCache.init()).catch(e => console.debug('[Forums++] ThreadCache.init skipped:', e && e.message));
         // The cached-post search consumes this data (v1.13.2 wired the read
         // side — the in-thread search over ThreadCache pages; 7a F17's stale
         // 'future search/navigation UI' pointer is retired).
 
-        h.elements('.message-attribution-opposite').forEach(post => {
+        const seenArticles = new Set();
+        const postAttributionNodes = [...h.elements('.message-attribution-opposite')].filter(node => {
+            if (node.closest?.('blockquote')) return false;
+            const art = node.closest?.('article.message');
+            if (art) {
+                if (seenArticles.has(art)) return false;
+                seenArticles.add(art);
+            }
+            return true;
+        });
+
+        postAttributionNodes.forEach((post, postIdx) => {
+          try {
             // Default settings for each post's download configuration
             const postDefaultSettings = {
                 zipped: true,
@@ -7311,10 +7543,15 @@ const selectedPosts = [];
             const filePBar = ui.pBars.createFileProgressBar();
             const totalPBar = ui.pBars.createTotalProgressBar();
 
+            if (!parsedPost.postId) parsedPost.postId = `idx-${postIdx + 1}`;
+            if (!parsedPost.postNumber) parsedPost.postNumber = String(postIdx + 1);
+
             // Append status UI elements to the post's content container
-            contentContainer.prepend(totalPBar);
-            contentContainer.prepend(filePBar);
-            contentContainer.prepend(statusTextContainer); // Prepend the container for the label
+            if (contentContainer) {
+                contentContainer.prepend(totalPBar);
+                contentContainer.prepend(filePBar);
+                contentContainer.prepend(statusTextContainer); // Prepend the container for the label
+            }
 
             h.hide(statusTextContainer); // Hide the label container
             h.hide(filePBar);
@@ -7381,6 +7618,9 @@ const selectedPosts = [];
                 if (processing.find(p => p.postId === parsedPost.postId && p.processing)) return;
                 downloadPostGuarded(parsedPost, parsedHosts, getEnabledHostsCB, resolvers, getSettingsCB, statusUI, postDownloadCallbacks);
             });
+          } catch (postInitErr) {
+            console.warn('[Forums++] skipped post initialization error:', postInitErr);
+          }
         });
 
         // Initialize "Download Page" button if there are any downloadable posts
@@ -7390,8 +7630,13 @@ const selectedPosts = [];
             btnDownloadPage.addEventListener('click', e => {
                 e.preventDefault();
 
-                selectedPosts
-                    .filter(s => s.enabled)
+                const activeSelected = selectedPosts.filter(s => s.enabled);
+                if (!activeSelected.length) {
+                    btnDownloadPage._tippy?.show();
+                    return;
+                }
+
+                activeSelected
                     .forEach(s => {
                     /* v1.13.1 (7d F05): re-entry guard — see the per-post
                      * button above. */
@@ -7458,7 +7703,9 @@ const selectedPosts = [];
                             resultsBox.replaceChildren();
                             if (query.length < 2) {
                                 const pages = await ThreadCache.listCachedPageNumbers();
-                                const currentPageCount = (await ThreadCache.getCachedPage(parsers.thread.parsePost(h.elements('.message-attribution-opposite')[0])?.pageNumber || 1)).length;
+                                const firstAttrNode = h.elements('.message-attribution-opposite')[0];
+                                const currentPageNum = firstAttrNode ? (parsers.thread.parsePost(firstAttrNode)?.pageNumber || 1) : 1;
+                                const currentPageCount = (await ThreadCache.getCachedPage(currentPageNum)).length;
                                 resultsBox.textContent = pages.length
                                     ? `${pages.length} cached page(s) · ${currentPageCount} post(s) on this page's cache entry`
                                     : 'No cached pages yet (caching runs after page load)';
@@ -7575,5 +7822,10 @@ const selectedPosts = [];
                 },
             });
         }
-    });
+    };
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', bootForumsThread, { once: true });
+    } else {
+        bootForumsThread();
+    }
 })();
