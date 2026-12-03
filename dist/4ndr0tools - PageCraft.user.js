@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - PageCraft
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      2.0.0
+// @version      2.1.0
 // @description  Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
 // @author       4ndr0666
 // @license      MIT
@@ -18,7 +18,7 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20PageCraft.user.js
 // ==/UserScript==
 
-/* 4ndr0tools - PageCraft v2.0.0 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys, hosts}
+/* 4ndr0tools - PageCraft v2.1.0 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys, hosts}
  * Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
  * This is a generated file; edit src/ and run `npm run build`.
  */
@@ -1517,7 +1517,7 @@ const SEARXNG_PATTERN_DEFAULT = '^http://192\\.168\\.1\\.1(:\\d+)?/?$';
 
 const MODULES = [
     { key: 'checkboxes', label: 'Bulk checkbox control', dflt: true,
-      hint: 'Ctrl+Alt+Click = select all · Shift+Click = range · Alt+Hover = paint' },
+      hint: 'Ctrl+Alt+Click / Alt+Shift+A = select all · Shift+Click = range · Alt+Hover = paint (ARIA + Shadow DOM)' },
     { key: 'imgfix', label: 'Broken-image auto-repair', dflt: true,
       hint: 'Detects failed images, reloads with cache-bust (Alt+R)' },
     { key: 'collapse', label: 'Collapse images (I/O governor)', dflt: false,
@@ -1546,45 +1546,333 @@ for (const k of ['mod:imagehosts', 'mod:mega', 'mod:planetsuzy', 'mod:telegram',
     }
 }
 
-const enabled = (key) => store.get(`mod:${key}`, MODULES.find((m) => m.key === key).dflt);
+const enabled = (key) => store.get(`mod:${key}`, MODULES.find((m) => m.key === key)?.dflt ?? true);
 
 /* ═══════════════════════════════════════════════════════════════════════
  * MODULE: checkboxes — superset of SelectAllCheckboxes v1.2 (de-jQueryed)
  * ═══════════════════════════════════════════════════════════════════════ */
 
 (function checkboxesModule() {
-    const CHECKBOX_SELECTOR = 'input[type="checkbox"]:enabled, .checkbox';
+    const CHECKBOX_SELECTOR = 'input[type="checkbox"], [role="checkbox"], [role="menuitemcheckbox"], .checkbox';
+    const NATIVE_OR_ARIA_SELECTOR = 'input[type="checkbox"], [role="checkbox"], [role="menuitemcheckbox"]';
+    const OWN_HUD_SELECTOR = '#pagecraft-settings, .a4-scope';
     let previousElement = null;
+    let suppressedClickTarget = null;
+    let suppressTimer = null;
 
-    const isCheckboxInput = (el) => el.tagName === 'INPUT' && el.type === 'checkbox';
+    const isCheckboxInput = (el) => Boolean(el && el.tagName === 'INPUT' && el.type === 'checkbox');
+    const isAriaCheckbox = (el) => {
+        if (!el || typeof el.getAttribute !== 'function') return false;
+        const role = (el.getAttribute('role') || '').toLowerCase();
+        return role === 'checkbox' || role === 'menuitemcheckbox';
+    };
 
-    /** Click an element if it is an unchecked native checkbox or a custom
-     *  checkbox-like node — a native .click() triggers all host listeners. */
-    function checkElementIfNeeded(element) {
+    function isOwnHudElement(el) {
+        if (!el || typeof el.closest !== 'function') return false;
+        return Boolean(el.closest(OWN_HUD_SELECTOR));
+    }
+
+    function isDisabled(el) {
+        if (!el) return true;
+        if (el.disabled === true) return true;
+        if (typeof el.hasAttribute === 'function' && el.hasAttribute('disabled')) return true;
+        if (typeof el.getAttribute === 'function' && el.getAttribute('aria-disabled') === 'true') return true;
+        if (el.classList && (el.classList.contains('disabled') || el.classList.contains('is-disabled'))) return true;
+        if (typeof el.closest === 'function' && el.closest('fieldset:disabled')) return true;
+        return false;
+    }
+
+    function getAssociatedLabel(inputEl) {
+        if (!isCheckboxInput(inputEl)) return null;
+        if (inputEl.labels && inputEl.labels.length > 0) return inputEl.labels[0];
+        const parentLabel = typeof inputEl.closest === 'function' ? inputEl.closest('label') : null;
+        if (parentLabel) return parentLabel;
+        if (inputEl.id) {
+            const root = typeof inputEl.getRootNode === 'function' ? inputEl.getRootNode() : document;
+            if (root && typeof root.querySelector === 'function') {
+                const escaped = typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
+                    ? CSS.escape(inputEl.id)
+                    : inputEl.id.replace(/["\\]/g, '\\$&');
+                return root.querySelector(`label[for="${escaped}"]`);
+            }
+        }
+        return null;
+    }
+
+    function isNodeVisible(el) {
+        if (!el || !el.isConnected) return false;
+        if (el.hidden === true) return false;
+        if (typeof el.closest === 'function' && el.closest('[hidden], [aria-hidden="true"]')) return false;
+        if (typeof window.getComputedStyle === 'function') {
+            try {
+                const cs = window.getComputedStyle(el);
+                if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) return false;
+            } catch (_) { /* non-Element or detached */ }
+        }
+        return true;
+    }
+
+    function isInteractable(el) {
+        if (!el || isDisabled(el) || isOwnHudElement(el)) return false;
+        if (isNodeVisible(el)) return true;
+        /* Visually-hidden / sr-only native checkboxes controlled by a visible <label>. */
+        if (isCheckboxInput(el)) {
+            const lbl = getAssociatedLabel(el);
+            if (lbl && isNodeVisible(lbl)) return true;
+        }
+        return false;
+    }
+
+    /** Resolve a clicked/hovered node or wrapper to its canonical checkbox control. */
+    function canonicalizeCheckbox(node) {
+        if (!node || node.nodeType !== 1) return null;
+        if (isOwnHudElement(node)) return null;
+
+        if (node.tagName === 'LABEL') {
+            if (node.control && isCheckboxInput(node.control)) return node.control;
+            const htmlFor = node.getAttribute('for');
+            if (htmlFor) {
+                const root = typeof node.getRootNode === 'function' ? node.getRootNode() : document;
+                const linked = root && typeof root.getElementById === 'function'
+                    ? root.getElementById(htmlFor)
+                    : document.getElementById(htmlFor);
+                if (linked && isCheckboxInput(linked)) return linked;
+            }
+            const inner = node.querySelector(NATIVE_OR_ARIA_SELECTOR);
+            if (inner) return inner;
+        }
+
+        const matched = typeof node.closest === 'function' ? node.closest(CHECKBOX_SELECTOR) : null;
+        if (!matched || isOwnHudElement(matched)) return null;
+
+        /* Deduplicate wrapper `.checkbox` divs that wrap a native/ARIA checkbox. */
+        if (!isCheckboxInput(matched) && !isAriaCheckbox(matched) && typeof matched.querySelector === 'function') {
+            const inner = matched.querySelector(NATIVE_OR_ARIA_SELECTOR);
+            if (inner) return inner;
+        }
+        return matched;
+    }
+
+    /** Resolve event target across Shadow DOM boundaries via composedPath(). */
+    function resolveEventCheckbox(event) {
+        if (typeof event.composedPath === 'function') {
+            for (const node of event.composedPath()) {
+                if (node && node.nodeType === 1) {
+                    const resolved = canonicalizeCheckbox(node);
+                    if (resolved) return resolved;
+                }
+            }
+        }
+        return canonicalizeCheckbox(event.target);
+    }
+
+    function isChecked(el) {
+        if (!el) return false;
+        if (isCheckboxInput(el)) return Boolean(el.checked);
+        if (typeof el.getAttribute === 'function') {
+            const aria = el.getAttribute('aria-checked');
+            if (aria === 'true') return true;
+            if (aria === 'false' || aria === 'mixed') return false;
+            const dataState = el.getAttribute('data-state');
+            if (dataState === 'checked') return true;
+            if (dataState === 'unchecked') return false;
+            const dataChecked = el.getAttribute('data-checked');
+            if (dataChecked === 'true') return true;
+            if (dataChecked === 'false') return false;
+        }
+        if (el.classList) {
+            return el.classList.contains('checked') ||
+                el.classList.contains('is-checked') ||
+                el.classList.contains('selected');
+        }
+        return false;
+    }
+
+    function dispatchPointerClick(el) {
+        const opts = { bubbles: true, cancelable: true, composed: true, button: 0 };
+        if (typeof PointerEvent === 'function') {
+            el.dispatchEvent(new PointerEvent('pointerdown', opts));
+            el.dispatchEvent(new PointerEvent('pointerup', opts));
+        }
+        if (typeof MouseEvent === 'function') {
+            el.dispatchEvent(new MouseEvent('mousedown', opts));
+            el.dispatchEvent(new MouseEvent('mouseup', opts));
+            el.dispatchEvent(new MouseEvent('click', opts));
+        }
+    }
+
+    function forceNativeChecked(inputEl, desired) {
         try {
-            if (isCheckboxInput(element) && element.checked) return;
-            element.click();
+            const proto = window.HTMLInputElement && window.HTMLInputElement.prototype;
+            const desc = proto ? Object.getOwnPropertyDescriptor(proto, 'checked') : null;
+            if (desc && typeof desc.set === 'function') {
+                desc.set.call(inputEl, desired);
+            } else {
+                inputEl.checked = desired;
+            }
+            inputEl.indeterminate = false;
+            inputEl.dispatchEvent(new Event('input', { bubbles: true, composed: true }));
+            inputEl.dispatchEvent(new Event('change', { bubbles: true, composed: true }));
+        } catch (err) {
+            console.error('[PageCraft] native checkbox setter fallback failed:', err, inputEl);
+        }
+    }
+
+    /** Idempotently set a native, ARIA, or custom checkbox to `desired` (true/false). */
+    function setCheckboxState(element, desired) {
+        if (!element || isDisabled(element)) return false;
+        try {
+            const alreadyDesired = isChecked(element) === desired &&
+                !(isCheckboxInput(element) && element.indeterminate);
+            if (alreadyDesired) return false;
+
+            /* Layer 1: natural click (via visible <label> if native input is visually hidden). */
+            let clickTarget = element;
+            if (isCheckboxInput(element) && !isNodeVisible(element)) {
+                const lbl = getAssociatedLabel(element);
+                if (lbl && isNodeVisible(lbl)) clickTarget = lbl;
+            }
+            if (typeof clickTarget.click === 'function') {
+                clickTarget.click();
+            }
+            if (isChecked(element) === desired && !(isCheckboxInput(element) && element.indeterminate)) {
+                return true;
+            }
+
+            /* Layer 2: native setter + input/change events (React/Vue/Angular controlled inputs). */
+            if (isCheckboxInput(element)) {
+                forceNativeChecked(element, desired);
+                return isChecked(element) === desired;
+            }
+
+            /* Layer 3: pointer/mouse sequence + Space key for custom ARIA widgets. */
+            dispatchPointerClick(element);
+            if (isChecked(element) === desired) return true;
+
+            if (typeof KeyboardEvent === 'function') {
+                const kOpts = { key: ' ', code: 'Space', bubbles: true, cancelable: true, composed: true };
+                element.dispatchEvent(new KeyboardEvent('keydown', kOpts));
+                element.dispatchEvent(new KeyboardEvent('keyup', kOpts));
+            }
+            return isChecked(element) === desired;
         } catch (error) {
             console.error('[PageCraft] check element failed:', error, element);
+            return false;
         }
     }
 
-    function selectAll() {
-        try {
-            for (const el of document.querySelectorAll(CHECKBOX_SELECTOR)) {
-                checkElementIfNeeded(el);
+    /** Click/activate an element if it is unchecked (legacy API preserved). */
+    function checkElementIfNeeded(element) {
+        return setCheckboxState(element, true);
+    }
+
+    /** Collect all unique, interactable checkboxes across light DOM, open Shadow DOM, and same-origin iframes. */
+    function collectCheckboxes(root = document) {
+        const results = [];
+        const seenControls = new Set();
+        const visitedRoots = new Set();
+
+        function walkRoot(currentRoot) {
+            if (!currentRoot || visitedRoots.has(currentRoot)) return;
+            visitedRoots.add(currentRoot);
+
+            if (typeof currentRoot.querySelectorAll === 'function') {
+                for (const raw of currentRoot.querySelectorAll(CHECKBOX_SELECTOR)) {
+                    const ctrl = canonicalizeCheckbox(raw);
+                    if (!ctrl || seenControls.has(ctrl)) continue;
+                    seenControls.add(ctrl);
+                    if (isInteractable(ctrl)) results.push(ctrl);
+                }
+
+                /* Traverse open shadow roots and same-origin iframes. */
+                for (const el of currentRoot.querySelectorAll('*')) {
+                    if (el.shadowRoot && !isOwnHudElement(el)) {
+                        walkRoot(el.shadowRoot);
+                    }
+                    if (el.tagName === 'IFRAME') {
+                        try {
+                            if (el.contentDocument) walkRoot(el.contentDocument);
+                        } catch (_) { /* cross-origin iframe — skip silently */ }
+                    }
+                }
             }
+        }
+
+        walkRoot(root);
+        return results;
+    }
+
+    function notifyResult(changed, total, verb) {
+        if (typeof Ψ === 'undefined' || !Ψ.glass || typeof Ψ.glass.toast !== 'function') return;
+        try {
+            if (total === 0) {
+                Ψ.glass.toast('No interactable checkboxes found', { type: 'info' });
+            } else if (changed === 0) {
+                Ψ.glass.toast(`All ${total} checkbox(es) already ${verb}`, { type: 'info' });
+            } else {
+                Ψ.glass.toast(`${verb} ${changed} of ${total} checkbox(es)`, { type: 'success' });
+            }
+        } catch (err) {
+            console.debug('[PageCraft] toast skipped:', err && err.message ? err.message : err);
+        }
+    }
+
+    function selectAll(scope = document) {
+        try {
+            const boxes = collectCheckboxes(scope);
+            let changed = 0;
+            for (const el of boxes) {
+                if (setCheckboxState(el, true)) changed++;
+            }
+            notifyResult(changed, boxes.length, 'Selected');
+            return { changed, total: boxes.length };
         } catch (error) {
             console.error('[PageCraft] selectAll failed:', error);
+            return { changed: 0, total: 0 };
         }
     }
 
-    /** Nearest common ancestor of two elements — native replacement for the
-     *  legacy jQuery closest(parents().add().get().reverse()) construct. */
+    function deselectAll(scope = document) {
+        try {
+            const boxes = collectCheckboxes(scope);
+            let changed = 0;
+            for (const el of boxes) {
+                if (setCheckboxState(el, false)) changed++;
+            }
+            notifyResult(changed, boxes.length, 'Deselected');
+            return { changed, total: boxes.length };
+        } catch (error) {
+            console.error('[PageCraft] deselectAll failed:', error);
+            return { changed: 0, total: 0 };
+        }
+    }
+
+    function invertSelection(scope = document) {
+        try {
+            const boxes = collectCheckboxes(scope);
+            let changed = 0;
+            for (const el of boxes) {
+                if (setCheckboxState(el, !isChecked(el))) changed++;
+            }
+            notifyResult(changed, boxes.length, 'Inverted');
+            return { changed, total: boxes.length };
+        } catch (error) {
+            console.error('[PageCraft] invertSelection failed:', error);
+            return { changed: 0, total: 0 };
+        }
+    }
+
+    /** Nearest common ancestor of two elements (crosses Shadow DOM host boundaries). */
     function commonAncestor(a, b) {
+        const parentOf = (n) => {
+            if (!n) return null;
+            if (n.parentElement) return n.parentElement;
+            const root = typeof n.getRootNode === 'function' ? n.getRootNode() : null;
+            return root && root.host ? root.host : null;
+        };
         const seen = new Set();
-        for (let n = a; n; n = n.parentElement) seen.add(n);
-        for (let n = b; n; n = n.parentElement) {
+        for (let n = a; n; n = parentOf(n)) seen.add(n);
+        for (let n = b; n; n = parentOf(n)) {
             if (seen.has(n)) return n;
         }
         return null;
@@ -1601,30 +1889,56 @@ const enabled = (key) => store.get(`mod:${key}`, MODULES.find((m) => m.key === k
             return;
         }
 
-        const inScope = Array.from(parent.querySelectorAll(CHECKBOX_SELECTOR));
+        const inScope = collectCheckboxes(parent);
         const startIndex = inScope.indexOf(startElem);
         const endIndex = inScope.indexOf(endElem);
         if (startIndex === -1 || endIndex === -1) {
             console.warn('[PageCraft] range markers not found in common parent.');
+            checkElementIfNeeded(startElem);
+            checkElementIfNeeded(endElem);
             return;
         }
         const lo = Math.min(startIndex, endIndex), hi = Math.max(startIndex, endIndex);
         for (const el of inScope.slice(lo, hi + 1)) checkElementIfNeeded(el);
     }
 
-    /* Delegated mousedown — capture interaction semantics from the legacy
-     * jQuery handlers exactly (primary button only, same modifier gates). */
+    function armClickSuppression(target) {
+        suppressedClickTarget = target;
+        if (suppressTimer) clearTimeout(suppressTimer);
+        suppressTimer = setTimeout(() => {
+            suppressedClickTarget = null;
+            suppressTimer = null;
+        }, 0);
+    }
+
+    /* Prevent the browser's follow-up click from immediately unchecking the box
+     * that Ctrl+Alt+mousedown or Shift+mousedown just checked. */
+    document.addEventListener('click', (event) => {
+        if (!suppressedClickTarget) return;
+        const resolved = resolveEventCheckbox(event);
+        if (resolved === suppressedClickTarget) {
+            suppressedClickTarget = null;
+            if (suppressTimer) { clearTimeout(suppressTimer); suppressTimer = null; }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+        }
+    }, true);
+
+    /* Delegated mousedown — capture interaction semantics across light & Shadow DOM. */
     document.addEventListener('mousedown', (event) => {
         if (!enabled('checkboxes')) return;
-        const target = event.target.closest ? event.target.closest(CHECKBOX_SELECTOR) : null;
-        if (!target || event.button !== 0) return;
+        if (event.button !== 0) return;
+        const target = resolveEventCheckbox(event);
+        if (!target || isDisabled(target)) return;
 
         try {
             if (event.ctrlKey && event.altKey && !event.shiftKey) {
                 event.preventDefault();
+                armClickSuppression(target);
                 selectAll();
             } else if (event.shiftKey && !event.ctrlKey && !event.altKey && previousElement) {
                 event.preventDefault();
+                armClickSuppression(target);
                 selectRange(previousElement, target);
             }
         } catch (error) {
@@ -1633,19 +1947,27 @@ const enabled = (key) => store.get(`mod:${key}`, MODULES.find((m) => m.key === k
         previousElement = target;
     }, true);
 
-    /* Alt+hover paint (mouseenter ≈ pointerover with pointer-type mouse). */
+    /* Alt+hover paint (mouseover across light & Shadow DOM). */
     document.addEventListener('mouseover', (event) => {
         if (!enabled('checkboxes')) return;
         if (!(event.altKey && !event.shiftKey && !event.ctrlKey)) return;
-        const target = event.target.closest ? event.target.closest(CHECKBOX_SELECTOR) : null;
-        if (!target) return;
+        const target = resolveEventCheckbox(event);
+        if (!target || isDisabled(target)) return;
         try { checkElementIfNeeded(target); }
         catch (error) { console.error('[PageCraft] hover activation failed:', error); }
     }, true);
 
+    /* Collision-free hotkey for Select All (Alt+Shift+A). */
+    Ψ.hotkeys.register('Alt+Shift+A', () => {
+        if (!enabled('checkboxes')) return;
+        selectAll();
+    }, { id: 'checkboxes-select-all', script: 'PageCraft' });
+
     if (typeof GM_registerMenuCommand === 'function') {
-        const userLang = navigator.language || 'en';
-        GM_registerMenuCommand(userLang.startsWith('zh') ? 'Ψ PageCraft — 全选' : 'Ψ PageCraft — Select All', selectAll);
+        const isZh = (navigator.language || 'en').startsWith('zh');
+        GM_registerMenuCommand(isZh ? 'Ψ PageCraft — 全选' : 'Ψ PageCraft — Select All', () => selectAll());
+        GM_registerMenuCommand(isZh ? 'Ψ PageCraft — 取消全选' : 'Ψ PageCraft — Deselect All', () => deselectAll());
+        GM_registerMenuCommand(isZh ? 'Ψ PageCraft — 反选' : 'Ψ PageCraft — Invert Selection', () => invertSelection());
     }
 })();
 
@@ -2258,7 +2580,7 @@ function buildSettingsHud() {
                 render: (contentEl) => {
                     contentEl.append($new('div', { class: 'a4-panel' },
                         $new('p', { style: { fontSize: '11px', lineHeight: '1.6' } },
-                            'PageCraft v2.0.0 unifies PageCraft + HostWarp (10 modules in one engine). ' +
+                            'PageCraft v2.1.0 unifies PageCraft + HostWarp (10 modules in one engine). ' +
                             'Active host rules on this page: ' + (Ψ.hosts.resolve()
                                 ? 'matched — ' + Ψ.hosts.listDomains().filter((d) => location.hostname === d || location.hostname.endsWith('.' + d)).join(', ')
                                 : 'none') +
