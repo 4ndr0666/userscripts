@@ -20,6 +20,7 @@ const SUITES = [
     ["norm-symmetry-smoke", "tools/norm-symmetry-smoke.mjs"],
     ["qr-verify", "tools/qr-verify.mjs"],
     ["dist-load-harness", "tools/r6-load-harness.mjs"],
+    ["pagecraft-checkboxes", "tests/pagecraft-checkboxes.test.mjs"],
 ];
 
 console.log("── tests/behavior.test.mjs (v2.0.0) ───────────────────────────────");

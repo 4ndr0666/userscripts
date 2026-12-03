@@ -86,9 +86,10 @@ class FakeElement {
   getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
   setAttribute(k, v) { this.attrs.set(k, String(v)); if (k === "id") this.id = String(v); }
   hasAttribute(k) { return this.attrs.has(k); }
+  remove() { if (this.parentElement) this.parentElement.children = this.parentElement.children.filter((c) => c !== this); this.isConnected = false; }
   append(...nodes) {
     for (const n of nodes) {
-      if (typeof n === "string") continue;
+      if (typeof n === "string" || !n || n.nodeType !== 1) continue;
       n.parentElement = this;
       n._root = this._root;
       this.children.push(n);
@@ -227,6 +228,7 @@ const fakeDocument = {
   images: [],
   createElement: (tag) => new FakeElement(tag),
   createElementNS: (_ns, tag) => new FakeElement(tag),
+  createTextNode: (txt) => ({ nodeType: 3, textContent: String(txt) }),
   getElementById: (id) => docRoot.querySelectorAll("*").find((el) => el.id === id) || null,
   querySelectorAll: (sel) => docRoot.querySelectorAll(sel),
   querySelector: (sel) => docRoot.querySelector(sel),
@@ -262,6 +264,7 @@ const fakeWindow = {
   },
   setTimeout,
   clearTimeout,
+  requestAnimationFrame: (fn) => setTimeout(fn, 0),
 };
 fakeWindow.window = fakeWindow;
 fakeWindow.self = fakeWindow;

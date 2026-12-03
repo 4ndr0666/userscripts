@@ -261,3 +261,9 @@ All engineer-owned verification planes (functional, static/structural, live brow
   3. **Per-file save, reaction gate, & settings sync (L3/L4/L6/L7):** Added `ontimeout` + guarded `URL.createObjectURL` to per-file non-zipped downloads, passed `successful` to `onComplete` so `registerPostReaction` fires only when `successful > 0`, removed the stale `if (!isFF)` gate on Firefox's `Zipped` toggle, synced `settings.flatten`/`skipDuplicates`/`generateLinks` when toggling `skipDownload`, and allowed `generateLog` to emit `generated.zip` even when `totalDownloadable === 0`.
   4. **Filename & status safety (L5/L9):** Null-guarded `responseHeaders` in `h.generateFilename`, added `kemono.cr` `?f=` support with guarded `new URL()`, guarded `sanitizeSegment` against empty/`.`/`..` results, and applied red/amber status colors on failed/partial runs.
 - **Verification:** `npm run check` (9/9 gates CERTIFIED, 38/38 scripts), `tests/static_checks.mjs` PASS, `tests/behavior.test.mjs` PASS (7/7), `tools/family-fixture-smoke.mjs` 71/71 (including `7R-1` + `7R-2`), `tests/verify_delivery.sh` PASS (38/38), `npm run smoke` ALL PASS.
+
+### 2026-12-03 — Full-Codebase 4ndr0neering Audit & Gap Mitigation
+- Wired `tests/pagecraft-checkboxes.test.mjs` into `tests/behavior.test.mjs` (`8/8` suites) so `npm test` and `contract.json` automatically enforce PageCraft v2.1.0 Select All regressions.
+- Completed `createTextNode` stub in `tests/pagecraft-checkboxes.test.mjs` so `Ψ.glass.toast(...)` executes cleanly with zero console noise.
+- Reconciled `perf.contract.json` workload metadata (`39` -> `38` installables) to match `contract.json` and `dist/`.
+- Verified all 38 installables, 7 kernel modules, 26 `.mjs` tools/tests, and 9 `.py` scripts across `npm run check` (9/9), `npm test` (8/8 + static + delivery), `npm run smoke`, `npm run decision`, and `npm run perf`.

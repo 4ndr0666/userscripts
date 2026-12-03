@@ -1,7 +1,7 @@
 {
   "version": "1.0",
-  "workload_id": "userscripts-style-audit-39",
-  "description": "Paired wall-time stability & stdout parity gate over the 39-installable OPSEC & 3lectric-Glass style audit",
+  "workload_id": "userscripts-style-audit-38",
+  "description": "Paired wall-time stability & stdout parity gate over the 38-installable OPSEC & 3lectric-Glass style audit",
   "cwd": ".",
   "baseline_command": [
     "node",
