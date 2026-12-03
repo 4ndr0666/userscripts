@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - YouTube Playlist Master
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      1.7.7
+// @version      1.7.8
 // @description  Channel playlist buttons (All / Popular / Videos / Shorts / Streams / Members-only), Random play (prefer newest/oldest), reverse autoplay order, playlist autoplay toggle, duration sort, bulk copy/move/delete, JSON + plaintext export/import, snapshots with deleted-video detection, quick watch_videos playlists, queue & watch-later overlays, playlist close button, date/view metadata, episode auto-expand, huge-playlist browser, live settings (no reload), always-available Ψ deck, playlist row filter, duplicate finder & purge, global hotkeys (Alt+Shift+U/S/X), failsafe deck rescue, 404-proof navigation guards, Trusted-Types-immune rendering, fully-visible fit-content modal dialogs.
 // @author       4ndr0666
 // @license      MIT
@@ -221,7 +221,7 @@
 
     const CFG = {
         SCRIPT_NAME: 'Ψ Playlist Master',
-        SCRIPT_VERSION: '1.7.7',
+        SCRIPT_VERSION: '1.7.8',
         STORAGE_KEY: 'ytpu.settings',
         SNAPSHOT_KEY: 'ytpu.snapshots',
         SNAPSHOT_CAP: 20,
@@ -5416,8 +5416,29 @@ shuffleButtonActive: "path[d='M18.51,13.29l4.21,4.21l-4.21,4.21l-1.41-1.41l1.8-1
             if (event.repeat || isTyping(event)) return;
             const settings = STORE.data();
             if (!settings.hotkeys || settings.hotkeys.enabled === false) return; // live setting
-            const combo = comboOf(event);
-            const binding = combo ? COMBOS[combo] : null;
+            const _ytBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            const _ytOv = (_ytBus && typeof _ytBus.getOverrides === 'function') ? _ytBus.getOverrides() : null;
+            let combo = null;
+            let binding = null;
+            if (_ytOv && typeof _ytBus.matchesEvent === 'function') {
+                for (const defCombo of Object.keys(COMBOS)) {
+                    const id = `${defCombo} (table:COMBOS)`;
+                    if (Object.prototype.hasOwnProperty.call(_ytOv, `YouTube Playlist Master::${id}`)) {
+                        if (_ytBus.matchesEvent(event, 'YouTube Playlist Master', id, defCombo)) {
+                            combo = _ytOv[`YouTube Playlist Master::${id}`] || defCombo;
+                            binding = COMBOS[defCombo];
+                            break;
+                        }
+                    }
+                }
+            }
+            if (!binding) {
+                combo = comboOf(event);
+                const defKey = combo ? `YouTube Playlist Master::${combo} (table:COMBOS)` : '';
+                if (combo && COMBOS[combo] && !(_ytOv && Object.prototype.hasOwnProperty.call(_ytOv, defKey))) {
+                    binding = COMBOS[combo];
+                }
+            }
             if (!binding) return;
             event.preventDefault();
             event.stopImmediatePropagation();
@@ -5430,6 +5451,12 @@ shuffleButtonActive: "path[d='M18.51,13.29l4.21,4.21l-4.21,4.21l-1.41-1.41l1.8-1
         }
 
         function start() {
+            const _ytBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            if (_ytBus && typeof _ytBus.announce === 'function') {
+                for (const defCombo of Object.keys(COMBOS)) {
+                    _ytBus.announce({ script: 'YouTube Playlist Master', id: `${defCombo} (table:COMBOS)`, defaultCombo: defCombo, scope: 'fixed' });
+                }
+            }
             document.addEventListener('keydown', onKeydown, true);
         }
 

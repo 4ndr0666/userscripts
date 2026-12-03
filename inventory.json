@@ -184,12 +184,12 @@
   {
    "file": "4ndr0tools - Bunkr++.user.js",
    "name": "4ndr0tools - Bunkr++",
-   "version": "7.8.0",
+   "version": "7.8.1",
    "description": "Direct URL routing, auto-sort, hide visited, bypass dl gateway, bulk download, m3u8/CDN URL aggregation (page-context net-hook + per-item stream glyphs + album-wide STREAMS aggregation), broken-link repair, power-user hotkeys, LinkMaster-grade m3u8 stream resolution with gateway fallback, MPV dispatch (URI/bridge), web-archive dead-CDN resurrection (archive.org / archive.is), captcha-aware transport retry",
    "family": "media & links",
-   "sha256": "d69bcd34e2e6503f85f00b196d6746b2e398ac10b6238902c4be6d5c57ef3c8f",
-   "lines": 5241,
-   "bytes": 278992,
+   "sha256": "a82d50e6592b59859bdd798a525d5b16c1e5bab68a91f5cd9877e0f891418f27",
+   "lines": 5269,
+   "bytes": 281274,
    "matches": [],
    "includes": [
     "/^[^:]*?:\\/\\/bunkr{1,3}\\.[^/]*?\\/.*?$/",
@@ -750,12 +750,12 @@
   {
    "file": "4ndr0tools - GooglePhotosandDrive++.user.js",
    "name": "4ndr0tools - GooglePhotosandDrive++",
-   "version": "8.1.1",
+   "version": "8.1.2",
    "description": "Restores context menus, exposes direct links, adds reverse image search, Drive direct-download resolution, Photos full-res extraction, power-user hotkeys, drag persistence and a settings console. 3lectric-Glass paradigm.",
    "family": "images",
-   "sha256": "c31740d3cd4d95fdb63ecf1c4fab30af5b4868fa1f8bd38a2aaf65ab1d0f8ba1",
-   "lines": 2837,
-   "bytes": 143552,
+   "sha256": "3953b1f41c50f42c5d44aa53bd5c8bc0bce42c16ee1fa4999d0cf2e40ea838f0",
+   "lines": 2872,
+   "bytes": 146725,
    "matches": [
     "*://*.googleusercontent.com/*",
     "*://photos.google.com/*",
@@ -1184,12 +1184,12 @@
   {
    "file": "4ndr0tools - Prompt Master.user.js",
    "name": "4ndr0tools - Prompt Master",
-   "version": "29.0.7",
+   "version": "29.0.8",
    "description": "Google Flow prompt manager toolkit (works on any AI, just add url) - persisted unit ledger meters every generation click, organization engine: collections, saved views, favorites, ratings, archive, group-by, and insights for large prompt libraries, dedupe, media slideshow, ai prompt enhancer, auto gist syncing, hotkeys, much more.",
    "family": "sovereign platforms",
-   "sha256": "0056148ffa7ea12c8de47629abeb01cabcb13aa564f8719b5dd89ff5d378e7e8",
-   "lines": 26020,
-   "bytes": 1264351,
+   "sha256": "fd671bbca180bbcd2b0c2849291b71879dc01b7f294fd14ad5598e9d68db16b4",
+   "lines": 26045,
+   "bytes": 1265710,
    "matches": [
     "*://geminigen.ai/*",
     "*://gist.github.com/*",
@@ -1416,12 +1416,12 @@
   {
    "file": "4ndr0tools - YandexImageSearch++.user.js",
    "name": "4ndr0tools - Yandex Image Search++",
-   "version": "0.4.4",
+   "version": "0.4.5",
    "description": "Robust, event-driven slideshow, fullscreen preview, and on-screen status for Yandex reverse-image search.",
    "family": "images",
-   "sha256": "cfce682da5ea4f55e61a7abe15c4645abfbf0728a5f6c90642a2b4cf85a8a462",
-   "lines": 312,
-   "bytes": 14034,
+   "sha256": "2b7030b69b5da04b99063b37efcef9218808a51c665aed0125932cbebff3a444",
+   "lines": 324,
+   "bytes": 15200,
    "matches": [
     "*://yandex.com/images/*",
     "*://yandex.ru/images/*"
@@ -1443,12 +1443,12 @@
   {
    "file": "4ndr0tools - YouTube Playlist Master.user.js",
    "name": "4ndr0tools - YouTube Playlist Master",
-   "version": "1.7.7",
+   "version": "1.7.8",
    "description": "Channel playlist buttons (All / Popular / Videos / Shorts / Streams / Members-only), Random play (prefer newest/oldest), reverse autoplay order, playlist autoplay toggle, duration sort, bulk copy/move/delete, JSON + plaintext export/import, snapshots with deleted-video detection, quick watch_videos playlists, queue & watch-later overlays, playlist close button, date/view metadata, episode auto-expand, huge-playlist browser, live settings (no reload), always-available Ψ deck, playlist row filter, duplicate finder & purge, global hotkeys (Alt+Shift+U/S/X), failsafe deck rescue, 404-proof navigation guards, Trusted-Types-immune rendering, fully-visible fit-content modal dialogs.",
    "family": "video & players",
-   "sha256": "c98619d3c70fbe24ad1366c16cf4fe669f5254c5fc3c4bb0fa7a19e38e70c620",
-   "lines": 6757,
-   "bytes": 354246,
+   "sha256": "ba28cc56f289382c8b15fd37f3e35071b0ce7590b731cf7dab19e42af005e90d",
+   "lines": 6784,
+   "bytes": 356016,
    "matches": [
     "https://*.youtube.com/*",
     "https://youtube.com/*"
@@ -1682,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "a06d67918687d6d9f79d85ff62222ae9954a2909cefaf8814ad48d12680d8e73"
+ "digest": "ca6de32ae05e3038ba037350bff2077612e93d1069d8e43521a9201e3319a443"
 }

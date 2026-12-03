@@ -2,7 +2,7 @@
 // @name         4ndr0tools - Yandex Image Search++ 
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author       4ndr0666 
-// @version      0.4.4
+// @version      0.4.5
 // @description  Robust, event-driven slideshow, fullscreen preview, and on-screen status for Yandex reverse-image search.
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YandexImageSearch++.user.js
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YandexImageSearch++.user.js
@@ -21,7 +21,7 @@
 // effective behavior now agree (the fade tightens 300 ms → 150 ms, the
 // suite-wide spec value).
 // 0.4.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: YandexImageSearch++.user v0.4.4 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: YandexImageSearch++.user v0.4.5 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 (() => {
     'use strict';
@@ -115,6 +115,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: YandexImageSearch++.user
          */
         init() {
             this.createBadge();
+            const _yxBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            if (_yxBus && typeof _yxBus.announce === 'function') _yxBus.announce({ script: 'YandexImageSearch++', id: 'ARROWDOWN (config:CONFIG.toggleKey)', defaultCombo: 'ARROWDOWN', scope: 'fixed' });
             window.addEventListener('keydown', this.handleKeyDown);
         }
 
@@ -195,6 +197,16 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: YandexImageSearch++.user
         handleKeyDown(event) {
             // Check for the toggle key, ensure it's not a repeated event from holding the key down,
             // and that no input fields are focused.
+            const _yxBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            const _yxKeyId = 'ARROWDOWN (config:CONFIG.toggleKey)';
+            const _yxHasOv = Boolean(_yxBus && typeof _yxBus.getOverrides === 'function' && Object.prototype.hasOwnProperty.call(_yxBus.getOverrides(), 'YandexImageSearch++::' + _yxKeyId));
+            if (_yxHasOv) {
+                if (!event.repeat && !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName) && _yxBus.matchesEvent(event, 'YandexImageSearch++', _yxKeyId, 'ARROWDOWN')) {
+                    event.preventDefault();
+                    this.toggle();
+                }
+                return;
+            }
             if (event.key === CONFIG.toggleKey && !event.repeat && !/INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) {
                 event.preventDefault();
                 this.toggle();

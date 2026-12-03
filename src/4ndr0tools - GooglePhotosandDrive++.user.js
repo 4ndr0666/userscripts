@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - GooglePhotosandDrive++
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      8.1.1
+// @version      8.1.2
 // @description  Restores context menus, exposes direct links, adds reverse image search, Drive direct-download resolution, Photos full-res extraction, power-user hotkeys, drag persistence and a settings console. 3lectric-Glass paradigm.
 // @author       4ndr0666
 // @license      MIT
@@ -1473,6 +1473,14 @@
 
     const hotkeyEngine = () => {
         try {
+            const _gpdLetters = ['G', 'O', 'C', 'F', 'V', 'D'];
+            const _gpdBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            if (_gpdBusInit && typeof _gpdBusInit.announce === 'function') {
+                for (const L of _gpdLetters) {
+                    _gpdBusInit.announce({ script: 'GooglePhotosandDrive++', id: `Alt+${L} (alt-contextual (Alt on SPA hosts))`, defaultCombo: `Alt+${L}`, scope: 'fixed' });
+                    _gpdBusInit.announce({ script: 'GooglePhotosandDrive++', id: `${L} (alt-contextual (plain on image tabs))`, defaultCombo: L, scope: 'image-tab' });
+                }
+            }
             window.addEventListener('keydown', (event) => {
                 if (!settings.hotkeys) return;
 
@@ -1483,13 +1491,40 @@
                     }
                     return;
                 }
-                if (event.ctrlKey || event.metaKey) return;
                 if (isEditableTarget(event.target)) return;
 
                 const host = window.location.hostname;
                 const isImagePage = Boolean(document.contentType && document.contentType.startsWith('image/'));
                 const plainKeysAllowed = isAllowedHost(host, 'googleusercontent.com') && isImagePage;
+
+                const _gpdBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+                const _gpdOv = (_gpdBus && typeof _gpdBus.getOverrides === 'function') ? _gpdBus.getOverrides() : null;
+                if (_gpdOv && typeof _gpdBus.matchesEvent === 'function') {
+                    for (const L of _gpdLetters) {
+                        const id = plainKeysAllowed
+                            ? `${L} (alt-contextual (plain on image tabs))`
+                            : `Alt+${L} (alt-contextual (Alt on SPA hosts))`;
+                        const defCombo = plainKeysAllowed ? L : `Alt+${L}`;
+                        if (Object.prototype.hasOwnProperty.call(_gpdOv, `GooglePhotosandDrive++::${id}`) && _gpdBus.matchesEvent(event, 'GooglePhotosandDrive++', id, defCombo)) {
+                            const ovk = L.toLowerCase();
+                            let ovHandled = false;
+                            if (ovk === 'g') { toggleSettingsConsole(); ovHandled = true; }
+                            else if (ovk === 'o' && plainKeysAllowed) { setSetting('osintHud', !settings.osintHud); showNotification(`OSINT HUD ${settings.osintHud ? 'ENGAGED' : 'STOWED'}`); ovHandled = true; }
+                            else if (ovk === 'c') { const u = activeDirectUrl(); if (u) { copyToClipboard(u); ovHandled = true; } }
+                            else if (ovk === 'f' && host === 'photos.google.com') { openCurrentPhotoFullRes(); ovHandled = true; }
+                            else if (ovk === 'v' && (host === 'photos.google.com' || plainKeysAllowed)) { reverseSearchCurrent(); ovHandled = true; }
+                            else if (ovk === 'd' && isAllowedHost(host, 'drive.google.com')) { triggerDriveDirect(); ovHandled = true; }
+                            if (ovHandled) { event.preventDefault(); event.stopImmediatePropagation(); }
+                            return;
+                        }
+                    }
+                }
+                if (event.ctrlKey || event.metaKey) return;
                 if (plainKeysAllowed ? event.altKey : !event.altKey) return;
+                const rawId = plainKeysAllowed
+                    ? `${event.key.toUpperCase()} (alt-contextual (plain on image tabs))`
+                    : `Alt+${event.key.toUpperCase()} (alt-contextual (Alt on SPA hosts))`;
+                if (_gpdOv && Object.prototype.hasOwnProperty.call(_gpdOv, `GooglePhotosandDrive++::${rawId}`)) return;
 
                 const key = event.key.toLowerCase();
                 let handled = false;

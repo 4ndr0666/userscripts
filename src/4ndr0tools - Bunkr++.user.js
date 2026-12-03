@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Bunkr++
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      7.8.0
+// @version      7.8.1
 // @author       4ndr0666
 // @description  Direct URL routing, auto-sort, hide visited, bypass dl gateway, bulk download, m3u8/CDN URL aggregation (page-context net-hook + per-item stream glyphs + album-wide STREAMS aggregation), broken-link repair, power-user hotkeys, LinkMaster-grade m3u8 stream resolution with gateway fallback, MPV dispatch (URI/bridge), web-archive dead-CDN resurrection (archive.org / archive.is), captcha-aware transport retry
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -256,7 +256,7 @@
         _sentinelRoot.setAttribute(_SENTINEL_ATTR, String(Date.now()));
     } catch (_) { console.debug('BUNKR interceptor:', _); /* EAFP — proceed; guards below absorb re-runs */ }
 
-    const SCRIPT_VERSION = '7.8.0';
+    const SCRIPT_VERSION = '7.8.1';
     console.log(`%c[4NDR0tools] Bunkr++ v${SCRIPT_VERSION}-Ψ`, 'color:#00E5FF; font-family:monospace; font-weight:bold;');
 
     // =========================================================================
@@ -3403,10 +3403,38 @@
     // MPV via the URI protocol. Modifier combos and text-entry contexts
     // are excluded so page search/typing never collides.
     function initHotkeys() {
+        const _bkKeys = ['V', 'B', 'U', 'A', 'S', 'K'];
+        const _bkBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+        if (_bkBusInit && typeof _bkBusInit.announce === 'function') {
+            for (const k of _bkKeys) _bkBusInit.announce({ script: 'Bunkr++', id: k, defaultCombo: k, scope: 'fixed' });
+        }
         document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey || e.altKey || e.metaKey || e.repeat) return;
+            if (e.repeat) return;
             const t = e.target;
             if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return;
+
+            const _bkBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            const _bkOv = (_bkBus && typeof _bkBus.getOverrides === 'function') ? _bkBus.getOverrides() : null;
+            let _bkAction = null;
+            const _runBunkrKey = (k) => {
+                if (k === 'v') { const btn = document.getElementById('psi-visited-toggle'); if (btn) btn.click(); }
+                else if (k === 'b') { const panel = document.getElementById('psi-bulk-panel'); if (panel) panel.classList.toggle('psi-open'); }
+                else if (k === 'u') { copyUrlLedger(); }
+                else if (k === 'a') { auditLedgerAgainstArchive(); }
+                else if (k === 's') { const btn = document.getElementById('btn-bulk-streams'); if (btn && !btn.disabled) btn.click(); else showToast('Stream aggregation available on album pages — open the bulk panel (B).', 4000); }
+                else if (k === 'k') { if (_lastStreamUrl) { launchMpvProtocol(_lastStreamUrl); showToast('⦒ █▓░ Stream dispatched to MPV (URI protocol).', 4000, true); } else { showToast('No stream resolved yet — use a stream glyph first.', 4000); } }
+            };
+            if (_bkOv && typeof _bkBus.matchesEvent === 'function') {
+                for (const k of _bkKeys) {
+                    if (Object.prototype.hasOwnProperty.call(_bkOv, `Bunkr++::${k}`) && _bkBus.matchesEvent(e, 'Bunkr++', k, k)) {
+                        e.preventDefault();
+                        _runBunkrKey(k.toLowerCase());
+                        return;
+                    }
+                }
+            }
+            if (e.ctrlKey || e.altKey || e.metaKey) return;
+            if (_bkOv && Object.prototype.hasOwnProperty.call(_bkOv, `Bunkr++::${e.key.toUpperCase()}`)) return;
 
             switch (e.key.toLowerCase()) {
                 case 'v': {

@@ -249,4 +249,17 @@ for (const f of WAVE_A_FILES) {
   assert.ok(txt.includes("matchesEvent"), `${f} must use bus.matchesEvent`);
 }
 
-console.log("HOTKEYS BROKER TEST: ALL PASS (29 assertions)");
+const WAVE_B_FILES = [
+  "4ndr0tools - Prompt Master.user.js",
+  "4ndr0tools - YouTube Playlist Master.user.js",
+  "4ndr0tools - GooglePhotosandDrive++.user.js",
+  "4ndr0tools - Bunkr++.user.js",
+  "4ndr0tools - YandexImageSearch++.user.js",
+];
+for (const f of WAVE_B_FILES) {
+  const txt = fs.readFileSync(path.join(ROOT, "dist", f), "utf8");
+  assert.ok(txt.includes("__4NDR0_HOTKEY_BUS__"), `${f} must wire __4NDR0_HOTKEY_BUS__`);
+  assert.ok(txt.includes("matchesEvent"), `${f} must use bus.matchesEvent`);
+}
+
+console.log("HOTKEYS BROKER TEST: ALL PASS (39 assertions)");
