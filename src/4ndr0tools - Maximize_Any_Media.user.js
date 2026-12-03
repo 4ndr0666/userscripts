@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Maximize_Any_Media
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      2.0.4
+// @version      2.0.5
 // @author       4ndr0666
 // @description  Maximize + Pip controls to any media anywhere - video, images, embedded and shadow-DOM players, on any site. 3lectric-Glass spec. Ψ
 // @license      MIT
@@ -738,7 +738,11 @@
       // by ModelSearch suite-wide, and Alt+Shift+S — the combo this console
       // took in v2.0.0 — collides with YTPM's YouTube settings combo. The
       // console now takes Alt+Shift+M (M for MAM/Media; MPC's HUD is bare Alt+M).
-      if (e.altKey && e.shiftKey && (key == "m" || key == "M" || e.keyCode == 77)) {
+      const _mamBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__))
+      const _mamHit = (_mamBus && typeof _mamBus.matchesEvent === "function")
+        ? _mamBus.matchesEvent(e, "Maximize_Any_Media", "Alt+Shift+M", "Alt+Shift+M")
+        : (e.altKey && e.shiftKey && (key == "m" || key == "M" || e.keyCode == 77))
+      if (_mamHit) {
         e.preventDefault()
         mamConsole.toggle()
         return
@@ -1295,6 +1299,7 @@
         tool.addStyle(MAM_CSS, "mam-main")
       }
       document.addEventListener("mouseover", handle.getPlayer, false)
+      const _mamBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__)); if (_mamBusInit && typeof _mamBusInit.announce === "function") _mamBusInit.announce({ script: "Maximize_Any_Media", id: "Alt+Shift+M", defaultCombo: "Alt+Shift+M", scope: "fixed" });
       document.addEventListener("keydown", handle.hotKey, false)
       window.addEventListener("message", handle.receiveMessage, false)
       registerMenu()

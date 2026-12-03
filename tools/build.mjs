@@ -166,7 +166,7 @@ function buildModule(dir) {
             const cat = [];
             for (const r of c.registrations) {
                 if (r.script.toLowerCase() === "pagecraft") continue; // PageCraft registers its own live bindings
-                const id = (r.note && r.note !== r.cls) ? `${r.combo} (${r.note})` : r.combo;
+                const id = (r.note && r.note !== r.cls && r.note !== "hotkey-bus") ? `${r.combo} (${r.note})` : r.combo;
                 const k = `${r.script}::${id}`;
                 if (seen.has(k)) continue;
                 seen.add(k);

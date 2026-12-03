@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Blob2URL
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      7.3.1
+// @version      7.3.2
 // @author       4ndr0666
 // @description  Universal blob exfiltration, universal media URL sniffer + wire capture + URL vault (Alt+Shift+V), interactive asset sniffing, CSP/CORS bypass.
 // @license      MIT
@@ -1253,20 +1253,25 @@
     };
 
     // ──[10] Hotkeys (capture phase so page handlers cannot swallow them first) ──
+    const _b2uBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+    if (_b2uBusInit && typeof _b2uBusInit.announce === 'function') {
+        _b2uBusInit.announce({ script: 'Blob2URL', id: 'Alt+B', defaultCombo: 'Alt+B', scope: 'fixed' });
+        _b2uBusInit.announce({ script: 'Blob2URL', id: 'Alt+J', defaultCombo: 'Alt+J', scope: 'fixed' });
+        _b2uBusInit.announce({ script: 'Blob2URL', id: 'Alt+Shift+V', defaultCombo: 'Alt+Shift+V', scope: 'fixed' });
+    }
     const onKeydown = (e) => {
         if (e.isComposing) return; // IME composition safety
-        if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat && typeof e.key === 'string') {
-            const k = e.key.toLowerCase();
-            // v7.1.1 hotkey-census round: sniffer was Alt+S (fought ModelSearch's
-            // suite-wide Alt+S AND GPD's on Google hosts) — Alt+B is free everywhere;
-            // IG vault was Alt+I (fought Instagram++'s Alt+I on its own host) — Alt+J is free.
-            if (k === 'b') { e.preventDefault(); sniffer.toggle(); return; }
-            if (k === 'j' && IG.active) { e.preventDefault(); IG.togglePanel(); return; } // [15] IG vault (Alt+J)
-        }
-        // [U1] universal vault — Alt+Shift+V (collision-checked: YTPM owns
-        // Alt+Shift+U/S/X on YouTube, Recon R, MAM S — V is free suite-wide).
-        if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.repeat && typeof e.key === 'string'
-            && e.key.toLowerCase() === 'v') {
+        const _b2uBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+        const _hasBus = Boolean(_b2uBus && typeof _b2uBus.matchesEvent === 'function');
+        const _hitB = _hasBus ? _b2uBus.matchesEvent(e, 'Blob2URL', 'Alt+B', 'Alt+B')
+            : (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat && typeof e.key === 'string' && e.key.toLowerCase() === 'b');
+        if (_hitB) { e.preventDefault(); sniffer.toggle(); return; }
+        const _hitJ = _hasBus ? _b2uBus.matchesEvent(e, 'Blob2URL', 'Alt+J', 'Alt+J')
+            : (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat && typeof e.key === 'string' && e.key.toLowerCase() === 'j');
+        if (_hitJ && IG.active) { e.preventDefault(); IG.togglePanel(); return; }
+        const _hitV = _hasBus ? _b2uBus.matchesEvent(e, 'Blob2URL', 'Alt+Shift+V', 'Alt+Shift+V')
+            : (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.repeat && typeof e.key === 'string' && e.key.toLowerCase() === 'v');
+        if (_hitV) {
             e.preventDefault();
             VAULT.togglePanel();
             return;

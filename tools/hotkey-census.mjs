@@ -703,13 +703,29 @@ function mineCombos(params, body, fileCtx) {
     while ((sp = splitRe.exec(body))) splitIdxs.push(sp.index);
     const nearMatcher = (idx) => splitIdxs.some((s) => Math.abs(s - idx) < 420);
 
+    // __4NDR0_HOTKEY_BUS__.matchesEvent(e, script, id, defaultCombo) — record
+    // the authoritative defaultCombo directly and suppress duplicate mining of
+    // its standalone ternary fallback branch immediately following it.
+    const busFallbackSpans = [];
+    const busRe = /\.matchesEvent\s*\(\s*[^,]+,\s*(['"])([^'"]+)\1\s*,\s*(['"])([^'"]+)\3\s*,\s*(?:(['"])([^'"]+)\5|[^)]+)\)/g;
+    let bm;
+    while ((bm = busRe.exec(body))) {
+        const rawDefault = bm[6] || bm[4].split(" ")[0];
+        if (rawDefault) {
+            const c = canonicalComboString(rawDefault);
+            if (c) combos.push({ combo: c, key: c.split("+").pop(), cls: "fixed", note: "hotkey-bus" });
+        }
+        busFallbackSpans.push([bm.index, bm.index + bm[0].length + 260]);
+    }
+    const inBusFallback = (idx) => busFallbackSpans.some(([lo, hi]) => idx >= lo && idx <= hi);
+
     // handler-level Alt-contextual gate (GPD idiom): a ternary routes every
     // letter claim through two contexts (plain + Alt)
     const altCtxHandler = /plainKeysAllowed\s*\?\s*[A-Za-z_$][\w$]*\s*\.\s*altKey\s*:/.test(body);
 
     for (const lit of claims) {
         if (process.env.CENSUS_DEBUG) console.error("CLAIM", JSON.stringify(lit), "ctx:", JSON.stringify(body.slice(Math.max(0, lit.idx - 90), lit.idx + 25)));
-        if (nearMatcher(lit.idx)) continue;
+        if (nearMatcher(lit.idx) || inBusFallback(lit.idx)) continue;
         // negative claims only count when they gate an early return
         if (lit.negated) {
             const after = body.slice(lit.idx, lit.idx + 200);
@@ -777,6 +793,7 @@ function mineCombos(params, body, fileCtx) {
     const cfgRev = new RegExp(String.raw`(?<ref>[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)+)\s*(?<op>===?|!==?)\s*\b(?:${aliasSrc})\b(?:\s*\.\s*(?:toLowerCase|toUpperCase)\s*\(\s*\))?`, "g");
     while ((cm = cfgRev.exec(body))) cfgRes.push({ ref: cm.groups.ref, idx: cm.index });
     for (const cr of cfgRes) {
+        if (inBusFallback(cr.idx)) continue;
         const leaf = cr.ref.split(".").pop();
         if (["length", "key", "code", "keyCode", "keys"].includes(leaf)) continue;
         const defRe = new RegExp(String.raw`\b${escapeRe(leaf)}\s*[:=]\s*(['"])([^'"]+)\1`);
@@ -804,7 +821,7 @@ function mineCombos(params, body, fileCtx) {
         const dm = (fileCtx.code || "").match(/DEFAULT_HOTKEY\s*=\s*(['"])([^'"]+)\1/);
         if (dm) {
             const combo = canonicalComboString(dm[2]);
-            if (combo) combos.push({ combo, key: dm[2], cls: "fixed", note: "config:DEFAULT_HOTKEY" });
+            if (combo && !combos.some((x) => x.combo === combo)) combos.push({ combo, key: dm[2], cls: "fixed", note: "config:DEFAULT_HOTKEY" });
         }
     }
 

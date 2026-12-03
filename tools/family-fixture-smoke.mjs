@@ -709,8 +709,8 @@ forceImmediateAnswer();`, hwCtx);
         hailuoSrc.includes("BlobSanitizer.repairBlob(rawClone)") &&
         hailuoSrc.includes("repairRegistryEntry(url, repaired)") &&
         hailuoSrc.includes("blobPayload = await BlobSanitizer.ensureClean(blobPayload);") &&
-        hailuoSrc.includes("window.__andr0HailuoIntercept = '6.2.1';") &&
-        /^\/\/ @version\s+6\.2\.1/m.test(hailuoSrc)
+        hailuoSrc.includes("window.__andr0HailuoIntercept = '6.2.2';") &&
+        /^\/\/ @version\s+6\.2\.2/m.test(hailuoSrc)
     );
 
     /* ── 6. The round-15 field settlement (Forums++ 1.13.8 + CB 4.1.5) ───────
@@ -2396,7 +2396,7 @@ assert("7N. m3u8 facade decode (r18 R18-F16), EXECUTED from the shipped onload f
     // 7R. LinkMasterΨ v6.5.4 gap mitigation contract (static + live VM execution of generateFilename)
     assert(
         '7R-1. LinkMasterΨ v6.5.4 closes L1-L9 (try/finally setProcessing+logs, successful>0 reaction gate, skipDownload+FF zipped sync, null-safe generateFilename+kemono.cr, batch ZIP catch+manual Save ZIP link, per-file ontimeout+URL guard, 300s revoke)',
-        /^\/\/ @version\s+6\.5\.4$/m.test(lmSrc) &&
+        /^\/\/ @version\s+6\.5\.5$/m.test(lmSrc) &&
         lmSrc.includes('postDownloadCallbacks?.onComplete?.(totalDownloadable, completed, successful);') &&
         lmSrc.includes('if (total > 0 && successful > 0 && parsedPost.footer) registerPostReaction(parsedPost.footer);') &&
         lmSrc.includes('updateCheckbox(`#settings-${postId}-zipped`, "zipped");') &&

@@ -2,7 +2,7 @@
 // @license      MIT
 // @name         4ndr0tools - YouTube Embed Redirect Button
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      1.6.1
+// @version      1.6.2
 // @description  Floating button for redirects to embedded version. Right click it to set a keybind (default Ctrl+E).
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YouTubeEmbedRedirectButton.user.js
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20YouTubeEmbedRedirectButton.user.js
@@ -15,7 +15,7 @@
 // @noframes
 // ==/UserScript==
 // 1.5 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: YouTubeEmbedRedirectButton.user v1.6.1 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: YouTubeEmbedRedirectButton.user v1.6.2 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 (function() {
   'use strict';
@@ -282,10 +282,23 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: YouTubeEmbedRedirectButt
   });
 
   // —————————— Hotkey Functionality ——————————
+  const _yteBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+  if (_yteBusInit && typeof _yteBusInit.announce === 'function') _yteBusInit.announce({ script: 'YouTubeEmbedRedirectButton', id: 'Ctrl+E', defaultCombo: 'Ctrl+E', scope: 'fixed' });
   document.addEventListener('keydown', e => {
     // Ignore key presses if focus is on input fields or editable elements
     if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.isContentEditable) {
       return;
+    }
+    const _yteBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+    if (_yteBus && typeof _yteBus.matchesEvent === 'function') {
+      const _yteOv = _yteBus.getOverrides();
+      if (Object.prototype.hasOwnProperty.call(_yteOv, 'YouTubeEmbedRedirectButton::Ctrl+E')) {
+        if (_yteBus.matchesEvent(e, 'YouTubeEmbedRedirectButton', 'Ctrl+E', 'Ctrl+E')) {
+          e.preventDefault();
+          redirectToEmbed();
+        }
+        return;
+      }
     }
 
     const hotkey = getHotkey(); // Get the normalized hotkey (e.g., "control+e")

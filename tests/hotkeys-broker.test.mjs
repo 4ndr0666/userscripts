@@ -206,4 +206,47 @@ for (const fn of hkDocListeners.get("keydown") || []) {
 assert.equal(hits, 2, "disabled binding must not fire");
 
 unsub();
-console.log("HOTKEYS BROKER TEST: ALL PASS (14 assertions)");
+// 3. Verify bus.matchesEvent live matching for Wave A scripts + dist wiring parity
+assert.equal(typeof bus.matchesEvent, "function", "realm bus must expose matchesEvent");
+assert.equal(
+  hk.matchesEvent(new FakeEvent("keydown", { key: "r", altKey: true, shiftKey: true }), "Recon", "Alt+Shift+R", "Alt+Shift+R"),
+  true,
+  "matchesEvent matches Wave A default Alt+Shift+R"
+);
+hk.rebind("Recon", "Alt+Shift+R", "Alt+Shift+Q");
+assert.equal(
+  hk.matchesEvent(new FakeEvent("keydown", { key: "r", altKey: true, shiftKey: true }), "Recon", "Alt+Shift+R", "Alt+Shift+R"),
+  false,
+  "matchesEvent rejects old Alt+Shift+R after rebind"
+);
+assert.equal(
+  hk.matchesEvent(new FakeEvent("keydown", { key: "q", altKey: true, shiftKey: true }), "Recon", "Alt+Shift+R", "Alt+Shift+R"),
+  true,
+  "matchesEvent matches new Alt+Shift+Q after rebind"
+);
+hk.rebind("Recon", "Alt+Shift+R", "");
+assert.equal(
+  hk.matchesEvent(new FakeEvent("keydown", { key: "q", altKey: true, shiftKey: true }), "Recon", "Alt+Shift+R", "Alt+Shift+R"),
+  false,
+  "matchesEvent returns false when binding is disabled"
+);
+
+const WAVE_A_FILES = [
+  "4ndr0tools - LinkMasterΨ.user.js",
+  "4ndr0tools - Recon.user.js",
+  "4ndr0tools - Website Control Panel.user.js",
+  "4ndr0tools - Maximize_Any_Media.user.js",
+  "4ndr0tools - ModelSearch.user.js",
+  "4ndr0tools - Instagram++.user.js",
+  "4ndr0tools - Blob2URL.user.js",
+  "4ndr0tools - Hailuo++.user.js",
+  "4ndr0tools - Akasha Silence.user.js",
+  "4ndr0tools - YouTubeEmbedRedirectButton.user.js",
+];
+for (const f of WAVE_A_FILES) {
+  const txt = fs.readFileSync(path.join(ROOT, "dist", f), "utf8");
+  assert.ok(txt.includes("__4NDR0_HOTKEY_BUS__"), `${f} must wire __4NDR0_HOTKEY_BUS__`);
+  assert.ok(txt.includes("matchesEvent"), `${f} must use bus.matchesEvent`);
+}
+
+console.log("HOTKEYS BROKER TEST: ALL PASS (29 assertions)");

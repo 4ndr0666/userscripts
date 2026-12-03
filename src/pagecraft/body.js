@@ -1287,7 +1287,7 @@ function buildSettingsHud() {
                 render: (contentEl) => {
                     contentEl.append($new('div', { class: 'a4-panel' },
                         $new('p', { style: { fontSize: '11px', lineHeight: '1.6' } },
-                            'PageCraft v2.2.0 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
+                            'PageCraft v2.2.1 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
                             'Active host rules on this page: ' + (Ψ.hosts.resolve()
                                 ? 'matched — ' + Ψ.hosts.listDomains().filter((d) => location.hostname === d || location.hostname.endsWith('.' + d)).join(', ')
                                 : 'none') +

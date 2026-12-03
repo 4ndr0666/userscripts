@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - ModelSearch
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      4.0.5
+// @version      4.0.6
 // @description  Covert SimpCity search UI directly from any website. (Electric-Glass + Alt+S Hotkey Only)
 // @author       4ndr0666
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ModelSearch.user.js
@@ -434,11 +434,17 @@ Changelog:
                 }
             });
 
-            // Global keydown: Alt+S open / Escape close
+            // Global keydown: Alt+S open / Escape close (honors PageCraft KEYS overrides via __4NDR0_HOTKEY_BUS__)
+            const _msBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            if (_msBusInit && typeof _msBusInit.announce === 'function') _msBusInit.announce({ script: 'ModelSearch', id: 'Alt+S', defaultCombo: 'Alt+S', scope: 'fixed' });
             document.addEventListener('keydown', (event) => {
 
                 // === Alt+S — open overlay ===
-                if (event.altKey && (event.key === 's' || event.key === 'S')) {
+                const _msBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+                const _msHit = (_msBus && typeof _msBus.matchesEvent === 'function')
+                    ? _msBus.matchesEvent(event, 'ModelSearch', 'Alt+S', 'Alt+S')
+                    : (event.altKey && (event.key === 's' || event.key === 'S'));
+                if (_msHit) {
                     // IME composition + key auto-repeat safety (suite hotkey idiom).
                     if (event.isComposing || event.repeat) return;
                     // [v3.2.0 BUG-2 FIX] Do not hijack Alt+S when the user is

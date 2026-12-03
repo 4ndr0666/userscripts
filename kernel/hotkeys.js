@@ -189,6 +189,13 @@
         return defaultCombo ? normalizeCombo(defaultCombo) : '';
     }
 
+    function matchesEvent(e, script, id, defaultCombo) {
+        if (!e || e.repeat) return false;
+        const eff = getEffectiveCombo(script, id, defaultCombo);
+        if (!eff) return false;
+        return comboFromEvent(e) === eff;
+    }
+
     /* ── In-memory bindings map manipulation ─────────────────────────────── */
 
     function attachBinding(combo, entry) {
@@ -255,6 +262,7 @@
             eventName: BUS_EVENT,
             getOverrides: () => Object.freeze(getOverrides()),
             getEffectiveCombo,
+            matchesEvent,
             normalizeCombo,
             announce,
             subscribe,
@@ -533,6 +541,7 @@
         resetAll,
         getOverrides,
         getEffectiveCombo,
+        matchesEvent,
         setCatalog,
         getCatalog,
         listSuiteBindings,

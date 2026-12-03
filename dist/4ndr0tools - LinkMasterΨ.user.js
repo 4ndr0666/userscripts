@@ -2,7 +2,7 @@
 // @name           4ndr0tools - LinkMasterΨ
 // @namespace      https://github.com/4ndr0666/userscripts
 // @author         4ndr0666
-// @version      6.5.4
+// @version      6.5.5
 // @description    Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)
 // @downloadURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
 // @updateURL      https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
@@ -3440,11 +3440,16 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
   }
 
   function bindKeys() {
+    const _hkBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+    if (_hkBus && typeof _hkBus.announce === "function") _hkBus.announce({ script: "LinkMasterΨ", id: "Alt+L", defaultCombo: "Alt+L", scope: "fixed" });
     document.addEventListener("keydown", function (e) {
       if (e.isComposing) return; // IME composition safety
-      // [C3] Alt+L — HUD toggle (capture phase so page handlers cannot swallow
-      // it first; no collision with Blob2URL's Alt+S / Alt+I).
-      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat && typeof e.key === "string" && e.key.toLowerCase() === "l") {
+      // [C3] Alt+L — HUD toggle (capture phase; honors PageCraft KEYS overrides via __4NDR0_HOTKEY_BUS__).
+      const _bus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+      const _lmHit = (_bus && typeof _bus.matchesEvent === "function")
+        ? _bus.matchesEvent(e, "LinkMasterΨ", "Alt+L", "Alt+L")
+        : (e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && !e.repeat && typeof e.key === "string" && e.key.toLowerCase() === "l");
+      if (_lmHit) {
         e.preventDefault();
         const hud = document.getElementById("hud-panel-root");
         if (hud && !hud.hasAttribute("hidden")) hud.setAttribute("hidden", "true");

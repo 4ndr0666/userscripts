@@ -62,12 +62,12 @@
   {
    "file": "4ndr0tools - Akasha Silence.user.js",
    "name": "4ndr0tools - Akasha Silence",
-   "version": "5.2.6",
+   "version": "5.2.7",
    "description": "Unified counter-surveillance defense layer with a three-stage strictness valve (full / core / off via Ctrl+Alt+Shift+K). Three-way consolidation of Anti-detection + Counter-surveillance + Anti-telemetry (ICC): anti-analysis script neutralization, telemetry sinkholing (fetch/XHR/beacon/WebSocket), WebRTC blinding, session-stable fingerprint spoofing (hardware/canvas/WebGL/audio), identifier poisoning, Google link-tracking sanitization and hostile-UI countermeasures.",
    "family": "privacy & security",
-   "sha256": "358e2405fe9c0d3dc595be85737d85c8042f999c6bea7b4efecb7afbb1717c6a",
-   "lines": 2223,
-   "bytes": 122427,
+   "sha256": "36dfb4a0daddbd1fa929c3bebb9e0f61e4a85591b0b59e4a92c831b4a3e657f5",
+   "lines": 2229,
+   "bytes": 123183,
    "matches": [
     "*://*/*"
    ],
@@ -152,12 +152,12 @@
   {
    "file": "4ndr0tools - Blob2URL.user.js",
    "name": "4ndr0tools - Blob2URL",
-   "version": "7.3.1",
+   "version": "7.3.2",
    "description": "Universal blob exfiltration, universal media URL sniffer + wire capture + URL vault (Alt+Shift+V), interactive asset sniffing, CSP/CORS bypass.",
    "family": "media & links",
-   "sha256": "0f7712ddf72b54a6f24c0e5919cc9955514f6ed39917b4d5f0155aa24d3023dc",
-   "lines": 2468,
-   "bytes": 143950,
+   "sha256": "1cb5421a575a4f53bb68fa5daf810761298acbb745f6ae27bc4c1f55b54e5616",
+   "lines": 2473,
+   "bytes": 144744,
    "matches": [
     "*://*/*"
    ],
@@ -785,12 +785,12 @@
   {
    "file": "4ndr0tools - Hailuo++.user.js",
    "name": "4ndr0tools - Hailuo++",
-   "version": "6.2.1",
+   "version": "6.2.2",
    "description": "Enterprise-grade, idempotent automation engine for HailuoAI featuring automated queue management, asset fetching with tracked-download deduplication, an in-HUD Asset Bay thumbnail gallery (click-to-new-window, hover-playable previews, blob downloads that never navigate the session window) with cross-reload persistence, completion notifications, failure-card masking, API hard purge, and interactive asset links — hardened for the 2026-09 MiniMax H3 site generation and the hailuoai.video/agent chat surface. v5.4: editable-context (Slate) DOM guards, self-healing HUD watchdog, HUD collapse + Ctrl+Alt+H toggle, frame isolation, webp-aware blob transport with retry, and non-destructive title telemetry. v6.1: document-start interception platform — canvas toDataURL/toBlob commit hooks, URL.createObjectURL blob-clone vault fortification, and an a/img/video DOM stalker feeding the bay.",
    "family": "sovereign platforms",
-   "sha256": "2a32d13757681eb2d76d6da1ac883eb23cdf2ed5bde8bb215df8078ce6c23487",
-   "lines": 2754,
-   "bytes": 148303,
+   "sha256": "577ef1e38c664caa2f3e29a7764e53c24545d8fca09e24a00455813b3c18a025",
+   "lines": 2759,
+   "bytes": 149042,
    "matches": [
     "https://hailuoai.com/video*",
     "https://hailuoai.video/*"
@@ -883,12 +883,12 @@
   {
    "file": "4ndr0tools - Instagram++.user.js",
    "name": "4ndr0tools - Instagram++",
-   "version": "13.3.1",
+   "version": "13.3.2",
    "description": "Tab-Bar + Dock Integration. Hotkey trigger (Alt+I). Ad-Blocking. Deep-Stack Recovery. Resilient cursor-based pagination. Stories support. Image/video download engine.",
    "family": "sovereign platforms",
-   "sha256": "045618693d33c31c2f560c6957a09c08b6be762b5f3200fedbdf99240525281b",
-   "lines": 3281,
-   "bytes": 179946,
+   "sha256": "18bf21cdb3962e59cc539914a815525ae2035087662181b793b89f8e6ed55ae9",
+   "lines": 3287,
+   "bytes": 180713,
    "matches": [
     "*://*.instagram.com/*"
    ],
@@ -919,12 +919,12 @@
   {
    "file": "4ndr0tools - LinkMasterΨ.user.js",
    "name": "4ndr0tools - LinkMasterΨ",
-   "version": "6.5.4",
+   "version": "6.5.5",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "68d4c138ae6d23d74a9fbf7527a73c551f8fb7a352ba7b8472b984be400b52a5",
-   "lines": 6258,
-   "bytes": 313482,
+   "sha256": "a6d194b62bafe7973760cd4d7f2025eacc1cb6b6529bf74f8ce7f49297564252",
+   "lines": 6263,
+   "bytes": 314114,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -999,12 +999,12 @@
   {
    "file": "4ndr0tools - Maximize_Any_Media.user.js",
    "name": "4ndr0tools - Maximize_Any_Media",
-   "version": "2.0.4",
+   "version": "2.0.5",
    "description": "Maximize + Pip controls to any media anywhere - video, images, embedded and shadow-DOM players, on any site. 3lectric-Glass spec. Ψ",
    "family": "video & players",
-   "sha256": "0eece482faa91350e904de26fab5313e2104af7af3e8377ddeb11e93b30ca793",
-   "lines": 1308,
-   "bytes": 54879,
+   "sha256": "8cede22870628490e0c7bd7a6b224dbd209a625ad6d99b5ecbb5ee083c8ac279",
+   "lines": 1313,
+   "bytes": 55613,
    "matches": [],
    "includes": [
     "*"
@@ -1059,12 +1059,12 @@
   {
    "file": "4ndr0tools - ModelSearch.user.js",
    "name": "4ndr0tools - ModelSearch",
-   "version": "4.0.5",
+   "version": "4.0.6",
    "description": "Covert SimpCity search UI directly from any website. (Electric-Glass + Alt+S Hotkey Only)",
    "family": "forums",
-   "sha256": "3a29ff6aaee2c86cd0e3d332b7144519a19563fe39d06423648d46b9e5b064c5",
-   "lines": 544,
-   "bytes": 26009,
+   "sha256": "75cd55740f9b1a30d19a10670ca952a51103f3efdcf330eac844296df61a4eea",
+   "lines": 550,
+   "bytes": 26822,
    "matches": [
     "*://*/*"
    ],
@@ -1088,12 +1088,12 @@
   {
    "file": "4ndr0tools - PageCraft.user.js",
    "name": "4ndr0tools - PageCraft",
-   "version": "2.2.0",
+   "version": "2.2.1",
    "description": "Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.",
    "family": "ux utilities",
-   "sha256": "207580fbc9ac282a60aa3fe5ab1fa0a55f95e8f622f781ddedf15dbf5fd7fbd9",
-   "lines": 3127,
-   "bytes": 163750,
+   "sha256": "45f3234ad0ab445f69524d64bd41dab8d5d471a4368053ee9e8a04502b0bb285",
+   "lines": 3136,
+   "bytes": 164031,
    "matches": [
     "*://*/*"
    ],
@@ -1233,12 +1233,12 @@
   {
    "file": "4ndr0tools - Recon.user.js",
    "name": "4ndr0tools - Recon",
-   "version": "9.1.3",
+   "version": "9.1.4",
    "description": "Alt+Shift+R hotkey — unified forensic recon platform: hardened XHR/fetch/beacon interception through the suite's shared NetHook hub with MITM block & mute rules and failure pacification, console harvesting, WebSocket + postMessage bridge capture, JWT identity harvesting, headless C2 API (reconEngine / chimeraRecon / Hook) and a moveable Shadow-DOM glass dock with full markdown reporting. For security research only.",
    "family": "privacy & security",
-   "sha256": "29406dc92707aad11052f9a432d8515872062017a796fc9b9ce93f71b9e9be15",
-   "lines": 2241,
-   "bytes": 125817,
+   "sha256": "8b0a0d35196c0a910f4d28f5c750620c78113df6fbc106585dfc7bb3293bb833",
+   "lines": 2247,
+   "bytes": 126555,
    "matches": [
     "*://*/*"
    ],
@@ -1361,12 +1361,12 @@
   {
    "file": "4ndr0tools - Website Control Panel.user.js",
    "name": "4ndr0tools - Website Control Panel",
-   "version": "5.3.2",
+   "version": "5.3.3",
    "description": "Draggable Cyberdeck HUD, DOM Zapper, Ad suppression, validated-selector compiled deep-cleaning, per-site HUD suppression + Alt+Shift+H hotkey.",
    "family": "ux utilities",
-   "sha256": "fd4467aa133dd889f1c1acb5f84dc990284087c6961a9e2c921f3e1a02c946ad",
-   "lines": 614,
-   "bytes": 29714,
+   "sha256": "2d3ccd2b8905b6c7bd29599e7305e58eaeaa4b6cbda9875ff2c6aff73cb80e49",
+   "lines": 620,
+   "bytes": 30446,
    "matches": [
     "*://*/*"
    ],
@@ -1475,12 +1475,12 @@
   {
    "file": "4ndr0tools - YouTubeEmbedRedirectButton.user.js",
    "name": "4ndr0tools - YouTube Embed Redirect Button",
-   "version": "1.6.1",
+   "version": "1.6.2",
    "description": "Floating button for redirects to embedded version. Right click it to set a keybind (default Ctrl+E).",
    "family": "video & players",
-   "sha256": "091275e4b88d8790e3bd33291d78192212421d05a9ed86d73d4f1bd21f0134c6",
-   "lines": 328,
-   "bytes": 13596,
+   "sha256": "33293353111dda9f11dab705a3b05c879aa4c17283d02ab21131136cf51ee8d5",
+   "lines": 341,
+   "bytes": 14535,
    "matches": [
     "https://*.youtube.com/*"
    ],
@@ -1682,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "cae6757a974e477ebd9056e6800e7c2bd99911f1cd5d94611a51cb48baa9dc80"
+ "digest": "a06d67918687d6d9f79d85ff62222ae9954a2909cefaf8814ad48d12680d8e73"
 }

@@ -2,7 +2,7 @@
 // @name         4ndr0tools - Website Control Panel
 // @namespace    https://github.com/4ndr0666/userscripts
 // @description  Draggable Cyberdeck HUD, DOM Zapper, Ad suppression, validated-selector compiled deep-cleaning, per-site HUD suppression + Alt+Shift+H hotkey.
-// @version      5.3.2
+// @version      5.3.3
 // @author       4ndr0666
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Website%20Control%20Panel.user.js
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Website%20Control%20Panel.user.js
@@ -585,9 +585,15 @@
   // ==========================================
   // Alt+Shift+H — collision-checked across the suite (Recon=R, MAM=S,
   // YTPM=U/S/X, MPC=Alt+M). Capture-phase so page handlers cannot swallow.
+  const _wcpBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+  if (_wcpBusInit && typeof _wcpBusInit.announce === 'function') _wcpBusInit.announce({ script: 'Website Control Panel', id: 'Alt+Shift+H', defaultCombo: 'Alt+Shift+H', scope: 'fixed' });
   document.addEventListener('keydown', (e) => {
-    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.repeat &&
-        typeof e.key === 'string' && e.key.toLowerCase() === 'h') {
+    const _wcpBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+    const _wcpHit = (_wcpBus && typeof _wcpBus.matchesEvent === 'function')
+      ? _wcpBus.matchesEvent(e, 'Website Control Panel', 'Alt+Shift+H', 'Alt+Shift+H')
+      : (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.repeat &&
+        typeof e.key === 'string' && e.key.toLowerCase() === 'h');
+    if (_wcpHit) {
       e.preventDefault();
       e.stopPropagation();
       toggleHud();

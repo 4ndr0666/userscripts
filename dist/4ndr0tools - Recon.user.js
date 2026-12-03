@@ -2,7 +2,7 @@
 // @name         4ndr0tools - Recon
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author       4ndr0666
-// @version      9.1.3
+// @version      9.1.4
 
 // @description  Alt+Shift+R hotkey — unified forensic recon platform: hardened XHR/fetch/beacon interception through the suite's shared NetHook hub with MITM block & mute rules and failure pacification, console harvesting, WebSocket + postMessage bridge capture, JWT identity harvesting, headless C2 API (reconEngine / chimeraRecon / Hook) and a moveable Shadow-DOM glass dock with full markdown reporting. For security research only.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -2116,8 +2116,14 @@ const __4NDR0_NET_API__ = (function () {
         // Alt+Shift+R hide/show (recond/recon4 lineage, phantom-click mitigation).
         // Suite collision fix: bare Alt+R is owned by PageCraft's broken-image
         // retrigger (legacy BrokenImgFixer binding); Recon takes the shifted combo.
+        const _rcBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+        if (_rcBusInit && typeof _rcBusInit.announce === 'function') _rcBusInit.announce({ script: 'Recon', id: 'Alt+Shift+R', defaultCombo: 'Alt+Shift+R', scope: 'fixed' });
         _window.addEventListener('keydown', (e) => {
-            if (e.altKey && e.shiftKey && (e.key || '').toLowerCase() === 'r') {
+            const _rcBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            const _rcHit = (_rcBus && typeof _rcBus.matchesEvent === 'function')
+                ? _rcBus.matchesEvent(e, 'Recon', 'Alt+Shift+R', 'Alt+Shift+R')
+                : (e.altKey && e.shiftKey && (e.key || '').toLowerCase() === 'r');
+            if (_rcHit) {
                 STATE.isHidden = !STATE.isHidden;
                 panelEl.classList.toggle('hidden');
                 dockHost.style.visibility = STATE.isHidden ? 'hidden' : 'visible';

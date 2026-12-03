@@ -2,7 +2,7 @@
 // @name         4ndr0tools - Instagram++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author       4ndr0666
-// @version      13.3.1
+// @version      13.3.2
 // @description  Tab-Bar + Dock Integration. Hotkey trigger (Alt+I). Ad-Blocking. Deep-Stack Recovery. Resilient cursor-based pagination. Stories support. Image/video download engine.
 // @license      MIT
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Instagram++.user.js
@@ -3208,8 +3208,14 @@ const __4NDR0_NET_API__ = (function () {
     // [HOTKEY]  Alt + I  — fires regardless of DOM state
     // =========================================================
     function registerHotkey() {
+        const _igBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+        if (_igBusInit && typeof _igBusInit.announce === 'function') _igBusInit.announce({ script: 'Instagram++', id: 'Alt+I', defaultCombo: 'Alt+I', scope: 'fixed' });
         document.addEventListener('keydown', (e) => {
-            if (e.altKey && e.key.toLowerCase() === CFG.HOTKEY) {
+            const _igBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+            const _igHit = (_igBus && typeof _igBus.matchesEvent === 'function')
+                ? _igBus.matchesEvent(e, 'Instagram++', 'Alt+I', 'Alt+' + String(CFG.HOTKEY || 'i').toUpperCase())
+                : (e.altKey && e.key.toLowerCase() === CFG.HOTKEY);
+            if (_igHit) {
                 e.preventDefault();
                 log(`Hotkey Alt+${CFG.HOTKEY.toUpperCase()} triggered.`);
                 executeRecon();
