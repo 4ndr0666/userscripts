@@ -1,0 +1,209 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import vm from "node:vm";
+import { fileURLToPath } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - PageCraft.user.js");
+
+const docListeners = new Map();
+const winListeners = new Map();
+const gmStore = new Map();
+const dispatchedEvents = [];
+
+class FakeEvent {
+  constructor(type, opts = {}) {
+    this.type = type;
+    this.detail = opts.detail;
+    this.key = opts.key || "";
+    this.ctrlKey = Boolean(opts.ctrlKey);
+    this.altKey = Boolean(opts.altKey);
+    this.shiftKey = Boolean(opts.shiftKey);
+    this.metaKey = Boolean(opts.metaKey);
+    this.repeat = Boolean(opts.repeat);
+    this.target = opts.target || { tagName: "BODY" };
+    this.defaultPrevented = false;
+  }
+  preventDefault() { this.defaultPrevented = true; }
+  stopPropagation() {}
+}
+
+class FakeEl {
+  constructor(tag) {
+    this.nodeType = 1;
+    this.tagName = String(tag).toUpperCase();
+    this.style = {};
+    this.children = [];
+    this.classList = { _s: new Set(), add(...a) { a.forEach((x) => this._s.add(x)); }, remove(...a) { a.forEach((x) => this._s.delete(x)); }, contains(x) { return this._s.has(x); } };
+    this.attrs = new Map();
+    this._listeners = new Map();
+  }
+  setAttribute(k, v) { this.attrs.set(k, String(v)); }
+  getAttribute(k) { return this.attrs.has(k) ? this.attrs.get(k) : null; }
+  append(...nodes) { for (const n of nodes) if (n && n.nodeType === 1) this.children.push(n); }
+  appendChild(n) { this.append(n); return n; }
+  removeChild(n) { this.children = this.children.filter((c) => c !== n); }
+  get firstChild() { return this.children[0] || null; }
+  addEventListener(t, fn) { if (!this._listeners.has(t)) this._listeners.set(t, []); this._listeners.get(t).push(fn); }
+  querySelectorAll() { return []; }
+  querySelector() { return null; }
+  remove() {}
+}
+
+const head = new FakeEl("head");
+const body = new FakeEl("body");
+const docRoot = new FakeEl("html");
+docRoot.append(head, body);
+
+const fakeDocument = {
+  readyState: "complete",
+  documentElement: docRoot,
+  head,
+  body,
+  images: [],
+  createElement: (t) => new FakeEl(t),
+  createElementNS: (_ns, t) => new FakeEl(t),
+  createTextNode: (t) => ({ nodeType: 3, textContent: String(t) }),
+  getElementById: () => null,
+  querySelectorAll: () => [],
+  querySelector: () => null,
+  addEventListener: (t, fn) => {
+    if (!docListeners.has(t)) docListeners.set(t, []);
+    docListeners.get(t).push(fn);
+  },
+};
+
+const fakeWindow = {
+  location: { href: "https://example.test/", hostname: "example.test", origin: "https://example.test", search: "", hash: "" },
+  frames: [],
+  document: fakeDocument,
+  navigator: { language: "en-US" },
+  Event: FakeEvent,
+  CustomEvent: FakeEvent,
+  Node: FakeEl,
+  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+  addEventListener: (t, fn) => {
+    if (!winListeners.has(t)) winListeners.set(t, []);
+    winListeners.get(t).push(fn);
+  },
+  dispatchEvent: (ev) => { dispatchedEvents.push(ev); return true; },
+  setTimeout,
+  clearTimeout,
+  requestAnimationFrame: (fn) => setTimeout(fn, 0),
+};
+fakeWindow.window = fakeWindow;
+fakeWindow.self = fakeWindow;
+fakeWindow.parent = fakeWindow;
+fakeWindow.unsafeWindow = fakeWindow;
+
+// Expose Ψ.hotkeys from PageCraft boot by evaluating kernel/hotkeys.js directly AND verifying dist PageCraft publishes the realm bus
+const distCode = fs.readFileSync(DIST_FILE, "utf8");
+assert.ok(distCode.includes("const SUITE_HOTKEY_CATALOG = ["), "dist PageCraft must contain build-time SUITE_HOTKEY_CATALOG");
+assert.ok(distCode.includes("LinkMaster"), "SUITE_HOTKEY_CATALOG must include sibling suite scripts");
+
+const sandbox = {
+  ...fakeWindow,
+  console,
+  URL,
+  URLSearchParams,
+  MutationObserver: class { observe() {} disconnect() {} },
+  GM_getValue: (k, d) => (gmStore.has(k) ? gmStore.get(k) : d),
+  GM_setValue: (k, v) => gmStore.set(k, v),
+  GM_deleteValue: (k) => gmStore.delete(k),
+  GM_listValues: () => [...gmStore.keys()],
+  GM_addValueChangeListener: () => 0,
+  GM_registerMenuCommand: () => {},
+};
+
+vm.runInNewContext(distCode, sandbox, { filename: "PageCraft.user.js" });
+
+// 1. Verify cross-script realm bus published on unsafeWindow
+const bus = fakeWindow.__4NDR0_HOTKEY_BUS__;
+assert.ok(bus && bus.version === 2, "__4NDR0_HOTKEY_BUS__ v2 must be published on realm");
+assert.equal(Object.isFrozen(bus), true, "realm bus must be frozen (read/announce/subscribe only)");
+assert.equal(typeof bus.getEffectiveCombo, "function");
+assert.equal(typeof bus.subscribe, "function");
+assert.equal(typeof bus.announce, "function");
+assert.equal(bus.getEffectiveCombo("LinkMasterΨ", "Alt+L", "Alt+L"), "Alt+L");
+
+// 2. Direct unit test of kernel/hotkeys.js v2.0 live rebind, conflict detection, reset, export/import, and bus broadcast
+const hkSandbox = {
+  ...fakeWindow,
+  Ψ: {},
+  console,
+  GM_getValue: (k, d) => (gmStore.has(k) ? gmStore.get(k) : d),
+  GM_setValue: (k, v) => gmStore.set(k, v),
+  GM_registerMenuCommand: () => {},
+};
+// Fresh document listener list for isolated hotkeys kernel test
+const hkDocListeners = new Map();
+hkSandbox.document = {
+  ...fakeDocument,
+  addEventListener: (t, fn) => {
+    if (!hkDocListeners.has(t)) hkDocListeners.set(t, []);
+    hkDocListeners.get(t).push(fn);
+  },
+};
+vm.runInNewContext(fs.readFileSync(path.join(ROOT, "kernel", "hotkeys.js"), "utf8"), hkSandbox, { filename: "kernel/hotkeys.js" });
+const hk = hkSandbox.Ψ.hotkeys;
+
+hk.setCatalog([
+  { script: "LinkMasterΨ", id: "Alt+L", combo: "Alt+L", scope: "fixed", note: "fixed" },
+  { script: "Recon", id: "Alt+Shift+R", combo: "Alt+Shift+R", scope: "fixed", note: "fixed" },
+]);
+
+let hits = 0;
+hk.register("Alt+R", () => { hits++; }, { id: "imgfix-reload", script: "PageCraft" });
+
+const busEvents = [];
+const unsub = hk.subscribe((ev) => busEvents.push(ev));
+
+// Fire default Alt+R
+for (const fn of hkDocListeners.get("keydown") || []) {
+  fn(new FakeEvent("keydown", { key: "r", altKey: true }));
+}
+assert.equal(hits, 1, "default Alt+R must fire");
+
+// Live rebind PageCraft#imgfix-reload -> Alt+Shift+Z (no reload!)
+hk.rebind("PageCraft", "imgfix-reload", "alt+shift+z");
+assert.equal(busEvents.length, 1, "rebind must notify subscribers");
+assert.equal(busEvents[0].combo, "Alt+Shift+Z");
+
+// Old combo Alt+R must NOT fire anymore
+for (const fn of hkDocListeners.get("keydown") || []) {
+  fn(new FakeEvent("keydown", { key: "r", altKey: true }));
+}
+assert.equal(hits, 1, "old combo Alt+R must not fire after live rebind");
+
+// New combo Alt+Shift+Z MUST fire
+for (const fn of hkDocListeners.get("keydown") || []) {
+  fn(new FakeEvent("keydown", { key: "Z", altKey: true, shiftKey: true }));
+}
+assert.equal(hits, 2, "new combo Alt+Shift+Z must fire immediately");
+
+// Conflict detection against suite catalog
+const conflicts = hk.findConflicts("Alt+L", "PageCraft", "imgfix-reload");
+assert.equal(conflicts.length, 1, "findConflicts must detect LinkMasterΨ Alt+L in suite catalog");
+assert.equal(conflicts[0].script, "LinkMasterΨ");
+
+// Rebind sibling script via broker & verify getEffectiveCombo reflects it
+hk.rebind("LinkMasterΨ", "Alt+L", "Alt+Shift+L");
+assert.equal(hk.getEffectiveCombo("LinkMasterΨ", "Alt+L", "Alt+L"), "Alt+Shift+L");
+
+// Export -> resetAll -> Import round-trip
+const exported = hk.exportOverrides();
+hk.resetAll();
+assert.equal(hk.getEffectiveCombo("LinkMasterΨ", "Alt+L", "Alt+L"), "Alt+L", "resetAll restores sibling default");
+hk.importOverrides(exported);
+assert.equal(hk.getEffectiveCombo("LinkMasterΨ", "Alt+L", "Alt+L"), "Alt+Shift+L", "importOverrides restores sibling override");
+
+// Disable (empty string)
+hk.rebind("PageCraft", "imgfix-reload", "");
+for (const fn of hkDocListeners.get("keydown") || []) {
+  fn(new FakeEvent("keydown", { key: "Z", altKey: true, shiftKey: true }));
+}
+assert.equal(hits, 2, "disabled binding must not fire");
+
+unsub();
+console.log("HOTKEYS BROKER TEST: ALL PASS (14 assertions)");

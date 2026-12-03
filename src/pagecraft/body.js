@@ -20,6 +20,9 @@
  * ═══════════════════════════════════════════════════════════════════════ */
 
 const store = Ψ.store.ns('pagecraft');
+if (typeof SUITE_HOTKEY_CATALOG !== 'undefined' && Ψ.hotkeys && typeof Ψ.hotkeys.setCatalog === 'function') {
+    Ψ.hotkeys.setCatalog(SUITE_HOTKEY_CATALOG);
+}
 const legacyHostwarpStore = Ψ.store.ns('hostwarp');
 const { $, $$, $new, waitFor } = Ψ.core;
 
@@ -1079,11 +1082,204 @@ function buildSettingsHud() {
             {
                 id: 'hotkeys', label: 'KEYS',
                 render: (contentEl) => {
-                    const rows = Ψ.hotkeys.listBindings()
-                        .map((b) => $new('div', { class: 'a4-panel', style: { fontSize: '12px' } },
-                            `${b.combo}  →  ${b.id} (${b.script})`));
-                    contentEl.append(...(rows.length ? rows
-                        : [$new('div', { class: 'a4-panel' }, 'No hotkeys registered on this page.')]));
+                    let query = '';
+                    let mode = 'all'; // 'all' | 'active' | 'modified'
+                    const listWrap = $new('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '240px', overflowY: 'auto' } });
+                    const summaryEl = $new('div', { style: { fontSize: '11px', opacity: '0.8', marginBottom: '6px' } });
+
+                    const filterInput = $new('input', {
+                        type: 'text',
+                        placeholder: 'Filter script, action, or combo…',
+                        style: {
+                            flex: '1', padding: '5px 8px', fontSize: '11px',
+                            background: 'rgba(10,19,26,0.75)', color: '#E2F8FF',
+                            border: '1px solid rgba(0,229,255,0.28)', borderRadius: '4px',
+                            fontFamily: "'JetBrains Mono', monospace",
+                        },
+                    });
+
+                    const modeSelect = $new('select', {
+                        style: {
+                            padding: '5px 6px', fontSize: '11px',
+                            background: 'rgba(10,19,26,0.9)', color: '#00E5FF',
+                            border: '1px solid rgba(0,229,255,0.28)', borderRadius: '4px',
+                            fontFamily: "'JetBrains Mono', monospace",
+                        },
+                    });
+                    for (const [val, lbl] of [['all', 'All Suite'], ['active', 'Active Here'], ['modified', 'Modified']]) {
+                        modeSelect.append($new('option', { value: val }, lbl));
+                    }
+
+                    const renderList = () => {
+                        while (listWrap.firstChild) listWrap.removeChild(listWrap.firstChild);
+                        const all = typeof Ψ.hotkeys.listSuiteBindings === 'function'
+                            ? Ψ.hotkeys.listSuiteBindings()
+                            : Ψ.hotkeys.listBindings();
+                        const q = query.trim().toLowerCase();
+                        const filtered = all.filter((b) => {
+                            if (mode === 'active' && !b.activeOnPage) return false;
+                            if (mode === 'modified' && !b.overridden) return false;
+                            if (!q) return true;
+                            return (b.script || '').toLowerCase().includes(q) ||
+                                (b.id || '').toLowerCase().includes(q) ||
+                                (b.combo || '').toLowerCase().includes(q) ||
+                                (b.defaultCombo || '').toLowerCase().includes(q);
+                        });
+                        const modCount = all.filter((b) => b.overridden).length;
+                        const activeCount = all.filter((b) => b.activeOnPage).length;
+                        summaryEl.textContent = `Suite: ${all.length} bindings · ${activeCount} active on page · ${modCount} overridden (click combo to rebind, Esc cancels, Backspace disables)`;
+
+                        if (!filtered.length) {
+                            listWrap.append($new('div', { class: 'a4-panel', style: { fontSize: '11px', opacity: '0.75' } }, 'No matching bindings.'));
+                            return;
+                        }
+
+                        for (const b of filtered) {
+                            const row = $new('div', {
+                                class: 'a4-panel',
+                                style: {
+                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                    gap: '8px', padding: '6px 8px', fontSize: '11px',
+                                },
+                            });
+
+                            const info = $new('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '0', flex: '1' } });
+                            const titleLine = $new('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } });
+                            titleLine.append($new('strong', { style: { color: '#67E8F9' } }, b.script));
+                            if (b.activeOnPage) {
+                                titleLine.append($new('span', {
+                                    style: {
+                                        fontSize: '9px', padding: '1px 5px', borderRadius: '3px',
+                                        border: '1px solid rgba(0,229,255,0.45)', color: '#00E5FF',
+                                    },
+                                }, 'LIVE'));
+                            }
+                            if (b.overridden) {
+                                titleLine.append($new('span', {
+                                    style: {
+                                        fontSize: '9px', padding: '1px 5px', borderRadius: '3px',
+                                        border: '1px solid rgba(52,211,153,0.5)', color: '#34D399',
+                                    },
+                                }, 'CUSTOM'));
+                            }
+                            info.append(titleLine, $new('span', { style: { fontSize: '10px', opacity: '0.72' } }, b.id));
+
+                            const controls = $new('div', { style: { display: 'flex', alignItems: 'center', gap: '4px', flexShrink: '0' } });
+                            const comboLabel = b.disabled ? 'DISABLED' : (b.combo || b.defaultCombo || 'UNSET');
+                            const captureBtn = $new('button', {
+                                class: 'a4-btn',
+                                type: 'button',
+                                title: `Default: ${b.defaultCombo || 'none'} — Click to record new shortcut`,
+                                style: { padding: '3px 8px', fontSize: '10px', minWidth: '88px' },
+                            }, comboLabel);
+
+                            let capturing = false;
+                            captureBtn.addEventListener('click', () => {
+                                if (capturing) return;
+                                capturing = true;
+                                captureBtn.textContent = 'Press keys…';
+                                captureBtn.focus();
+                            });
+                            captureBtn.addEventListener('blur', () => {
+                                if (!capturing) return;
+                                capturing = false;
+                                captureBtn.textContent = comboLabel;
+                            });
+                            captureBtn.addEventListener('keydown', (e) => {
+                                if (!capturing) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (e.key === 'Escape') {
+                                    capturing = false;
+                                    captureBtn.textContent = comboLabel;
+                                    captureBtn.blur();
+                                    return;
+                                }
+                                if (e.key === 'Backspace' || e.key === 'Delete') {
+                                    capturing = false;
+                                    Ψ.hotkeys.rebind(b.script, b.id, '');
+                                    Ψ.glass.toast(`Disabled ${b.script} → ${b.id}`, { type: 'info' });
+                                    renderList();
+                                    return;
+                                }
+                                const next = Ψ.hotkeys.comboFromEvent(e);
+                                if (!next) return; // bare modifier — wait for trigger key
+                                capturing = false;
+                                const conflicts = Ψ.hotkeys.findConflicts(next, b.script, b.id);
+                                if (conflicts.length > 0) {
+                                    const who = conflicts.map((c) => `${c.script}#${c.id}`).join(', ');
+                                    Ψ.glass.toast(`Conflict: ${next} is used by ${who}`, { type: 'error' });
+                                    captureBtn.textContent = comboLabel;
+                                    return;
+                                }
+                                Ψ.hotkeys.rebind(b.script, b.id, next);
+                                Ψ.glass.toast(`Bound ${b.script} → ${next}`, { type: 'success' });
+                                renderList();
+                            });
+                            controls.append(captureBtn);
+
+                            if (b.overridden) {
+                                const resetBtn = $new('button', {
+                                    class: 'a4-btn',
+                                    type: 'button',
+                                    title: `Reset to default (${b.defaultCombo})`,
+                                    style: { padding: '3px 6px', fontSize: '10px' },
+                                }, '↺');
+                                resetBtn.addEventListener('click', () => {
+                                    Ψ.hotkeys.reset(b.script, b.id);
+                                    Ψ.glass.toast(`Reset ${b.script} → ${b.defaultCombo}`, { type: 'info' });
+                                    renderList();
+                                });
+                                controls.append(resetBtn);
+                            }
+
+                            row.append(info, controls);
+                            listWrap.append(row);
+                        }
+                    };
+
+                    filterInput.addEventListener('input', () => { query = filterInput.value; renderList(); });
+                    modeSelect.addEventListener('change', () => { mode = modeSelect.value; renderList(); });
+
+                    const topBar = $new('div', { style: { display: 'flex', gap: '6px', marginBottom: '6px' } }, filterInput, modeSelect);
+
+                    const exportBtn = $new('button', { class: 'a4-btn', type: 'button', style: { padding: '4px 8px', fontSize: '10px' } }, 'Export JSON');
+                    exportBtn.addEventListener('click', () => {
+                        const payload = Ψ.hotkeys.exportOverrides();
+                        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                            navigator.clipboard.writeText(payload)
+                                .then(() => Ψ.glass.toast('Keymap overrides copied to clipboard', { type: 'success' }))
+                                .catch(() => { console.log('[PageCraft KEYS export]\n' + payload); Ψ.glass.toast('Keymap logged to console', { type: 'info' }); });
+                        } else {
+                            console.log('[PageCraft KEYS export]\n' + payload);
+                            Ψ.glass.toast('Keymap logged to console', { type: 'info' });
+                        }
+                    });
+
+                    const importBtn = $new('button', { class: 'a4-btn', type: 'button', style: { padding: '4px 8px', fontSize: '10px' } }, 'Import JSON');
+                    importBtn.addEventListener('click', () => {
+                        const raw = typeof prompt === 'function' ? prompt('Paste exported PageCraft keymap JSON:') : null;
+                        if (!raw) return;
+                        try {
+                            Ψ.hotkeys.importOverrides(raw);
+                            Ψ.glass.toast('Suite keymap overrides imported', { type: 'success' });
+                            renderList();
+                        } catch (err) {
+                            Ψ.glass.toast(`Import failed: ${err && err.message ? err.message : err}`, { type: 'error' });
+                        }
+                    });
+
+                    const resetAllBtn = $new('button', { class: 'a4-btn', type: 'button', style: { padding: '4px 8px', fontSize: '10px' } }, 'Reset All');
+                    resetAllBtn.addEventListener('click', () => {
+                        Ψ.hotkeys.resetAll();
+                        Ψ.glass.toast('All suite keybind overrides cleared', { type: 'info' });
+                        renderList();
+                    });
+
+                    const footer = $new('div', { style: { display: 'flex', gap: '6px', marginTop: '8px', justifyContent: 'flex-end' } }, exportBtn, importBtn, resetAllBtn);
+
+                    contentEl.append(topBar, summaryEl, listWrap, footer);
+                    renderList();
                 },
             },
             {
@@ -1091,7 +1287,7 @@ function buildSettingsHud() {
                 render: (contentEl) => {
                     contentEl.append($new('div', { class: 'a4-panel' },
                         $new('p', { style: { fontSize: '11px', lineHeight: '1.6' } },
-                            'PageCraft v2.1.0 unifies PageCraft + HostWarp (10 modules in one engine). ' +
+                            'PageCraft v2.2.0 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
                             'Active host rules on this page: ' + (Ψ.hosts.resolve()
                                 ? 'matched — ' + Ψ.hosts.listDomains().filter((d) => location.hostname === d || location.hostname.endsWith('.' + d)).join(', ')
                                 : 'none') +

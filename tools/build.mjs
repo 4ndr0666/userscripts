@@ -21,6 +21,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { KERNEL_ORDER, KERNEL_DEPENDENCIES, kernelClosure } from "./kernel-order.mjs";
+import { runCensus } from "./hotkey-census.mjs";
 import { checkLexicalBalance, scanPlaceholders } from "./scan-kit.mjs";
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
@@ -159,6 +160,22 @@ function buildModule(dir) {
         "    'use strict';",
         "    const Ψ = {};",
         ...kernelChunks,
+        ...(kernelMods.includes("hotkeys") ? (() => {
+            const c = runCensus(ROOT);
+            const seen = new Set();
+            const cat = [];
+            for (const r of c.registrations) {
+                if (r.script.toLowerCase() === "pagecraft") continue; // PageCraft registers its own live bindings
+                const id = (r.note && r.note !== r.cls) ? `${r.combo} (${r.note})` : r.combo;
+                const k = `${r.script}::${id}`;
+                if (seen.has(k)) continue;
+                seen.add(k);
+                cat.push({ script: r.script, id, combo: r.combo, scope: r.cls, note: r.note || r.cls });
+            }
+            cat.sort((a, b) => a.script.localeCompare(b.script) || a.combo.localeCompare(b.combo));
+            return ["", "    /* ══ build-time suite hotkey catalog (derived from tools/hotkey-census.mjs) ══ */",
+                `    const SUITE_HOTKEY_CATALOG = ${JSON.stringify(cat)};`];
+        })() : []),
         "",
         "    /* ══ feature body ══ */",
         body.trim(),

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - PageCraft
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      2.1.0
+// @version      2.2.0
 // @description  Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
 // @author       4ndr0666
 // @license      MIT
@@ -18,7 +18,7 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20PageCraft.user.js
 // ==/UserScript==
 
-/* 4ndr0tools - PageCraft v2.1.0 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys, hosts}
+/* 4ndr0tools - PageCraft v2.2.0 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys, hosts}
  * Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
  * This is a generated file; edit src/ and run `npm run build`.
  */
@@ -1117,32 +1117,43 @@
 })();
     /* ══ kernel/hotkeys.js ══ */
 /* ═══════════════════════════════════════════════════════════════════════════
- * kernel/hotkeys.js — collision-aware keybind registry
+ * kernel/hotkeys.js — v2.0 collision-aware suite keybind broker & realm bus
  * ----------------------------------------------------------------------------
  * Audit finding (real-world interference): Maximize_Any_Media's console and
  * ModelSearchBETA's overlay BOTH bind Alt+S — co-installed, both fire. This
- * registry fixes the class of bug:
+ * registry fixes the class of bug and provides a suite-wide keybind broker:
  *
  *   - one keydown listener per script (module-scoped, capture phase);
- *   - built-in editable-context guard (typing never triggers — the
- *     ModelSearchBETA BUG-2 fix, generalized);
- *   - cross-script collision detection through a shared GM-storage ledger:
- *     every registration is recorded with its owning script; a conflicting
- *     registration from a different script logs a visible warning and
- *     registers a manager menu command listing the conflict.
+ *   - built-in editable-context guard (typing never triggers);
+ *   - global override persistence (`a4::hotkeys::overrides`) with live
+ *     rebind/reset without page reload;
+ *   - cross-script realm bus (`__4NDR0_HOTKEY_BUS__` on unsafeWindow/window)
+ *     publishing a frozen read/announce/subscribe surface so co-installed
+ *     suite scripts pull user overrides from PageCraft at document-start and
+ *     hot-reload rebinds without violating GM sandbox isolation;
+ *   - build-time suite keymap catalog integration (`setCatalog` /
+ *     `listSuiteBindings`) so PageCraft's KEYS tab manages all suite scripts.
  * ═══════════════════════════════════════════════════════════════════════ */
 
 Ψ.hotkeys = (() => {
     'use strict';
 
     const LEDGER_KEY = 'a4::hotkeys::ledger';
+    const OVERRIDES_KEY = 'a4::hotkeys::overrides';
+    const BUS_PROP = '__4NDR0_HOTKEY_BUS__';
+    const BUS_EVENT = 'a4:hotkeys:changed';
     const LEDGER_MAX_AGE_MS = 45 * 24 * 3600 * 1000; // prune stale entries (uninstalled scripts)
 
-    const bindings = new Map();       // combo -> [{id, handler, opts, script}]
+    const bindings = new Map();       // activeCombo -> [entry]
+    const registry = new Map();       // "script::id" -> entry { id, script, defaultCombo, combo, handler, opts, description }
+    const catalog = new Map();        // "script::id" -> { script, id, defaultCombo, scope, note }
+    const announced = new Map();      // "script::id" -> { script, id, defaultCombo, scope, note, ts }
+    const subscribers = new Set();    // local/bus listeners notified on rebind/reset/import
     let listenerInstalled = false;
     let menuCommandRegistered = false;
 
     const EDITABLE_TAGS = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
+    const MODIFIER_KEYS = new Set(['CONTROL', 'CTRL', 'ALT', 'SHIFT', 'META', 'OS']);
 
     const isEditable = (target) => {
         if (!target) return false;
@@ -1150,14 +1161,8 @@
         return !!(target.isContentEditable);
     };
 
-    /* WO-01 round-1 (F-02): canonical trigger-key spelling — normalizeCombo
-     * and comboFromEvent MUST agree on every key class or the binding
-     * silently never fires. The old pair uppercased the registered key
-     * ("Ctrl+Enter" → Ctrl+ENTER) while comboFromEvent uppercased only
-     * single-character event keys (real Enter keydowns → "Ctrl+Enter") —
-     * an entire key class (Enter, Tab, Escape, arrows, Space, Home/End…)
-     * could never match its own registration. Both sides now flow through
-     * ONE canonicalizer with a shared alias table. */
+    const entryKey = (script, id) => `${String(script || 'unknown')}::${String(id || 'anonymous')}`;
+
     const KEY_ALIASES = {
         SPACEBAR: 'SPACE',
         RETURN: 'ENTER',
@@ -1167,16 +1172,9 @@
         PGUP: 'PAGEUP',
         PGDN: 'PAGEDOWN',
         UP: 'ARROWUP', DOWN: 'ARROWDOWN', LEFT: 'ARROWLEFT', RIGHT: 'ARROWRIGHT',
-        /* WO-01 round-2 (6-b F8): named-form +/- registrations now match
-         * their real event keys — KeyboardEvent.key is '+' / '-' on every
-         * layout, so a registration written as "Plus"/"Minus" previously
-         * normalized to PLUS/MINUS and could never match. NumpadEnter
-         * (reported by some engines for the keypad Enter) joins the ENTER
-         * class. NOTE: a literal '+' cannot appear as a normalizeCombo
-         * token ('+' is the separator — "ctrl++" splits to ctrl plus two
-         * empties); the representable form is the NAME: "ctrl+plus". */
         PLUS: '+', MINUS: '-', NUMPADENTER: 'ENTER',
     };
+
     const canonicalKey = (raw) => {
         const up = String(raw).toUpperCase();
         if (up === ' ') return 'SPACE';
@@ -1192,8 +1190,7 @@
         let key = '';
         for (const p of parts) {
             const up = p.toUpperCase();
-            if (up === 'CTRL') mods.add('Ctrl');
-            else if (up === 'CONTROL') mods.add('Ctrl');
+            if (up === 'CTRL' || up === 'CONTROL') mods.add('Ctrl');
             else if (up === 'ALT') mods.add('Alt');
             else if (up === 'SHIFT') mods.add('Shift');
             else if (up === 'META' || up === 'CMD' || up === 'SUPER') mods.add('Meta');
@@ -1204,66 +1201,79 @@
         return [...mods].sort().join('+') + (mods.size ? '+' : '') + key;
     }
 
+    /** Convert a KeyboardEvent into a canonical combo string (returns '' for bare modifier presses). */
     const comboFromEvent = (e) => {
+        const rawKey = canonicalKey(e.key || '');
+        if (!rawKey || MODIFIER_KEYS.has(rawKey)) return '';
         const mods = [];
         if (e.ctrlKey) mods.push('Ctrl');
         if (e.altKey) mods.push('Alt');
         if (e.shiftKey) mods.push('Shift');
         if (e.metaKey) mods.push('Meta');
-        const key = canonicalKey(e.key);
-        return mods.sort().join('+') + (mods.length ? '+' : '') + key;
+        return mods.sort().join('+') + (mods.length ? '+' : '') + rawKey;
     };
 
-    /* ── Shared cross-script ledger (GM storage, synchronous) ───────────── */
+    /* ── Storage helpers (GM storage with localStorage fallback) ─────────── */
+
+    function readJsonStore(key, fallback) {
+        let raw = null;
+        if (typeof GM_getValue === 'function') {
+            try { raw = GM_getValue(key, null); } catch (_) { raw = null; }
+        }
+        if (raw === null && typeof localStorage !== 'undefined') {
+            try { raw = localStorage.getItem('a4:' + key); } catch (_) { raw = null; }
+        }
+        if (!raw) return fallback;
+        try {
+            return typeof raw === 'string' ? JSON.parse(raw) : raw;
+        } catch (_) {
+            return fallback;
+        }
+    }
+
+    function writeJsonStore(key, value) {
+        const serialized = JSON.stringify(value);
+        if (typeof GM_setValue === 'function') {
+            try { GM_setValue(key, serialized); return; }
+            catch (e) { console.debug('[a4/hotkeys] GM write failed:', e && e.message ? e.message : e); }
+        }
+        if (typeof localStorage !== 'undefined') {
+            try { localStorage.setItem('a4:' + key, serialized); }
+            catch (e) { console.debug('[a4/hotkeys] localStorage write failed:', e && e.message ? e.message : e); }
+        }
+    }
 
     function readLedger() {
-        let raw = null;
-        try { raw = GM_getValue(LEDGER_KEY, null); } catch (e) { return {}; }
-        if (!raw) return {};
-        try {
-            const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
-            // Prune entries from uninstalled scripts (age threshold).
-            const now = Date.now();
-            const out = {};
-            for (const combo of Object.keys(parsed)) {
-                out[combo] = (parsed[combo] || []).filter((entry) =>
-                    now - (entry.ts || 0) < LEDGER_MAX_AGE_MS);
-                if (out[combo].length === 0) delete out[combo];
-            }
-            return out;
-        } catch (e) {
-            console.debug('[a4/hotkeys] ledger unreadable — resetting');
-            return {};
+        const parsed = readJsonStore(LEDGER_KEY, null);
+        if (!parsed || typeof parsed !== 'object') return {};
+        const now = Date.now();
+        const out = {};
+        for (const combo of Object.keys(parsed)) {
+            out[combo] = (parsed[combo] || []).filter((entry) =>
+                now - (entry.ts || 0) < LEDGER_MAX_AGE_MS);
+            if (out[combo].length === 0) delete out[combo];
         }
+        return out;
     }
 
     function writeLedger(ledger) {
-        try { GM_setValue(LEDGER_KEY, JSON.stringify(ledger)); }
-        catch (e) { console.debug('[a4/hotkeys] ledger write failed:', e.message); }
+        writeJsonStore(LEDGER_KEY, ledger);
     }
 
     function ledgerAdd(combo, script, id) {
+        if (!combo) return {};
         const ledger = readLedger();
         const list = ledger[combo] || [];
         const existing = list.find((e) => e.script === script && e.id === id);
-        if (existing) {
-            /* WO-01 round-1 (F-23): refresh ts on EVERY register — the old
-             * write-only-on-first-add left live entries aging toward the
-             * 45-day prune, dropping still-registered bindings mid-life and
-             * opening transient false no-conflict windows until the next
-             * re-registration. A script that re-registers on every page load
-             * now keeps its ledger entries alive for as long as it is
-             * actually installed. */
-            existing.ts = Date.now();
-        } else {
-            list.push({ script, id, ts: Date.now() });
-        }
+        if (existing) existing.ts = Date.now();
+        else list.push({ script, id, ts: Date.now() });
         ledger[combo] = list;
         writeLedger(ledger);
         return ledger;
     }
 
     function ledgerRemove(combo, script, id) {
+        if (!combo) return;
         const ledger = readLedger();
         if (!ledger[combo]) return;
         ledger[combo] = ledger[combo].filter((e) => !(e.script === script && e.id === id));
@@ -1272,53 +1282,316 @@
     }
 
     function conflictReport(script, combo) {
+        if (!combo) return [];
         const ledger = readLedger();
-        const others = (ledger[combo] || []).filter((e) => e.script !== script);
-        return others;
+        return (ledger[combo] || []).filter((e) => e.script !== script);
     }
 
-    /* ── Public API ──────────────────────────────────────────────────────── */
+    /* ── Global override table ───────────────────────────────────────────── */
 
-    /**
-     * Register a hotkey.
-     * @param {string} combo e.g. "Alt+Shift+S", "Ctrl+E", "F9"
-     * @param {function(e:KeyboardEvent): void} handler
-     * @param {{id?: string, script?: string, description?: string,
-     *          allowInEditable?: boolean, preventDefault?: boolean}} [opts]
-     * @returns {function()} unregister
-     */
+    function getOverrides() {
+        const parsed = readJsonStore(OVERRIDES_KEY, {});
+        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? { ...parsed } : {};
+    }
+
+    function saveOverrides(overrides) {
+        writeJsonStore(OVERRIDES_KEY, overrides);
+    }
+
+    function getEffectiveCombo(script, id, defaultCombo) {
+        const key = entryKey(script, id);
+        const overrides = getOverrides();
+        if (Object.prototype.hasOwnProperty.call(overrides, key)) {
+            return String(overrides[key]); // '' means explicitly disabled/unbound
+        }
+        return defaultCombo ? normalizeCombo(defaultCombo) : '';
+    }
+
+    /* ── In-memory bindings map manipulation ─────────────────────────────── */
+
+    function attachBinding(combo, entry) {
+        if (!combo) return;
+        if (!bindings.has(combo)) bindings.set(combo, []);
+        const list = bindings.get(combo);
+        if (!list.includes(entry)) list.push(entry);
+    }
+
+    function detachBinding(combo, entry) {
+        if (!combo) return;
+        const list = bindings.get(combo);
+        if (!list) return;
+        const i = list.indexOf(entry);
+        if (i >= 0) list.splice(i, 1);
+        if (list.length === 0) bindings.delete(combo);
+    }
+
+    /* ── Cross-script realm bus (__4NDR0_HOTKEY_BUS__) ───────────────────── */
+
+    function notifySubscribers(payload) {
+        const frozen = Object.freeze({ ...payload, overrides: Object.freeze(getOverrides()) });
+        for (const fn of subscribers) {
+            try { fn(frozen); }
+            catch (err) { console.debug('[a4/hotkeys] subscriber failed:', err && err.message ? err.message : err); }
+        }
+        if (typeof window !== 'undefined' && typeof CustomEvent === 'function' && typeof window.dispatchEvent === 'function') {
+            try {
+                window.dispatchEvent(new CustomEvent(BUS_EVENT, { detail: frozen }));
+            } catch (_) { /* non-DOM test host */ }
+        }
+    }
+
+    function subscribe(fn) {
+        if (typeof fn !== 'function') return () => {};
+        subscribers.add(fn);
+        return () => { subscribers.delete(fn); };
+    }
+
+    function announce(meta) {
+        if (!meta || !meta.script || !meta.id) return;
+        const key = entryKey(meta.script, meta.id);
+        let defaultCombo = '';
+        if (meta.defaultCombo) {
+            try { defaultCombo = normalizeCombo(meta.defaultCombo); } catch (_) { defaultCombo = String(meta.defaultCombo); }
+        }
+        announced.set(key, {
+            script: String(meta.script),
+            id: String(meta.id),
+            defaultCombo,
+            scope: String(meta.scope || 'fixed'),
+            note: String(meta.note || ''),
+            ts: Date.now(),
+        });
+    }
+
+    function installRealmBus() {
+        const host = (typeof unsafeWindow !== 'undefined' && unsafeWindow)
+            ? unsafeWindow
+            : (typeof window !== 'undefined' ? window : null);
+        if (!host) return;
+        const bus = Object.freeze({
+            version: 2,
+            eventName: BUS_EVENT,
+            getOverrides: () => Object.freeze(getOverrides()),
+            getEffectiveCombo,
+            normalizeCombo,
+            announce,
+            subscribe,
+        });
+        try {
+            if (!host[BUS_PROP] || (host[BUS_PROP].version || 0) < bus.version) {
+                Object.defineProperty(host, BUS_PROP, {
+                    value: bus,
+                    configurable: true,
+                    enumerable: false,
+                    writable: false,
+                });
+            }
+        } catch (_) {
+            try { host[BUS_PROP] = bus; } catch (__) { /* frozen realm */ }
+        }
+    }
+
+    /* ── Suite catalog + conflict lookup ─────────────────────────────────── */
+
+    function setCatalog(entries) {
+        catalog.clear();
+        if (!Array.isArray(entries)) return;
+        for (const item of entries) {
+            if (!item || !item.script) continue;
+            const id = String(item.id || item.combo || 'default');
+            const key = entryKey(item.script, id);
+            let defaultCombo = '';
+            if (item.combo) {
+                try { defaultCombo = normalizeCombo(item.combo); } catch (_) { defaultCombo = String(item.combo); }
+            }
+            catalog.set(key, {
+                script: String(item.script),
+                id,
+                defaultCombo,
+                scope: String(item.scope || item.cls || 'fixed'),
+                note: String(item.note || ''),
+            });
+        }
+    }
+
+    function getCatalog() {
+        return [...catalog.values()].map((e) => ({ ...e }));
+    }
+
+    function listSuiteBindings() {
+        const overrides = getOverrides();
+        const merged = new Map();
+
+        for (const [key, item] of catalog) {
+            merged.set(key, {
+                script: item.script,
+                id: item.id,
+                defaultCombo: item.defaultCombo,
+                combo: Object.prototype.hasOwnProperty.call(overrides, key) ? overrides[key] : item.defaultCombo,
+                activeOnPage: false,
+                overridden: Object.prototype.hasOwnProperty.call(overrides, key),
+                disabled: Object.prototype.hasOwnProperty.call(overrides, key) && overrides[key] === '',
+                scope: item.scope,
+                note: item.note,
+            });
+        }
+
+        for (const [key, item] of announced) {
+            const prev = merged.get(key);
+            merged.set(key, {
+                script: item.script,
+                id: item.id,
+                defaultCombo: item.defaultCombo || (prev ? prev.defaultCombo : ''),
+                combo: Object.prototype.hasOwnProperty.call(overrides, key) ? overrides[key] : (item.defaultCombo || (prev ? prev.defaultCombo : '')),
+                activeOnPage: true,
+                overridden: Object.prototype.hasOwnProperty.call(overrides, key),
+                disabled: Object.prototype.hasOwnProperty.call(overrides, key) && overrides[key] === '',
+                scope: item.scope || (prev ? prev.scope : 'fixed'),
+                note: item.note || (prev ? prev.note : ''),
+            });
+        }
+
+        for (const [key, entry] of registry) {
+            const prev = merged.get(key);
+            merged.set(key, {
+                script: entry.script,
+                id: entry.id,
+                defaultCombo: entry.defaultCombo,
+                combo: entry.combo,
+                activeOnPage: true,
+                overridden: Object.prototype.hasOwnProperty.call(overrides, key),
+                disabled: entry.combo === '',
+                scope: prev ? prev.scope : 'fixed',
+                note: entry.description || (prev ? prev.note : ''),
+            });
+        }
+
+        return [...merged.values()].sort((a, b) =>
+            a.script.localeCompare(b.script) || a.id.localeCompare(b.id));
+    }
+
+    function findConflicts(combo, excludeScript = '', excludeId = '') {
+        if (!combo) return [];
+        const norm = normalizeCombo(combo);
+        if (norm === 'ESCAPE' || norm === 'TAB') return [];
+        const exclKey = entryKey(excludeScript, excludeId);
+        return listSuiteBindings().filter((b) =>
+            b.combo === norm && entryKey(b.script, b.id) !== exclKey);
+    }
+
+    /* ── Live rebind / reset / export / import ───────────────────────────── */
+
+    function applyLiveCombo(script, id, nextCombo) {
+        const key = entryKey(script, id);
+        const entry = registry.get(key);
+        if (!entry) return;
+        const oldCombo = entry.combo;
+        if (oldCombo === nextCombo) return;
+        detachBinding(oldCombo, entry);
+        ledgerRemove(oldCombo, entry.script, entry.id);
+        entry.combo = nextCombo;
+        if (nextCombo) {
+            attachBinding(nextCombo, entry);
+            ledgerAdd(nextCombo, entry.script, entry.id);
+        }
+    }
+
+    function rebind(script, id, newCombo) {
+        const key = entryKey(script, id);
+        const norm = newCombo === '' || newCombo === null ? '' : normalizeCombo(newCombo);
+        const overrides = getOverrides();
+        overrides[key] = norm;
+        saveOverrides(overrides);
+        applyLiveCombo(script, id, norm);
+        notifySubscribers({ type: 'rebind', script, id, combo: norm });
+        return norm;
+    }
+
+    function reset(script, id) {
+        const key = entryKey(script, id);
+        const overrides = getOverrides();
+        delete overrides[key];
+        saveOverrides(overrides);
+        const entry = registry.get(key);
+        const cat = catalog.get(key);
+        const restored = entry ? entry.defaultCombo : (cat ? cat.defaultCombo : '');
+        if (entry) applyLiveCombo(script, id, entry.defaultCombo);
+        notifySubscribers({ type: 'reset', script, id, combo: restored });
+        return restored;
+    }
+
+    function resetAll() {
+        saveOverrides({});
+        for (const entry of registry.values()) {
+            applyLiveCombo(entry.script, entry.id, entry.defaultCombo);
+        }
+        notifySubscribers({ type: 'resetAll' });
+    }
+
+    function exportOverrides() {
+        return JSON.stringify({ version: 2, overrides: getOverrides() }, null, 2);
+    }
+
+    function importOverrides(raw) {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        const src = parsed && typeof parsed === 'object' && parsed.overrides && typeof parsed.overrides === 'object'
+            ? parsed.overrides
+            : parsed;
+        if (!src || typeof src !== 'object' || Array.isArray(src)) {
+            throw new Error('hotkeys: invalid overrides payload');
+        }
+        const cleaned = {};
+        for (const [k, v] of Object.entries(src)) {
+            if (!k.includes('::')) continue;
+            cleaned[k] = (v === '' || v === null) ? '' : normalizeCombo(v);
+        }
+        saveOverrides(cleaned);
+        for (const [k, entry] of registry) {
+            const nextCombo = Object.prototype.hasOwnProperty.call(cleaned, k) ? cleaned[k] : entry.defaultCombo;
+            applyLiveCombo(entry.script, entry.id, nextCombo);
+        }
+        notifySubscribers({ type: 'import' });
+        return cleaned;
+    }
+
+    /* ── Public registration & dispatch ──────────────────────────────────── */
+
     function register(combo, handler, opts = {}) {
         const { id = 'anonymous', script = 'unknown', description = '',
                 allowInEditable = false, preventDefault = true } = opts;
-        const norm = normalizeCombo(combo);
+        const defaultCombo = normalizeCombo(combo);
+        const effectiveCombo = getEffectiveCombo(script, id, defaultCombo);
 
         installListener();
 
-        const entry = { id, handler, opts: { allowInEditable, preventDefault }, script };
-        if (!bindings.has(norm)) bindings.set(norm, []);
-        bindings.get(norm).push(entry);
-        ledgerAdd(norm, script, id);
-
-        const conflicts = conflictReport(script, norm);
-        if (conflicts.length > 0) {
-            console.warn(
-                `[a4/hotkeys] CONFLICT: "${norm}" is also bound by ` +
-                conflicts.map((c) => `${c.script}#${c.id}`).join(', ') +
-                // WO-01 round-4 (4-b F3): stopPropagation cannot cancel SAME-NODE
-                // sibling listeners (only stopImmediatePropagation can, and it
-                // would add cross-script registration-order nondeterminism) —
-                // co-installed suite scripts both run while the combo collides.
-                ' — BOTH bound handlers will fire while the combo collides; rebind one of them.');
-            registerConflictMenu();
+        const key = entryKey(script, id);
+        const entry = {
+            id,
+            script,
+            description,
+            defaultCombo,
+            combo: effectiveCombo,
+            handler,
+            opts: { allowInEditable, preventDefault },
+        };
+        registry.set(key, entry);
+        if (effectiveCombo) {
+            attachBinding(effectiveCombo, entry);
+            ledgerAdd(effectiveCombo, script, id);
+            const conflicts = conflictReport(script, effectiveCombo);
+            if (conflicts.length > 0) {
+                console.warn(
+                    `[a4/hotkeys] CONFLICT: "${effectiveCombo}" is also bound by ` +
+                    conflicts.map((c) => `${c.script}#${c.id}`).join(', ') +
+                    ' — BOTH bound handlers will fire while the combo collides; rebind one of them.');
+                registerConflictMenu();
+            }
         }
 
         return () => {
-            const list = bindings.get(norm);
-            if (!list) return;
-            const i = list.indexOf(entry);
-            if (i >= 0) list.splice(i, 1);
-            if (list.length === 0) bindings.delete(norm);
-            ledgerRemove(norm, script, id);
+            detachBinding(entry.combo, entry);
+            ledgerRemove(entry.combo, script, id);
+            if (registry.get(key) === entry) registry.delete(key);
         };
     }
 
@@ -1328,6 +1601,7 @@
         document.addEventListener('keydown', (e) => {
             if (e.repeat) return;
             const norm = comboFromEvent(e);
+            if (!norm) return;
             const list = bindings.get(norm);
             if (!list || list.length === 0) return;
             if (!list[0].opts.allowInEditable && isEditable(e.target)) return;
@@ -1356,16 +1630,36 @@
         });
     }
 
-    /** Introspection: current in-script bindings. */
+    /** Introspection: current in-script bindings (backward-compatible shape). */
     function listBindings() {
         const out = [];
         for (const [combo, list] of bindings) {
-            for (const e of list) out.push({ combo, id: e.id, script: e.script });
+            for (const e of list) out.push({ combo, id: e.id, script: e.script, defaultCombo: e.defaultCombo });
         }
         return out;
     }
 
-    return Object.freeze({ register, listBindings, normalizeCombo });
+    installRealmBus();
+
+    return Object.freeze({
+        register,
+        listBindings,
+        normalizeCombo,
+        comboFromEvent,
+        rebind,
+        reset,
+        resetAll,
+        getOverrides,
+        getEffectiveCombo,
+        setCatalog,
+        getCatalog,
+        listSuiteBindings,
+        findConflicts,
+        exportOverrides,
+        importOverrides,
+        announce,
+        subscribe,
+    });
 })();
     /* ══ kernel/hosts.js ══ */
 /* ═══════════════════════════════════════════════════════════════════════════
@@ -1486,6 +1780,9 @@
     return Object.freeze({ on, resolve, run, listDomains });
 })();
 
+    /* ══ build-time suite hotkey catalog (derived from tools/hotkey-census.mjs) ══ */
+    const SUITE_HOTKEY_CATALOG = [{"script":"Akasha Silence","id":"Alt+Ctrl+Shift+K","combo":"Alt+Ctrl+Shift+K","scope":"fixed","note":"fixed"},{"script":"Blob2URL","id":"Alt+B","combo":"Alt+B","scope":"fixed","note":"fixed"},{"script":"Blob2URL","id":"Alt+J","combo":"Alt+J","scope":"fixed","note":"fixed"},{"script":"Blob2URL","id":"Alt+Shift+V","combo":"Alt+Shift+V","scope":"fixed","note":"fixed"},{"script":"Blob2URL","id":"ENTER","combo":"ENTER","scope":"fixed","note":"fixed"},{"script":"Blob2URL","id":"ESCAPE","combo":"ESCAPE","scope":"fixed","note":"fixed"},{"script":"Bunkr++","id":"A","combo":"A","scope":"fixed","note":"fixed"},{"script":"Bunkr++","id":"B","combo":"B","scope":"fixed","note":"fixed"},{"script":"Bunkr++","id":"K","combo":"K","scope":"fixed","note":"fixed"},{"script":"Bunkr++","id":"S","combo":"S","scope":"fixed","note":"fixed"},{"script":"Bunkr++","id":"U","combo":"U","scope":"fixed","note":"fixed"},{"script":"Bunkr++","id":"V","combo":"V","scope":"fixed","note":"fixed"},{"script":"GooglePhotosandDrive++","id":"Alt+C (alt-contextual (Alt on SPA hosts))","combo":"Alt+C","scope":"fixed","note":"alt-contextual (Alt on SPA hosts)"},{"script":"GooglePhotosandDrive++","id":"Alt+D (alt-contextual (Alt on SPA hosts))","combo":"Alt+D","scope":"fixed","note":"alt-contextual (Alt on SPA hosts)"},{"script":"GooglePhotosandDrive++","id":"Alt+F (alt-contextual (Alt on SPA hosts))","combo":"Alt+F","scope":"fixed","note":"alt-contextual (Alt on SPA hosts)"},{"script":"GooglePhotosandDrive++","id":"Alt+G (alt-contextual (Alt on SPA hosts))","combo":"Alt+G","scope":"fixed","note":"alt-contextual (Alt on SPA hosts)"},{"script":"GooglePhotosandDrive++","id":"Alt+O (alt-contextual (Alt on SPA hosts))","combo":"Alt+O","scope":"fixed","note":"alt-contextual (Alt on SPA hosts)"},{"script":"GooglePhotosandDrive++","id":"Alt+V (alt-contextual (Alt on SPA hosts))","combo":"Alt+V","scope":"fixed","note":"alt-contextual (Alt on SPA hosts)"},{"script":"GooglePhotosandDrive++","id":"C (alt-contextual (plain on image tabs))","combo":"C","scope":"image-tab","note":"alt-contextual (plain on image tabs)"},{"script":"GooglePhotosandDrive++","id":"D (alt-contextual (plain on image tabs))","combo":"D","scope":"image-tab","note":"alt-contextual (plain on image tabs)"},{"script":"GooglePhotosandDrive++","id":"ESCAPE","combo":"ESCAPE","scope":"fixed","note":"fixed"},{"script":"GooglePhotosandDrive++","id":"F (alt-contextual (plain on image tabs))","combo":"F","scope":"image-tab","note":"alt-contextual (plain on image tabs)"},{"script":"GooglePhotosandDrive++","id":"G (alt-contextual (plain on image tabs))","combo":"G","scope":"image-tab","note":"alt-contextual (plain on image tabs)"},{"script":"GooglePhotosandDrive++","id":"O (alt-contextual (plain on image tabs))","combo":"O","scope":"image-tab","note":"alt-contextual (plain on image tabs)"},{"script":"GooglePhotosandDrive++","id":"V (alt-contextual (plain on image tabs))","combo":"V","scope":"image-tab","note":"alt-contextual (plain on image tabs)"},{"script":"Hailuo++","id":"Alt+Ctrl+H","combo":"Alt+Ctrl+H","scope":"fixed","note":"fixed"},{"script":"Instagram++","id":"Alt+I (config:CFG.HOTKEY)","combo":"Alt+I","scope":"fixed","note":"config:CFG.HOTKEY"},{"script":"LinkMasterΨ","id":"Alt+L","combo":"Alt+L","scope":"fixed","note":"fixed"},{"script":"Maximize_Any_Media","id":"Alt+Shift+M","combo":"Alt+Shift+M","scope":"fixed","note":"fixed"},{"script":"Maximize_Any_Media","id":"ESCAPE","combo":"ESCAPE","scope":"fixed","note":"fixed"},{"script":"Maximize_Any_Media","id":"F2","combo":"F2","scope":"fixed","note":"fixed"},{"script":"Media Player Controller","id":"Alt+M","combo":"Alt+M","scope":"media","note":"media"},{"script":"Media Player Controller","id":"ARROWDOWN","combo":"ARROWDOWN","scope":"media","note":"media"},{"script":"Media Player Controller","id":"ARROWLEFT","combo":"ARROWLEFT","scope":"media","note":"media"},{"script":"Media Player Controller","id":"ARROWRIGHT","combo":"ARROWRIGHT","scope":"media","note":"media"},{"script":"Media Player Controller","id":"ARROWUP","combo":"ARROWUP","scope":"media","note":"media"},{"script":"Media Player Controller","id":"C","combo":"C","scope":"media","note":"media"},{"script":"Media Player Controller","id":"D","combo":"D","scope":"media","note":"media"},{"script":"Media Player Controller","id":"ENTER","combo":"ENTER","scope":"media","note":"media"},{"script":"Media Player Controller","id":"ESCAPE","combo":"ESCAPE","scope":"media","note":"media"},{"script":"Media Player Controller","id":"F","combo":"F","scope":"media","note":"media"},{"script":"Media Player Controller","id":"I","combo":"I","scope":"media","note":"media"},{"script":"Media Player Controller","id":"M","combo":"M","scope":"media","note":"media"},{"script":"Media Player Controller","id":"N","combo":"N","scope":"media","note":"media"},{"script":"Media Player Controller","id":"P","combo":"P","scope":"media","note":"media"},{"script":"Media Player Controller","id":"SPACE","combo":"SPACE","scope":"media","note":"media"},{"script":"Media Player Controller","id":"X","combo":"X","scope":"media","note":"media"},{"script":"Media Player Controller","id":"Z","combo":"Z","scope":"media","note":"media"},{"script":"ModelSearch","id":"Alt+S","combo":"Alt+S","scope":"fixed","note":"fixed"},{"script":"ModelSearch","id":"ESCAPE","combo":"ESCAPE","scope":"fixed","note":"fixed"},{"script":"Prompt Master","id":"Alt+Ctrl+P (config:expandedMode)","combo":"Alt+Ctrl+P","scope":"fixed","note":"config:expandedMode"},{"script":"Prompt Master","id":"Alt+E (config:enhancePrompt)","combo":"Alt+E","scope":"fixed","note":"config:enhancePrompt"},{"script":"Prompt Master","id":"Alt+N (config:newPrompt)","combo":"Alt+N","scope":"fixed","note":"config:newPrompt"},{"script":"Prompt Master","id":"Alt+P (config:listPrompts)","combo":"Alt+P","scope":"fixed","note":"config:listPrompts"},{"script":"Prompt Master","id":"Alt+Shift+ENTER","combo":"Alt+Shift+ENTER","scope":"fixed","note":"fixed"},{"script":"Prompt Master","id":"Alt+T (config:mediaSlideshow)","combo":"Alt+T","scope":"fixed","note":"config:mediaSlideshow"},{"script":"Recon","id":"Alt+Shift+R","combo":"Alt+Shift+R","scope":"fixed","note":"fixed"},{"script":"Website Control Panel","id":"Alt+Shift+H","combo":"Alt+Shift+H","scope":"fixed","note":"fixed"},{"script":"YandexImageSearch++","id":"ARROWDOWN (config:CONFIG.toggleKey)","combo":"ARROWDOWN","scope":"fixed","note":"config:CONFIG.toggleKey"},{"script":"YouTube Playlist Master","id":"Alt+Shift+S (table:COMBOS)","combo":"Alt+Shift+S","scope":"fixed","note":"table:COMBOS"},{"script":"YouTube Playlist Master","id":"Alt+Shift+U (table:COMBOS)","combo":"Alt+Shift+U","scope":"fixed","note":"table:COMBOS"},{"script":"YouTube Playlist Master","id":"Alt+Shift+X (table:COMBOS)","combo":"Alt+Shift+X","scope":"fixed","note":"table:COMBOS"},{"script":"YouTube Playlist Master","id":"Shift+N","combo":"Shift+N","scope":"fixed","note":"fixed"},{"script":"YouTubeEmbedRedirectButton","id":"Ctrl+E (config:DEFAULT_HOTKEY)","combo":"Ctrl+E","scope":"fixed","note":"config:DEFAULT_HOTKEY"}];
+
     /* ══ feature body ══ */
 /* ═══════════════════════════════════════════════════════════════════════════
  * PageCraft — consolidated all-sites utility belt (superset of 4 legacy scripts)
@@ -1509,6 +1806,9 @@
  * ═══════════════════════════════════════════════════════════════════════ */
 
 const store = Ψ.store.ns('pagecraft');
+if (typeof SUITE_HOTKEY_CATALOG !== 'undefined' && Ψ.hotkeys && typeof Ψ.hotkeys.setCatalog === 'function') {
+    Ψ.hotkeys.setCatalog(SUITE_HOTKEY_CATALOG);
+}
 const legacyHostwarpStore = Ψ.store.ns('hostwarp');
 const { $, $$, $new, waitFor } = Ψ.core;
 
@@ -2568,11 +2868,204 @@ function buildSettingsHud() {
             {
                 id: 'hotkeys', label: 'KEYS',
                 render: (contentEl) => {
-                    const rows = Ψ.hotkeys.listBindings()
-                        .map((b) => $new('div', { class: 'a4-panel', style: { fontSize: '12px' } },
-                            `${b.combo}  →  ${b.id} (${b.script})`));
-                    contentEl.append(...(rows.length ? rows
-                        : [$new('div', { class: 'a4-panel' }, 'No hotkeys registered on this page.')]));
+                    let query = '';
+                    let mode = 'all'; // 'all' | 'active' | 'modified'
+                    const listWrap = $new('div', { style: { display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '240px', overflowY: 'auto' } });
+                    const summaryEl = $new('div', { style: { fontSize: '11px', opacity: '0.8', marginBottom: '6px' } });
+
+                    const filterInput = $new('input', {
+                        type: 'text',
+                        placeholder: 'Filter script, action, or combo…',
+                        style: {
+                            flex: '1', padding: '5px 8px', fontSize: '11px',
+                            background: 'rgba(10,19,26,0.75)', color: '#E2F8FF',
+                            border: '1px solid rgba(0,229,255,0.28)', borderRadius: '4px',
+                            fontFamily: "'JetBrains Mono', monospace",
+                        },
+                    });
+
+                    const modeSelect = $new('select', {
+                        style: {
+                            padding: '5px 6px', fontSize: '11px',
+                            background: 'rgba(10,19,26,0.9)', color: '#00E5FF',
+                            border: '1px solid rgba(0,229,255,0.28)', borderRadius: '4px',
+                            fontFamily: "'JetBrains Mono', monospace",
+                        },
+                    });
+                    for (const [val, lbl] of [['all', 'All Suite'], ['active', 'Active Here'], ['modified', 'Modified']]) {
+                        modeSelect.append($new('option', { value: val }, lbl));
+                    }
+
+                    const renderList = () => {
+                        while (listWrap.firstChild) listWrap.removeChild(listWrap.firstChild);
+                        const all = typeof Ψ.hotkeys.listSuiteBindings === 'function'
+                            ? Ψ.hotkeys.listSuiteBindings()
+                            : Ψ.hotkeys.listBindings();
+                        const q = query.trim().toLowerCase();
+                        const filtered = all.filter((b) => {
+                            if (mode === 'active' && !b.activeOnPage) return false;
+                            if (mode === 'modified' && !b.overridden) return false;
+                            if (!q) return true;
+                            return (b.script || '').toLowerCase().includes(q) ||
+                                (b.id || '').toLowerCase().includes(q) ||
+                                (b.combo || '').toLowerCase().includes(q) ||
+                                (b.defaultCombo || '').toLowerCase().includes(q);
+                        });
+                        const modCount = all.filter((b) => b.overridden).length;
+                        const activeCount = all.filter((b) => b.activeOnPage).length;
+                        summaryEl.textContent = `Suite: ${all.length} bindings · ${activeCount} active on page · ${modCount} overridden (click combo to rebind, Esc cancels, Backspace disables)`;
+
+                        if (!filtered.length) {
+                            listWrap.append($new('div', { class: 'a4-panel', style: { fontSize: '11px', opacity: '0.75' } }, 'No matching bindings.'));
+                            return;
+                        }
+
+                        for (const b of filtered) {
+                            const row = $new('div', {
+                                class: 'a4-panel',
+                                style: {
+                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                                    gap: '8px', padding: '6px 8px', fontSize: '11px',
+                                },
+                            });
+
+                            const info = $new('div', { style: { display: 'flex', flexDirection: 'column', gap: '2px', minWidth: '0', flex: '1' } });
+                            const titleLine = $new('div', { style: { display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' } });
+                            titleLine.append($new('strong', { style: { color: '#67E8F9' } }, b.script));
+                            if (b.activeOnPage) {
+                                titleLine.append($new('span', {
+                                    style: {
+                                        fontSize: '9px', padding: '1px 5px', borderRadius: '3px',
+                                        border: '1px solid rgba(0,229,255,0.45)', color: '#00E5FF',
+                                    },
+                                }, 'LIVE'));
+                            }
+                            if (b.overridden) {
+                                titleLine.append($new('span', {
+                                    style: {
+                                        fontSize: '9px', padding: '1px 5px', borderRadius: '3px',
+                                        border: '1px solid rgba(52,211,153,0.5)', color: '#34D399',
+                                    },
+                                }, 'CUSTOM'));
+                            }
+                            info.append(titleLine, $new('span', { style: { fontSize: '10px', opacity: '0.72' } }, b.id));
+
+                            const controls = $new('div', { style: { display: 'flex', alignItems: 'center', gap: '4px', flexShrink: '0' } });
+                            const comboLabel = b.disabled ? 'DISABLED' : (b.combo || b.defaultCombo || 'UNSET');
+                            const captureBtn = $new('button', {
+                                class: 'a4-btn',
+                                type: 'button',
+                                title: `Default: ${b.defaultCombo || 'none'} — Click to record new shortcut`,
+                                style: { padding: '3px 8px', fontSize: '10px', minWidth: '88px' },
+                            }, comboLabel);
+
+                            let capturing = false;
+                            captureBtn.addEventListener('click', () => {
+                                if (capturing) return;
+                                capturing = true;
+                                captureBtn.textContent = 'Press keys…';
+                                captureBtn.focus();
+                            });
+                            captureBtn.addEventListener('blur', () => {
+                                if (!capturing) return;
+                                capturing = false;
+                                captureBtn.textContent = comboLabel;
+                            });
+                            captureBtn.addEventListener('keydown', (e) => {
+                                if (!capturing) return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                if (e.key === 'Escape') {
+                                    capturing = false;
+                                    captureBtn.textContent = comboLabel;
+                                    captureBtn.blur();
+                                    return;
+                                }
+                                if (e.key === 'Backspace' || e.key === 'Delete') {
+                                    capturing = false;
+                                    Ψ.hotkeys.rebind(b.script, b.id, '');
+                                    Ψ.glass.toast(`Disabled ${b.script} → ${b.id}`, { type: 'info' });
+                                    renderList();
+                                    return;
+                                }
+                                const next = Ψ.hotkeys.comboFromEvent(e);
+                                if (!next) return; // bare modifier — wait for trigger key
+                                capturing = false;
+                                const conflicts = Ψ.hotkeys.findConflicts(next, b.script, b.id);
+                                if (conflicts.length > 0) {
+                                    const who = conflicts.map((c) => `${c.script}#${c.id}`).join(', ');
+                                    Ψ.glass.toast(`Conflict: ${next} is used by ${who}`, { type: 'error' });
+                                    captureBtn.textContent = comboLabel;
+                                    return;
+                                }
+                                Ψ.hotkeys.rebind(b.script, b.id, next);
+                                Ψ.glass.toast(`Bound ${b.script} → ${next}`, { type: 'success' });
+                                renderList();
+                            });
+                            controls.append(captureBtn);
+
+                            if (b.overridden) {
+                                const resetBtn = $new('button', {
+                                    class: 'a4-btn',
+                                    type: 'button',
+                                    title: `Reset to default (${b.defaultCombo})`,
+                                    style: { padding: '3px 6px', fontSize: '10px' },
+                                }, '↺');
+                                resetBtn.addEventListener('click', () => {
+                                    Ψ.hotkeys.reset(b.script, b.id);
+                                    Ψ.glass.toast(`Reset ${b.script} → ${b.defaultCombo}`, { type: 'info' });
+                                    renderList();
+                                });
+                                controls.append(resetBtn);
+                            }
+
+                            row.append(info, controls);
+                            listWrap.append(row);
+                        }
+                    };
+
+                    filterInput.addEventListener('input', () => { query = filterInput.value; renderList(); });
+                    modeSelect.addEventListener('change', () => { mode = modeSelect.value; renderList(); });
+
+                    const topBar = $new('div', { style: { display: 'flex', gap: '6px', marginBottom: '6px' } }, filterInput, modeSelect);
+
+                    const exportBtn = $new('button', { class: 'a4-btn', type: 'button', style: { padding: '4px 8px', fontSize: '10px' } }, 'Export JSON');
+                    exportBtn.addEventListener('click', () => {
+                        const payload = Ψ.hotkeys.exportOverrides();
+                        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+                            navigator.clipboard.writeText(payload)
+                                .then(() => Ψ.glass.toast('Keymap overrides copied to clipboard', { type: 'success' }))
+                                .catch(() => { console.log('[PageCraft KEYS export]\n' + payload); Ψ.glass.toast('Keymap logged to console', { type: 'info' }); });
+                        } else {
+                            console.log('[PageCraft KEYS export]\n' + payload);
+                            Ψ.glass.toast('Keymap logged to console', { type: 'info' });
+                        }
+                    });
+
+                    const importBtn = $new('button', { class: 'a4-btn', type: 'button', style: { padding: '4px 8px', fontSize: '10px' } }, 'Import JSON');
+                    importBtn.addEventListener('click', () => {
+                        const raw = typeof prompt === 'function' ? prompt('Paste exported PageCraft keymap JSON:') : null;
+                        if (!raw) return;
+                        try {
+                            Ψ.hotkeys.importOverrides(raw);
+                            Ψ.glass.toast('Suite keymap overrides imported', { type: 'success' });
+                            renderList();
+                        } catch (err) {
+                            Ψ.glass.toast(`Import failed: ${err && err.message ? err.message : err}`, { type: 'error' });
+                        }
+                    });
+
+                    const resetAllBtn = $new('button', { class: 'a4-btn', type: 'button', style: { padding: '4px 8px', fontSize: '10px' } }, 'Reset All');
+                    resetAllBtn.addEventListener('click', () => {
+                        Ψ.hotkeys.resetAll();
+                        Ψ.glass.toast('All suite keybind overrides cleared', { type: 'info' });
+                        renderList();
+                    });
+
+                    const footer = $new('div', { style: { display: 'flex', gap: '6px', marginTop: '8px', justifyContent: 'flex-end' } }, exportBtn, importBtn, resetAllBtn);
+
+                    contentEl.append(topBar, summaryEl, listWrap, footer);
+                    renderList();
                 },
             },
             {
@@ -2580,7 +3073,7 @@ function buildSettingsHud() {
                 render: (contentEl) => {
                     contentEl.append($new('div', { class: 'a4-panel' },
                         $new('p', { style: { fontSize: '11px', lineHeight: '1.6' } },
-                            'PageCraft v2.1.0 unifies PageCraft + HostWarp (10 modules in one engine). ' +
+                            'PageCraft v2.2.0 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
                             'Active host rules on this page: ' + (Ψ.hosts.resolve()
                                 ? 'matched — ' + Ψ.hosts.listDomains().filter((d) => location.hostname === d || location.hostname.endsWith('.' + d)).join(', ')
                                 : 'none') +
