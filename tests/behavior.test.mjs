@@ -25,6 +25,7 @@ const SUITES = [
     ["decision-triage-smoke", "tools/decision-triage-smoke.mjs"],
     ["filester", "tests/filester.test.mjs"],
     ["gofile", "tests/gofile.test.mjs"],
+    ["chatgpt-plus", "tests/chatgpt-plus.test.mjs"],
 ];
 
 console.log("── tests/behavior.test.mjs (v2.0.0) ───────────────────────────────");

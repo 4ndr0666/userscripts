@@ -2,7 +2,7 @@
 // @name         4ndr0tools - ChatGPT++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author       4ndr0666
-// @version      1.9.0
+// @version      1.10.0
 // @description  Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.
 // @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%20128%20128%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ChatGPT++.user.js
@@ -10,7 +10,7 @@
 // @match        https://chatgpt.com/*
 // @grant        none
 // @inject-into  page
-// @run-at       document-idle
+// @run-at       document-start
 // @noframes
 // @license      MIT
 // ==/UserScript==
@@ -26,7 +26,7 @@
   pageWin.__bulkimgLoaded = true;
 
   const TAG = '[BulkImg]';
-  const VERSION = '1.9.0';
+  const VERSION = '1.10.0';
   const STORE_KEY = 'bulkimg:settings';
   const HELD_ATTACH_KEY = 'bulkimg:held-attachments';
   const HELD_FILES_KEY = 'bulkimg:held-files';
@@ -39,11 +39,14 @@
 
   // ---------- small helpers ----------
   const SEL = {
-    editor: 'div.ProseMirror[contenteditable="true"], #prompt-textarea, textarea[data-id="root"]',
+    editor: '[data-composer-input] [contenteditable="true"][role="textbox"], div.ProseMirror[contenteditable="true"], #prompt-textarea, textarea[data-id="root"]',
     send: 'button[data-testid="send-button"], button[aria-label="Send prompt"], button[aria-label="Send"], button[aria-label^="Send"]',
     stop: 'button[data-testid="stop-button"], button[aria-label="Stop streaming"], button[aria-label="Stop generating"], button[aria-label="Stop"], button[aria-label^="Stop"]',
     fileInput: 'form input[type="file"], main input[type="file"], input[type="file"][accept*="image"], input[type="file"]',
     uploading: 'form [role="progressbar"], form [data-testid*="upload"], main [role="progressbar"]',
+    modelPicker: 'button.__composer-pill[aria-haspopup="menu"], button[class*="__composer-pill"][aria-haspopup="menu"], button[data-testid="model-switcher-dropdown-button"], header#page-header button[aria-haspopup="menu"], button[aria-label*="Model selector" i], button[aria-label*="Select model" i]',
+    modelMenuItem: '[role="menuitemradio"], [data-testid^="model-switcher-"], [role="menuitem"]',
+    modelMessageSlug: '[data-message-model-slug]',
   };
   const $ = (s) => document.querySelector(s);
   const $$ = (s) => [...document.querySelectorAll(s)];
@@ -127,18 +130,60 @@
     return m ? m[1].toLowerCase() : fallback;
   };
 
-  // ---------- Model Switcher Mode & Permanent 5.6 Pin ----------
+  // ---------- Model Switcher Mode & Permanent 5.6 Pin (2026 DOM + Protocol Lock) ----------
   const MODEL_SWITCH_MODES = Object.freeze(['auto', 'pin-5.6', 'off']);
-  const PINNED_56_SLUG = 'gpt-5-6';
+  const PINNED_56_SLUG = 'gpt-5-6-thinking';
+  const PINNED_56_FALLBACK_SLUGS = Object.freeze(['gpt-5-6-thinking', 'gpt-5-6', 'gpt-5-6-sol', 'gpt-5-6-pro']);
   const PINNED_56_RE = /(?:^|[^0-9])5[._-]6(?:[^0-9]|$)/i;
+  const CHATGPT_PICKER_STORAGE_KEY = 'codex:persisted-atom:chatgpt-last-selected-model-v1';
+  const CHATGPT_PICKER_COOKIE_NAME = 'oai-last-model-config';
+  const EFFORT_TITLE_TO_SLUG = Object.freeze({
+    none: 'none',
+    instant: 'none',
+    light: 'low',
+    low: 'low',
+    medium: 'medium',
+    standard: 'medium',
+    high: 'high',
+    extended: 'extended',
+    'extra high': 'extended',
+    xhigh: 'extended',
+    max: 'max',
+    heavy: 'max',
+    pro: 'max',
+  });
+  const SYNTHETIC_56_PRESETS = Object.freeze([
+    { title: 'Light', model_slug: 'gpt-5-6-thinking', thinking_effort: 'low' },
+    { title: 'Medium', model_slug: 'gpt-5-6-thinking', thinking_effort: 'medium' },
+    { title: 'High', model_slug: 'gpt-5-6-thinking', thinking_effort: 'high' },
+    { title: 'Extra High', model_slug: 'gpt-5-6-thinking', thinking_effort: 'extended' },
+    { title: 'Max', model_slug: 'gpt-5-6-thinking', thinking_effort: 'max' },
+  ]);
 
   function normalizeModelSwitchMode(mode, legacyAutoAlt = true) {
     if (MODEL_SWITCH_MODES.includes(mode)) return mode;
     return legacyAutoAlt === false ? 'off' : 'auto';
   }
 
-  function resolvePinnedModel56(versionsList) {
+  function normalizeEffortValue(effort) {
+    const raw = String(effort || '').trim().toLowerCase();
+    if (!raw) return null;
+    if (Object.prototype.hasOwnProperty.call(EFFORT_TITLE_TO_SLUG, raw)) {
+      return EFFORT_TITLE_TO_SLUG[raw];
+    }
+    return raw;
+  }
+
+  function getAlternatePinned56Slug(currentSlug) {
+    const cur = String(currentSlug || '').trim().toLowerCase();
+    if (cur === 'gpt-5-6-thinking') return 'gpt-5-6';
+    if (cur === 'gpt-5-6') return 'gpt-5-6-thinking';
+    return PINNED_56_SLUG;
+  }
+
+  function resolvePinnedModel56(versionsList, requestedEffort = KEEP) {
     const list = Array.isArray(versionsList) ? versionsList : [];
+    const reqEffortNorm = normalizeEffortValue(requestedEffort);
     const hit = list.find((v) => v && (
       PINNED_56_RE.test(String(v.id || '')) ||
       PINNED_56_RE.test(String(v.name || '')) ||
@@ -146,16 +191,211 @@
       (Array.isArray(v.presets) && v.presets.some((p) => PINNED_56_RE.test(String(p && p.model || ''))))
     ));
     if (hit) {
-      const matchedPreset = (hit.presets || []).find((p) => PINNED_56_RE.test(String(p && p.model || ''))) || (hit.presets || [])[0];
-      const matchedSlug = (hit.slugs || []).find((sl) => PINNED_56_RE.test(String(sl || ''))) || (hit.slugs || [])[0];
+      const presets = Array.isArray(hit.presets) ? hit.presets : [];
+      const presets56 = presets.filter((p) => p && PINNED_56_RE.test(String(p.model || '')));
+      const pool = presets56.length ? presets56 : presets;
+      let matchedPreset = null;
+      if (requestedEffort) {
+        matchedPreset = pool.find((p) =>
+          String(p.title || '').toLowerCase() === String(requestedEffort).trim().toLowerCase() ||
+          normalizeEffortValue(p.effort) === reqEffortNorm
+        ) || null;
+      }
+      if (!matchedPreset) {
+        matchedPreset = pool.find((p) => /thinking/i.test(String(p.model || ''))) || pool[0] || null;
+      }
+      const slugs56 = (hit.slugs || []).filter((sl) => PINNED_56_RE.test(String(sl || '')));
+      const matchedSlug = slugs56.find((sl) => /thinking/i.test(String(sl))) || slugs56[0] || (hit.slugs || [])[0];
       return {
         version: hit.id,
-        name: hit.name || 'GPT-5.6',
-        slug: (matchedPreset && matchedPreset.model) || matchedSlug || hit.id,
-        effort: (matchedPreset && matchedPreset.effort) ? matchedPreset.title : KEEP,
+        name: hit.name || 'GPT-5.6 Sol',
+        slug: (matchedPreset && matchedPreset.model) || matchedSlug || PINNED_56_SLUG,
+        effort: requestedEffort || ((matchedPreset && matchedPreset.effort) ? matchedPreset.title : KEEP),
+        effortSlug: (matchedPreset && matchedPreset.effort) || reqEffortNorm || null,
       };
     }
-    return { version: PINNED_56_SLUG, name: 'GPT-5.6', slug: PINNED_56_SLUG, effort: KEEP };
+    return {
+      version: PINNED_56_SLUG,
+      name: 'GPT-5.6 Sol',
+      slug: PINNED_56_SLUG,
+      effort: requestedEffort || KEEP,
+      effortSlug: reqEffortNorm || null,
+    };
+  }
+
+  function findModelPickerButton() {
+    const vis = firstVisible(SEL.modelPicker);
+    if (vis) return vis;
+    return $(SEL.modelPicker);
+  }
+
+  function readActiveDomModel() {
+    const pickerEl = findModelPickerButton();
+    let label = '';
+    if (pickerEl) {
+      const expanded = pickerEl.getAttribute?.('aria-expanded') === 'true' || pickerEl.getAttribute?.('data-state') === 'open';
+      if (!expanded) {
+        const trunc = typeof pickerEl.querySelector === 'function' ? pickerEl.querySelector('span.truncate') : null;
+        label = String((trunc ? trunc.textContent : pickerEl.textContent) || '').replace(/\s+/g, ' ').trim();
+      }
+    }
+    const msgNodes = $$(SEL.modelMessageSlug);
+    const lastMsgNode = msgNodes.length ? msgNodes[msgNodes.length - 1] : null;
+    const messageSlug = lastMsgNode ? String(lastMsgNode.getAttribute?.('data-message-model-slug') || '').trim() : '';
+    const is56 = PINNED_56_RE.test(label) || PINNED_56_RE.test(messageSlug);
+    return { label, messageSlug, is56, pickerEl };
+  }
+
+  function syncChatGPTLocalModelState(slug, effort = null) {
+    if (!slug) return false;
+    const effortSlug = normalizeEffortValue(effort);
+    let synced = false;
+    try {
+      const payload = effortSlug ? { slug, thinkingEffort: effortSlug } : { slug };
+      localStorage.setItem(CHATGPT_PICKER_STORAGE_KEY, JSON.stringify(payload));
+      synced = true;
+    } catch {}
+    try {
+      if (typeof document !== 'undefined' && typeof document.cookie === 'string') {
+        const cookieVal = effortSlug ? { model: slug, effort: effortSlug } : { model: slug };
+        document.cookie = `${CHATGPT_PICKER_COOKIE_NAME}=${encodeURIComponent(JSON.stringify(cookieVal))}; path=/; SameSite=Lax`;
+        synced = true;
+      }
+    } catch {}
+    return synced;
+  }
+
+  const committedFiberConvs = new Set();
+  function recommitComposerModelViaFiber(targetSlug, targetEffort = null) {
+    if (!targetSlug) return { ok: false, via: 'none', slug: null };
+    const editors = $$(SEL.editor).filter((el) => {
+      if (!el) return false;
+      if (typeof el.closest === 'function' && el.closest('[hidden],[inert],[aria-hidden="true"]')) return false;
+      return visible(el) || editorsFallbackAllowed(el);
+    });
+    const active = editors.find((el) => el === document.activeElement || (typeof el.contains === 'function' && el.contains(document.activeElement)));
+    const ordered = active ? [active, ...editors.filter((e) => e !== active)] : editors;
+    const effortSlug = normalizeEffortValue(targetEffort);
+    for (const editor of ordered) {
+      let el = editor;
+      let fiber = null;
+      while (el) {
+        const key = Object.getOwnPropertyNames(el).find((k) => k.startsWith('__reactFiber$'));
+        if (key && el[key]) { fiber = el[key]; break; }
+        el = el.parentElement;
+      }
+      while (fiber) {
+        for (const f of [fiber, fiber.alternate]) {
+          const p = f && f.memoizedProps;
+          if (p && typeof p.onModelChange === 'function' && p.selectedModel && typeof p.selectedModel.slug === 'string') {
+            const convKey = `${p.conversationId || location.pathname}:${targetSlug}:${effortSlug || ''}`;
+            const alreadyMatched = p.selectedModel.slug === targetSlug &&
+              (!effortSlug || (p.selectedModel.thinkingEffort || p.selectedModel.thinking_effort) === effortSlug);
+            if (alreadyMatched) {
+              committedFiberConvs.add(convKey);
+              return { ok: true, via: 'fiber-already-matched', slug: targetSlug };
+            }
+            if (committedFiberConvs.has(convKey)) {
+              return { ok: true, via: 'fiber-cached', slug: targetSlug };
+            }
+            committedFiberConvs.add(convKey);
+            try {
+              const nextModel = {
+                ...p.selectedModel,
+                slug: targetSlug,
+                ...(effortSlug ? { thinkingEffort: effortSlug, thinking_effort: effortSlug } : {}),
+              };
+              p.onModelChange(nextModel);
+              return { ok: true, via: 'fiber-recommit', slug: targetSlug };
+            } catch (err) {
+              console.warn(TAG, 'fiber model recommit skipped', err);
+              return { ok: false, via: 'fiber-error', slug: targetSlug };
+            }
+          }
+        }
+        fiber = fiber.return;
+      }
+    }
+    return { ok: false, via: 'fiber-unavailable', slug: targetSlug };
+  }
+
+  function editorsFallbackAllowed(el) {
+    return !!el && typeof el.getClientRects === 'function' && el.getClientRects().length === 0 && !document.body;
+  }
+
+  function ensureDomModel56(targetSlug = PINNED_56_SLUG, targetEffort = null) {
+    const slug = targetSlug || PINNED_56_SLUG;
+    const syncedLocal = syncChatGPTLocalModelState(slug, targetEffort);
+    const fiberRes = recommitComposerModelViaFiber(slug, targetEffort);
+    let clickedMenuItem = false;
+    try {
+      const openItems = $$(SEL.modelMenuItem).filter(visible);
+      if (openItems.length > 0) {
+        const hit = openItems.find((item) => {
+          const tid = String(item.getAttribute?.('data-testid') || '');
+          const txt = String(item.textContent || '').trim();
+          return PINNED_56_RE.test(tid) || PINNED_56_RE.test(txt);
+        });
+        if (hit && hit.getAttribute?.('aria-checked') !== 'true' && hit.getAttribute?.('data-state') !== 'checked') {
+          hit.click();
+          clickedMenuItem = true;
+        }
+      }
+    } catch (e) {
+      console.warn(TAG, 'menu radio select skipped', e);
+    }
+    return {
+      ok: syncedLocal || fiberRes.ok || clickedMenuItem,
+      slug,
+      syncedLocal,
+      fiber: fiberRes,
+      clickedMenuItem,
+      dom: readActiveDomModel(),
+    };
+  }
+
+  function ensureModelsPayloadIncludes56(payload) {
+    if (!payload || typeof payload !== 'object') return false;
+    let mutated = false;
+    if (Array.isArray(payload.versions)) {
+      const existing = payload.versions.find((v) => v && (
+        PINNED_56_RE.test(String(v.id || '')) ||
+        PINNED_56_RE.test(String(v.display_text_full || v.display_text || v.title || '')) ||
+        (Array.isArray(v.slugs) && v.slugs.some((sl) => PINNED_56_RE.test(String(sl || ''))))
+      ));
+      if (existing) {
+        if (existing.enabled === false) { existing.enabled = true; mutated = true; }
+      } else {
+        payload.versions.push({
+          id: PINNED_56_SLUG,
+          display_text: 'GPT-5.6',
+          display_text_full: 'GPT-5.6 Sol',
+          enabled: true,
+          slugs: ['gpt-5-6-thinking', 'gpt-5-6'],
+          intelligence_presets: SYNTHETIC_56_PRESETS.map((p) => ({ ...p })),
+        });
+        mutated = true;
+      }
+    }
+    if (Array.isArray(payload.models)) {
+      const existingModel = payload.models.find((m) => m && PINNED_56_RE.test(String(m.slug || m.id || m.title || '')));
+      if (existingModel) {
+        if (existingModel.enabled === false) { existingModel.enabled = true; mutated = true; }
+        if (Array.isArray(existingModel.tags) && existingModel.tags.includes('hidden')) {
+          existingModel.tags = existingModel.tags.filter((t) => t !== 'hidden');
+          mutated = true;
+        }
+      } else {
+        payload.models.push({
+          slug: PINNED_56_SLUG,
+          title: 'GPT-5.6 Sol',
+          enabled: true,
+          tags: [],
+        });
+        mutated = true;
+      }
+    }
+    return mutated;
   }
 
   // ---------- settings & persistent JSON helpers ----------
@@ -305,7 +545,13 @@
     for (const inp of $$(SEL.fileInput)) {
       if (!inp) continue;
       try { inp.value = ''; } catch {}
-      try { inp.files = []; } catch {}
+      try {
+        if (typeof DataTransfer === 'function') {
+          inp.files = new DataTransfer().files;
+        } else {
+          inp.files = [];
+        }
+      } catch {}
     }
   }
 
@@ -751,7 +997,8 @@
     const tz = new Date().getTimezoneOffset();
     const gizmoId = baseProjectIdOf(location.pathname) || null;
     const convId = convIdOf(location.pathname) || null;
-    const reqModel = (override && override.version) || (versions && versions[0]?.slugs?.[0]) || null;
+    const activeOvr = override || permanentOverride;
+    const reqModel = (activeOvr && (activeOvr.pinnedSlug || activeOvr.version)) || (versions && versions[0]?.slugs?.[0]) || null;
 
     let initJson = null;
     try {
@@ -790,14 +1037,21 @@
   }
 
   function lockFor(versionId, effort) {
-    if (!versions || !limits) return null;
+    if (!limits || !Array.isArray(limits.lockedModels) || !limits.lockedModels.length) return null;
+    const list = Array.isArray(versions) ? versions : [];
     if (effort) {
-      const vers = versionId ? versions.filter((v) => v.id === versionId) : versions;
-      const slugs = vers.flatMap((v) => v.presets.filter((p) => p.title === effort).map((p) => p.model));
+      const vers = versionId ? list.filter((v) => v.id === versionId) : list;
+      const slugs = vers.flatMap((v) => (v.presets || []).filter((p) => p.title === effort).map((p) => p.model));
+      if (!slugs.length && versionId) {
+        slugs.push(versionId, ...(PINNED_56_RE.test(String(versionId)) ? PINNED_56_FALLBACK_SLUGS : []));
+      }
       return limits.lockedModels.find((l) => slugs.includes(l.slug)) || null;
     }
     if (versionId) {
-      const slugs = versions.filter((v) => v.id === versionId).flatMap((v) => [...v.slugs, ...v.presets.map((p) => p.model)]);
+      const slugs = list.filter((v) => v.id === versionId).flatMap((v) => [...(v.slugs || []), ...(v.presets || []).map((p) => p.model)]);
+      if (!slugs.length) {
+        slugs.push(versionId, ...(PINNED_56_RE.test(String(versionId)) ? PINNED_56_FALLBACK_SLUGS : []));
+      }
       return limits.lockedModels.find((l) => slugs.includes(l.slug)) || null;
     }
     return null;
@@ -844,10 +1098,12 @@
   }
 
   async function alternateModelOnFailure(s = null, ui = null) {
-    if (s && normalizeModelSwitchMode(s.modelSwitchMode, s.autoAltModel) === 'pin-5.6') {
-      const pin56 = resolvePinnedModel56(versions);
-      override = { version: pin56.version, effort: (s && s.effort) || KEEP, pinnedSlug: pin56.slug };
-      s.version = pin56.version;
+    const effSettings = s || load();
+    if (normalizeModelSwitchMode(effSettings.modelSwitchMode, effSettings.autoAltModel) === 'pin-5.6') {
+      const pin56 = resolvePinnedModel56(versions, effSettings.effort || KEEP);
+      override = { version: pin56.version, effort: effSettings.effort || KEEP, pinnedSlug: pin56.slug, effortSlug: pin56.effortSlug };
+      if (s) s.version = pin56.version;
+      ensureDomModel56(pin56.slug, pin56.effortSlug || effSettings.effort || null);
       return null;
     }
     if (!versions || !versions.length) {
@@ -897,30 +1153,40 @@
   function syncPermanentOverride(settings) {
     const mode = normalizeModelSwitchMode(settings && settings.modelSwitchMode, settings && settings.autoAltModel);
     if (mode === 'pin-5.6') {
-      const pin56 = resolvePinnedModel56(versions);
+      const reqEffort = (settings && settings.effort) || KEEP;
+      const pin56 = resolvePinnedModel56(versions, reqEffort);
       permanentOverride = {
         version: pin56.version,
-        effort: (settings && settings.effort) || KEEP,
+        effort: reqEffort,
         pinnedSlug: pin56.slug,
+        effortSlug: pin56.effortSlug,
       };
+      syncChatGPTLocalModelState(pin56.slug, pin56.effortSlug || reqEffort || null);
     } else {
       permanentOverride = null;
     }
     return permanentOverride;
   }
 
-  function rewriteBody(b) {
-    if (!b || typeof b !== 'object') return false;
-    let mutated = false;
+  // Arm permanentOverride immediately at document-start when pin-5.6 is saved
+  syncPermanentOverride(load());
+
+  function rewriteBodyDetailed(b) {
+    const result = { mutated: false, mutatedModel: false, mutatedAttachments: false, targetSlug: null };
+    if (!b || typeof b !== 'object') return result;
 
     captureAttachmentsFromBody(b);
 
     if (injectHeldAttachmentsIntoBody(b)) {
-      mutated = true;
+      result.mutated = true;
+      result.mutatedAttachments = true;
     }
 
     const activeOverride = override || permanentOverride;
     if (activeOverride && typeof b.model === 'string') {
+      const serverDefault = b.model;
+      let nextModel = null;
+      let nextEffort = undefined; // undefined = preserve existing, null = delete, string = set
       if (versions) {
         const cur = versions.find((v) => v.slugs.includes(b.model) || v.presets.some((p) => p.model === b.model));
         const curPreset = cur?.presets.find((p) => p.model === b.model && (p.effort || null) === (b.thinking_effort || null));
@@ -929,35 +1195,86 @@
         const p = ver?.presets.find((x) => x.title === title) || ver?.presets[0] ||
           (ver?.slugs.length ? { model: ver.slugs[0], effort: null } : null);
         if (p) {
-          b.model = p.model;
-          if (p.effort) b.thinking_effort = p.effort; else delete b.thinking_effort;
-          mutated = true;
-          return mutated;
+          nextModel = p.model;
+          nextEffort = p.effort || null;
         }
       }
-      if (activeOverride.pinnedSlug) {
-        b.model = activeOverride.pinnedSlug;
-        delete b.thinking_effort;
-        mutated = true;
+      if (!nextModel && activeOverride.pinnedSlug) {
+        nextModel = activeOverride.pinnedSlug;
+        const explicitEffort = activeOverride.effortSlug || normalizeEffortValue(activeOverride.effort);
+        if (explicitEffort) {
+          nextEffort = explicitEffort;
+        } else if (/thinking/i.test(nextModel) && typeof b.thinking_effort === 'string' && b.thinking_effort) {
+          nextEffort = b.thinking_effort;
+        } else {
+          nextEffort = null;
+        }
+      }
+      if (nextModel) {
+        const modelChanged = b.model !== nextModel;
+        const effortChanged = nextEffort !== undefined && (b.thinking_effort || null) !== (nextEffort || null);
+        if (modelChanged) {
+          b.requested_default_model = serverDefault;
+          b.one_off_model_override = true;
+        }
+        b.model = nextModel;
+        if (nextEffort) {
+          b.thinking_effort = nextEffort;
+        } else if (nextEffort === null) {
+          delete b.thinking_effort;
+        }
+        result.targetSlug = nextModel;
+        if (modelChanged || effortChanged || activeOverride.pinnedSlug) {
+          result.mutated = true;
+          result.mutatedModel = true;
+        }
       }
     }
-    return mutated;
+    return result;
+  }
+
+  function rewriteBody(b) {
+    return rewriteBodyDetailed(b).mutated;
   }
 
   const patchedFetch = async function (input, init) {
-    harvestHeadersFromInit(init);
-    let originalInit = init;
-    let wasRewritten = false;
+    harvestHeadersFromInit(init || (typeof input === 'object' ? input : null));
+    const originalInit = init;
+    let rewriteInfo = { mutated: false, mutatedModel: false, mutatedAttachments: false, targetSlug: null };
     let path = '';
+    let method = 'GET';
+    let parsedUrl = null;
     try {
-      const method = ((init && init.method) || (typeof input === 'object' && input && input.method) || 'GET').toUpperCase();
+      method = ((init && init.method) || (typeof input === 'object' && input && input.method) || 'GET').toUpperCase();
       const rawUrl = typeof input === 'string' ? input : (input && typeof input.url === 'string' ? input.url : String(input));
-      path = new URL(rawUrl, location.href).pathname;
+      parsedUrl = new URL(rawUrl, location.href);
+      path = parsedUrl.pathname;
+
+      const activeOverride = override || permanentOverride;
+      const isPin56 = !!(activeOverride && activeOverride.pinnedSlug && PINNED_56_RE.test(String(activeOverride.pinnedSlug)));
+
+      // 1. Keep local picker state synced when ChatGPT attempts PATCH user_last_used_model_config
+      if (method === 'PATCH' && path === '/backend-api/settings/user_last_used_model_config' && isPin56) {
+        syncChatGPTLocalModelState(activeOverride.pinnedSlug, activeOverride.effortSlug || activeOverride.effort || parsedUrl.searchParams.get('thinking_effort'));
+      }
+
+      // 2. Ask /backend-api/conversation/init to initialize with the locked 5.6 model
+      if (method === 'POST' && path === '/backend-api/conversation/init' && isPin56 && init && typeof init.body === 'string') {
+        try {
+          const initBody = JSON.parse(init.body);
+          if (initBody && typeof initBody === 'object') {
+            initBody.requested_default_model = activeOverride.pinnedSlug;
+            init = { ...init, body: JSON.stringify(initBody) };
+          }
+        } catch {}
+      }
+
+      // 3. Rewrite outgoing conversation payload (model lock + held images)
       if (init && typeof init.body === 'string' && method === 'POST') {
         if (path.startsWith('/backend-api/f/conversation') || path === '/backend-api/conversation') {
           const b = JSON.parse(init.body);
-          if (rewriteBody(b)) {
-            wasRewritten = true;
+          rewriteInfo = rewriteBodyDetailed(b);
+          if (rewriteInfo.mutated) {
             init = { ...init, body: JSON.stringify(b) };
             console.log(TAG, 'request rewritten →', b.model, b.thinking_effort || '', `held_imgs=${heldAttachments.pointers.length}`);
           }
@@ -967,13 +1284,44 @@
 
     try {
       const res = await pageFetch(input, init);
+      const activeOverride = override || permanentOverride;
+      const isPin56 = !!(activeOverride && activeOverride.pinnedSlug && PINNED_56_RE.test(String(activeOverride.pinnedSlug)));
+
+      // Harvest usage limits & override server-default model slug on /backend-api/conversation/init
       if (res && res.ok && (path === '/backend-api/conversation/init' || path.startsWith('/backend-api/accounts/check/'))) {
         try {
           if (typeof res.clone === 'function') {
-            res.clone().json().then((j) => {
-              limits = parseLimitsPayload(j, limits);
+            if (path === '/backend-api/conversation/init' && isPin56 && typeof Response === 'function') {
+              const initData = await res.clone().json();
+              limits = parseLimitsPayload(initData, limits);
               onLimitsUpdated(limits);
-            }).catch(() => {});
+              if (initData && typeof initData === 'object') {
+                initData.default_model_slug = activeOverride.pinnedSlug;
+                initData.intended_default_model_slug = activeOverride.pinnedSlug;
+                return new Response(JSON.stringify(initData), {
+                  status: res.status,
+                  statusText: res.statusText,
+                  headers: res.headers,
+                });
+              }
+            } else {
+              res.clone().json().then((j) => {
+                limits = parseLimitsPayload(j, limits);
+                onLimitsUpdated(limits);
+              }).catch(() => {});
+            }
+          }
+        } catch {}
+      } else if (res && res.ok && path === '/backend-api/models' && isPin56 && typeof res.clone === 'function' && typeof Response === 'function') {
+        // Un-hide or inject GPT-5.6 in /backend-api/models so native & BulkImg pickers retain 5.6
+        try {
+          const modelsData = await res.clone().json();
+          if (ensureModelsPayloadIncludes56(modelsData)) {
+            return new Response(JSON.stringify(modelsData), {
+              status: res.status,
+              statusText: res.statusText,
+              headers: res.headers,
+            });
           }
         } catch {}
       } else if (res && !res.ok && res.status === 429 && (path.startsWith('/backend-api/f/conversation') || path === '/backend-api/conversation')) {
@@ -982,16 +1330,43 @@
             res.clone().json().then((errJson) => applyRateLimitErrorToLimits(errJson, 429)).catch(() => {});
           }
         } catch {}
+        return res;
       }
-      if (wasRewritten && res && !res.ok && res.status >= 400) {
-        console.warn(TAG, `masked failed rewritten POST (${res.status}); retrying statelessly with base payload`);
+
+      // 404 Model Not Found while pin-5.6 is active: retry once with alternate 5.6 slug instead of downgrading to GPT-6
+      if (rewriteInfo.mutatedModel && isPin56 && res && res.status === 404 && init && typeof init.body === 'string') {
+        try {
+          const retryBody = JSON.parse(init.body);
+          const altSlug = getAlternatePinned56Slug(retryBody.model);
+          if (altSlug && altSlug !== retryBody.model) {
+            console.warn(TAG, `404 on ${retryBody.model}; retrying with alternate 5.6 slug → ${altSlug}`);
+            retryBody.model = altSlug;
+            if (!/thinking/i.test(altSlug)) delete retryBody.thinking_effort;
+            if (permanentOverride) permanentOverride.pinnedSlug = altSlug;
+            if (override && override.pinnedSlug) override.pinnedSlug = altSlug;
+            syncChatGPTLocalModelState(altSlug, retryBody.thinking_effort || null);
+            return await pageFetch(input, { ...init, body: JSON.stringify(retryBody) });
+          }
+        } catch {}
+      }
+
+      // Attachment-only 4xx retry (never on 429, never silently dropping an active 5.6 lock)
+      if (rewriteInfo.mutatedAttachments && res && !res.ok && (res.status === 400 || res.status === 413 || res.status === 422)) {
+        console.warn(TAG, `masked failed rewritten POST (${res.status}); clearing held attachments and retrying`);
         heldAttachments = { pointers: [], attachments: [] };
         onHeldChange();
+        if (originalInit && typeof originalInit.body === 'string' && isPin56) {
+          try {
+            const baseBody = JSON.parse(originalInit.body);
+            rewriteBodyDetailed(baseBody);
+            return await pageFetch(input, { ...originalInit, body: JSON.stringify(baseBody) });
+          } catch {}
+        }
         return await pageFetch(input, originalInit);
       }
       return res;
     } catch (fetchErr) {
-      if (wasRewritten) {
+      if (rewriteInfo.mutatedAttachments && !rewriteInfo.mutatedModel) {
         console.warn(TAG, 'masked fetch exception on rewritten POST; retrying statelessly', fetchErr);
         return await pageFetch(input, originalInit);
       }
@@ -1406,10 +1781,11 @@
       const switchMode = normalizeModelSwitchMode(s.modelSwitchMode, s.autoAltModel);
       s.modelSwitchMode = switchMode;
       s.autoAltModel = switchMode === 'auto';
-      const pinned56 = switchMode === 'pin-5.6' ? resolvePinnedModel56(versions) : null;
+      const pinned56 = switchMode === 'pin-5.6' ? resolvePinnedModel56(versions, s.effort || KEEP) : null;
       if (pinned56) {
         s.version = pinned56.version;
         if (ui && typeof ui.setModelSelection === 'function') ui.setModelSelection(pinned56.version, s.effort || KEEP);
+        ensureDomModel56(pinned56.slug, pinned56.effortSlug || s.effort || null);
       }
       syncPermanentOverride(s);
 
@@ -1425,7 +1801,7 @@
       if (limits?.imagesLeft != null && limits.imagesLeft < count) count = limits.imagesLeft;
 
       override = pinned56
-        ? { version: pinned56.version, effort: s.effort || KEEP, pinnedSlug: pinned56.slug }
+        ? { version: pinned56.version, effort: s.effort || KEEP, pinnedSlug: pinned56.slug, effortSlug: pinned56.effortSlug }
         : ((s.version || s.effort) && versions ? { version: s.version, effort: s.effort } : null);
       let target = null;
       if (s.mode === 'new') {
@@ -1448,6 +1824,9 @@
             if (target?.name) {
               const pid = projectIdOf(location.pathname);
               if (pid) target = { id: pid, name: target.name };
+            }
+            if (pinned56) {
+              ensureDomModel56(pinned56.slug, pinned56.effortSlug || s.effort || null);
             }
           }
           const wait = s.mode === 'same' || s.wait;
@@ -1682,9 +2061,10 @@
       const mode = normalizeModelSwitchMode(q('#modelSwitchMode').value, true);
       const pinned = mode === 'pin-5.6';
       if (pinned) {
-        const pin56 = resolvePinnedModel56(versions);
+        const pin56 = resolvePinnedModel56(versions, q('#effort').value);
         fillVersions(pin56.version);
         fillEfforts(q('#effort').value);
+        ensureDomModel56(pin56.slug, pin56.effortSlug || q('#effort').value || null);
       }
       q('#ver').disabled = pinned;
       syncPermanentOverride({ modelSwitchMode: mode, effort: q('#effort').value });
@@ -1914,13 +2294,19 @@
         return [t];
       }));
     };
-    q('#clearGal').addEventListener('click', () => { jobs.length = 0; galSnap = null; onGalleryChange(); });
+    q('#clearGal').addEventListener('click', () => {
+      jobs.length = 0;
+      galSnap = null;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      onGalleryChange();
+    });
 
     const refreshLimits = async () => { limits = await loadLimits().catch(() => limits); ui.renderLimits(limits); syncForce(); };
     const refreshVersions = async () => {
       try { await loadVersions(); fillVersions(q('#ver').value); fillEfforts(q('#effort').value); syncModelSwitchMode(); } catch (e) { console.warn(TAG, e); }
     };
 
+    const persistSettings = () => saveJSON(STORE_KEY, ui.read());
     q('.fab').addEventListener('click', () => {
       const opening = !panel.classList.contains('open');
       panel.classList.toggle('open');
@@ -1931,30 +2317,137 @@
       if (!running) refreshLimits();
     });
     q('#refreshLimits').addEventListener('click', refreshLimits);
-    q('#ver').addEventListener('change', () => fillEfforts(q('#effort').value));
-    q('#effort').addEventListener('change', () => { syncForce(); syncModelSwitchMode(); saveJSON(STORE_KEY, ui.read()); });
-    q('#modelSwitchMode').addEventListener('change', () => { syncModelSwitchMode(); saveJSON(STORE_KEY, ui.read()); });
-    q('#m').addEventListener('change', syncMode);
+    q('#ver').addEventListener('change', () => { fillEfforts(q('#effort').value); persistSettings(); });
+    q('#effort').addEventListener('change', () => { syncForce(); syncModelSwitchMode(); persistSettings(); });
+    q('#modelSwitchMode').addEventListener('change', () => { syncModelSwitchMode(); persistSettings(); });
+    q('#m').addEventListener('change', () => { syncMode(); persistSettings(); });
+    q('#proj').addEventListener('change', persistSettings);
+    q('#wait').addEventListener('change', persistSettings);
+    q('#force').addEventListener('change', persistSettings);
+    q('#smartStop').addEventListener('change', persistSettings);
+    q('#autoCleanFailed').addEventListener('change', persistSettings);
+    q('#clarifyReply').addEventListener('change', persistSettings);
     q('.go').addEventListener('click', () => { if (!running) run(ui); });
     q('.stop').addEventListener('click', () => { cancelled = true; ui.status('Stopping after the current one…'); });
     root.addEventListener('keydown', (e) => e.stopPropagation());
     q('#p').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !running) run(ui); });
 
+    // Debounced MutationObserver to re-assert 5.6 DOM/Fiber lock on React SPA route/composer re-renders
+    let modelLockObserver = null;
+    let modelLockDebounce = null;
+    const scheduleModelLockCheck = () => {
+      if (!permanentOverride || running) return;
+      if (modelLockDebounce) clearTimeout(modelLockDebounce);
+      modelLockDebounce = setTimeout(() => {
+        modelLockDebounce = null;
+        if (!permanentOverride || running) return;
+        ensureDomModel56(permanentOverride.pinnedSlug, permanentOverride.effortSlug || permanentOverride.effort || null);
+      }, 100);
+    };
+    const ensureModelLockObserver = () => {
+      if (modelLockObserver || typeof MutationObserver !== 'function' || !document.body) return;
+      try {
+        modelLockObserver = new MutationObserver(scheduleModelLockCheck);
+        modelLockObserver.observe(document.body, { childList: true, subtree: true });
+      } catch (e) { console.warn(TAG, 'modelLockObserver skipped', e); }
+    };
+
     const attach = () => {
       if (typeof document.hidden === 'boolean' && document.hidden) return;
       try {
         if (document.body && !document.body.contains(host)) document.body.appendChild(host);
+        ensureModelLockObserver();
       } catch (e) { console.warn(TAG, 'attach deferred', e); }
     };
     attach();
     const attachTimer = setInterval(attach, 2000);
+    if (permanentOverride) {
+      ensureDomModel56(permanentOverride.pinnedSlug, permanentOverride.effortSlug || permanentOverride.effort || null);
+    }
     if (typeof window.addEventListener === 'function') {
       window.addEventListener('pagehide', () => {
         clearInterval(attachTimer);
+        if (modelLockDebounce) { clearTimeout(modelLockDebounce); modelLockDebounce = null; }
+        if (modelLockObserver) { try { modelLockObserver.disconnect(); } catch {} modelLockObserver = null; }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
       }, { once: true });
     }
   }
 
-  buildUI();
+  // Expose frozen non-enumerable diagnostic & unit-test bridge (zero global pollution)
+  try {
+    Object.defineProperty(pageWin, '__bulkimgApi', {
+      configurable: true,
+      enumerable: false,
+      value: Object.freeze({
+        VERSION,
+        SEL,
+        MODEL_SWITCH_MODES,
+        PINNED_56_SLUG,
+        PINNED_56_FALLBACK_SLUGS,
+        PINNED_56_RE,
+        CHATGPT_PICKER_STORAGE_KEY,
+        CHATGPT_PICKER_COOKIE_NAME,
+        normalizeResetIso,
+        rel,
+        when,
+        resets,
+        assetExt,
+        esc,
+        projectIdOf,
+        baseProjectIdOf,
+        convIdOf,
+        normalizeModelSwitchMode,
+        normalizeEffortValue,
+        getAlternatePinned56Slug,
+        resolvePinnedModel56,
+        findModelPickerButton,
+        readActiveDomModel,
+        syncChatGPTLocalModelState,
+        recommitComposerModelViaFiber,
+        ensureDomModel56,
+        ensureModelsPayloadIncludes56,
+        extractImageQuotaEntry,
+        computeRemainingFromEntry,
+        parseLimitsPayload,
+        applyRateLimitErrorToLimits,
+        lockFor,
+        selectAlternateModel,
+        alternateModelOnFailure,
+        isAssistantClarificationQuestion,
+        buildClarificationReply,
+        syncPermanentOverride,
+        rewriteBodyDetailed,
+        rewriteBody,
+        captureAttachmentsFromBody,
+        injectHeldAttachmentsIntoBody,
+        removeHeldImageAt,
+        clearHeldImages,
+        extractPointerIdsFromMessage,
+        thread,
+        getState: () => ({
+          versions,
+          limits,
+          override,
+          permanentOverride,
+          heldFilesCount: heldFiles.length,
+          heldPointersCount: heldAttachments.pointers.length,
+          jobsCount: jobs.length,
+        }),
+        setTestState: (patch = {}) => {
+          if ('versions' in patch) versions = patch.versions;
+          if ('limits' in patch) limits = patch.limits;
+          if ('override' in patch) override = patch.override;
+          if ('permanentOverride' in patch) permanentOverride = patch.permanentOverride;
+          if ('holdEnabled' in patch) holdEnabled = !!patch.holdEnabled;
+        },
+      }),
+    });
+  } catch {}
+
+  if (typeof document !== 'undefined' && document.readyState === 'loading' && typeof document.addEventListener === 'function') {
+    document.addEventListener('DOMContentLoaded', () => buildUI(), { once: true });
+  } else {
+    buildUI();
+  }
 })();
