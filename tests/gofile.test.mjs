@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - Gofile++.user.js");
 const distCode = fs.readFileSync(DIST_FILE, "utf8");
 
-assert.ok(distCode.includes("@version     3.3.1"), "dist Gofile++ must be v3.3.1");
+assert.ok(distCode.includes("@version     3.3.2"), "dist Gofile++ must be v3.3.2");
 assert.ok(!/\.innerHTML\s*=/.test(distCode), "dist Gofile++ must contain zero innerHTML sink assignments");
 assert.ok(distCode.includes("__4NDR0_HOTKEY_BUS__"), "dist Gofile++ must wire __4NDR0_HOTKEY_BUS__");
 assert.ok(distCode.includes("gfKernelLessGmFetch"), "dist Gofile++ must retain gfKernelLessGmFetch kernel-less fallback");
@@ -279,7 +279,7 @@ const sandbox = {
 
 vm.runInNewContext(distCode, sandbox, { filename: "Gofile++.user.js" });
 const gfApi = fakeWindow.__4NDR0_GOFILE__;
-assert.ok(gfApi && gfApi.version === "3.3.1", "__4NDR0_GOFILE__ v3.3.1 diagnostic surface must be exposed");
+assert.ok(gfApi && gfApi.version === "3.3.2", "__4NDR0_GOFILE__ v3.3.2 diagnostic surface must be exposed");
 
 // Wait for boot autoLoadAllPages (page 2) to settle
 await new Promise((r) => setTimeout(r, 90));
@@ -378,7 +378,7 @@ const mpvOk = await gfApi.streamToLocalMpv("https://cdn.gofile.io/hls/f_huge/mas
 assert.equal(mpvOk, true, "streamToLocalMpv must dispatch to local MPV bridge");
 assert.equal(mpvBridgeHits.length, 1, "MPV bridge at 127.0.0.1:19999 must receive POST payload");
 const probe = gfApi.executeDiagnosticProbe();
-assert.equal(probe.version, "3.3.1", "executeDiagnosticProbe must report v3.3.1");
+assert.equal(probe.version, "3.3.2", "executeDiagnosticProbe must report v3.3.2");
 assert.ok(probe.ledgerM3u8 >= 1 && probe.ledgerFiles >= 4, "diagnostic probe must report ledger m3u8 and CDN counts");
 
 // 9. Full Bunkr++ Hotkey bus announcement parity (V/B/S/U/M/K/L/R)
@@ -481,4 +481,16 @@ gfApi.renderBulkList();
 gfApi.toggleBulkPanel(false);
 assert.equal(bulkPanelEl.classList.contains("psi-open"), false, "toggleBulkPanel(false) must close bulk panel cleanly");
 
-console.log("GOFILE++ TEST: ALL PASS (62 assertions)");
+// 13. R23 Regression: @connect gofile.io + nativeDownload falls back to browser-native anchor when GM_download & gmFetch throw NetError
+assert.ok(distCode.includes("@connect     gofile.io"), "dist Gofile++ must declare @connect gofile.io");
+assert.ok(distCode.includes("@connect     127.0.0.1"), "dist Gofile++ must declare @connect 127.0.0.1");
+const savedGmDl = sandbox.GM_download;
+const savedGmXhr = sandbox.GM_xmlhttpRequest;
+sandbox.GM_download = (opts) => { if (opts.onerror) opts.onerror({ error: "network" }); };
+sandbox.GM_xmlhttpRequest = (opts) => { if (opts.onerror) opts.onerror(new Error("network error")); };
+const fallbackOk = await gfApi.nativeDownload("https://store-na-phx-5.gofile.io/download/web/vid77/large_clip.mp4", "large_clip.mp4");
+assert.equal(fallbackOk, true, "nativeDownload must fall back cleanly to browser-native anchor when GM_download & gmFetch fail with NetError");
+sandbox.GM_download = savedGmDl;
+sandbox.GM_xmlhttpRequest = savedGmXhr;
+
+console.log("GOFILE++ TEST: ALL PASS (65 assertions)");

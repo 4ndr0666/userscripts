@@ -504,3 +504,11 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
   - Extracted pure `orderFolderItems(items, mode)` (zero DOM side effects, zero panel refresh) used by `sortDirectoryItems()`, `renderBulkList()`, and `getBulkTargets()`, structurally breaking the `renderBulkList` ↔ `sortDirectoryItems` mutual recursion.
   - Added `_renderingBulkList` re-entrancy guard in `renderBulkList()` and `refreshBulkListIfOpen()` plus `opts.skipBulkRefresh` in `sortDirectoryItems()`.
 - **Verification:** `tests/gofile.test.mjs` expanded to **62 assertions** (open-panel `toggleBulkPanel(true)` + `sortDirectoryItems()` + `renderBulkList()` regression); `npm run check` **9/9 PASS**; `tests/behavior.test.mjs` **12/12 PASS**; `0 MISSING` units; `perf.contract.json` VERIFIED; Tier T3 certified.
+
+### Round 23 — Gofile++ v3.3.2 Direct Download Resilience (`@connect gofile.io` + Cookie Sync + Browser-Native Fallback) (2026-12-04)
+
+- **Trigger:** Operator live console trace on Violentmonkey (`Gofile++ v3.3.1`) showed `[Ψ-Gofile] nativeDownload failed: NetError: network error at HttpRequested` when `GM_download` and `gmFetch` attempted cross-origin blob downloads from `store-*.gofile.io`.
+- **Gofile++ (`v3.3.1` → `v3.3.2`):**
+  - Added explicit `@connect gofile.io` and `@connect 127.0.0.1` alongside `@connect api.gofile.io` and `@connect localhost`.
+  - Added `syncAccountCookie(token)` syncing `accountToken` on `.gofile.io`, `Referer: https://gofile.io/`, cookie-less `GM_download` retry for Violentmonkey, and Tier-3 `triggerBrowserAnchorDownload()` fallback so large Gofile CDN videos stream directly through the browser's native download manager without XHR `NetError` or RAM buffering limits.
+- **Verification:** `tests/gofile.test.mjs` expanded to **65 assertions** (`@connect gofile.io`/`127.0.0.1` + forced `GM_download`/`GM_xmlhttpRequest` `NetError` fallback test); `npm run check` **9/9 PASS**; `tests/behavior.test.mjs` **12/12 PASS**; `0 MISSING` units; `perf.contract.json` VERIFIED; Tier T3 certified.

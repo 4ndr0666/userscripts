@@ -2,11 +2,13 @@
 // @name        4ndr0tools - GoFile++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     3.3.1
+// @version     3.3.2
 // @description Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.
 // @match       *://*.gofile.io/*
 // @icon        data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @connect     api.gofile.io
+// @connect     gofile.io
+// @connect     127.0.0.1
 // @connect     localhost
 // @connect     *
 // @grant       GM_getValue
@@ -1218,7 +1220,7 @@ const __4NDR0_NET_API__ = (function () {
 // panel's liveness keeper (11a-F08), and the dead classList remnant is
 // gone (11a-F09).
 // 2.1.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.1 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.2 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 
 ; (function () {
@@ -2424,7 +2426,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.1 —
      * - Collision-free `__4NDR0_HOTKEY_BUS__` wiring (V/B/S/U/L/R)
      * ═════════════════════════════════════════════════════════════════════════ */
     const gfSovereign = (() => {
-        const SCRIPT_VERSION = '3.3.1'
+        const SCRIPT_VERSION = '3.3.2'
         const KEYS = Object.freeze({
             visited: 'gf::visited',
             visitedMode: 'gf::visitedMode',
@@ -2804,50 +2806,86 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.1 —
             return ''
         }
 
-        /* ── Authenticated Direct Download (GM_download + authenticated Blob fallback — Bunkr++ parity) ── */
+        /* ── Authenticated Direct Download (Cookie Sync + GM_download + Blob + Browser-Native Anchor Fallback) ── */
+        function syncAccountCookie(token) {
+            if (!token) return false
+            try {
+                document.cookie = `accountToken=${encodeURIComponent(token)}; domain=.gofile.io; path=/; SameSite=None; Secure`
+                return true
+            } catch (_) { return false }
+        }
+
+        function triggerBrowserAnchorDownload(url, safeName) {
+            try {
+                const a = $el('a', { href: url, download: safeName, rel: 'noopener', style: { display: 'none' } })
+                ;(document.body || document.documentElement).appendChild(a)
+                a.click()
+                a.remove()
+                return true
+            } catch (_) { return false }
+        }
+
+        function tryGmDownload(url, safeName, headers) {
+            if (typeof GM_download !== 'function') return Promise.resolve(false)
+            return new Promise((resolve) => {
+                let settled = false
+                const done = (v) => { if (!settled) { settled = true; resolve(v) } }
+                try {
+                    GM_download({
+                        url,
+                        name: safeName,
+                        headers,
+                        saveAs: false,
+                        onload: () => done(true),
+                        onerror: () => done(false),
+                        ontimeout: () => done(false),
+                    })
+                } catch (_) { done(false) }
+            })
+        }
+
         async function nativeDownload(url, filename) {
             if (!url) return false
             const safeName = String(filename || url.split('/').pop()?.split('?')[0] || 'gofile-download').replace(/[<>:"/\\|?*]+/g, '_')
             const token = await getGuestToken()
-            const headers = token ? { Cookie: `accountToken=${token}` } : {}
+            if (token) syncAccountCookie(token)
+            const headersWithCookie = token
+                ? { Cookie: `accountToken=${token}`, Referer: 'https://gofile.io/' }
+                : { Referer: 'https://gofile.io/' }
 
-            if (typeof GM_download === 'function') {
-                const gmOk = await new Promise((resolve) => {
-                    let settled = false
-                    const done = (v) => { if (!settled) { settled = true; resolve(v) } }
-                    try {
-                        GM_download({
-                            url,
-                            name: safeName,
-                            headers,
-                            saveAs: false,
-                            onload: () => done(true),
-                            onerror: () => done(false),
-                            ontimeout: () => done(false),
-                        })
-                    } catch (_) { done(false) }
-                })
-                if (gmOk) return true
-            }
+            // Tier 1a: GM_download with Cookie + Referer
+            if (await tryGmDownload(url, safeName, headersWithCookie)) return true
+            // Tier 1b: Retry GM_download without custom Cookie header (Violentmonkey relies on synced .gofile.io browser cookie)
+            if (token && await tryGmDownload(url, safeName, { Referer: 'https://gofile.io/' })) return true
 
-            // Fallback: authenticated gmFetch blob download (zero popup blocking)
+            // Tier 2: Authenticated gmFetch blob download
             try {
-                const res = await utils.gmFetch(url, { headers, responseType: 'blob', timeout: 60000 })
-                const blob = res.raw && res.raw.response instanceof Blob
-                    ? res.raw.response
-                    : new Blob([await res.text()], { type: 'application/octet-stream' })
-                const objUrl = URL.createObjectURL(blob)
-                const a = $el('a', { href: objUrl, download: safeName, style: { display: 'none' } })
-                ;(document.body || document.documentElement).appendChild(a)
-                a.click()
-                a.remove()
-                setTimeout(() => URL.revokeObjectURL(objUrl), 5000)
-                return true
+                const res = await utils.gmFetch(url, { headers: headersWithCookie, responseType: 'blob', timeout: 60000 })
+                if (res && res.ok) {
+                    const blob = res.raw && res.raw.response instanceof Blob
+                        ? res.raw.response
+                        : new Blob([await res.text()], { type: 'application/octet-stream' })
+                    const objUrl = URL.createObjectURL(blob)
+                    const a = $el('a', { href: objUrl, download: safeName, style: { display: 'none' } })
+                    ;(document.body || document.documentElement).appendChild(a)
+                    a.click()
+                    a.remove()
+                    setTimeout(() => URL.revokeObjectURL(objUrl), 5000)
+                    return true
+                }
             } catch (err) {
-                console.warn('[Ψ-Gofile] nativeDownload failed:', err)
-                createNotification('Gofile++', `Direct download failed for ${safeName}: ${err.message || err}`, 'error')
-                return false
+                console.debug('[Ψ-Gofile] gmFetch blob fallback failed (handing off to browser-native download):', err && err.message)
             }
+
+            // Tier 3: Browser-native <a download> handoff (streams directly with synced .gofile.io cookie; immune to XHR NetError & large-file RAM limits)
+            if (triggerBrowserAnchorDownload(url, safeName)) {
+                createNotification('Gofile++', `Browser-native download dispatched: ${safeName}`, 'info')
+                return true
+            }
+
+            console.warn('[Ψ-Gofile] nativeDownload exhausted all tiers for:', safeName)
+            createNotification('Gofile++', `Direct download failed for ${safeName}.`, 'error')
+            return false
         }
 
         function launchMpvProtocol(url) {
@@ -3693,6 +3731,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.1 —
                         copyUrlLedger,
                         copyM3u8Urls,
                         resolveStreamUrlForItem,
+                        syncAccountCookie,
+                        triggerBrowserAnchorDownload,
                         nativeDownload,
                         launchMpvProtocol,
                         streamToLocalMpv,
