@@ -481,12 +481,12 @@
   {
    "file": "4ndr0tools - Filester++.user.js",
    "name": "4ndr0tools - Filester++",
-   "version": "7.6.3",
-   "description": "Dynamic stream extraction + folder enumeration for any media on Filester.me. Network proxy + glyph injection.",
+   "version": "8.0.0",
+   "description": "Bunkr++-grade sovereign suite for Filester.me: auto-load all directory pages, default largest-first auto-sort, visited tracking (dim/hide/restore/export/import), v2 public ticket resolver, bulk panel, URL ledger, MPV dispatch, and 3lectric-Glass HUD.",
    "family": "media & links",
-   "sha256": "a74919a1aae42a232c9144f254f89b45bc326eba5bd479ee3543ddaf50fc9bec",
-   "lines": 1527,
-   "bytes": 85622,
+   "sha256": "32a94ccece601e567e1bd782577f21384e98ebd55a936af402de2bac7155c2f6",
+   "lines": 2663,
+   "bytes": 137685,
    "matches": [],
    "includes": [
     "/^[^:]*?://filester\\.me/.*?$/",
@@ -495,11 +495,15 @@
    "excludes": [],
    "grants": [
     "GM_addStyle",
+    "GM_getValue",
+    "GM_setValue",
+    "GM_deleteValue",
     "GM_registerMenuCommand",
     "GM_setClipboard"
    ],
    "requires": [],
    "connects": [
+    "filester.me",
     "u1.filester.me"
    ],
    "runAt": "document-start",
@@ -1682,5 +1686,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "4a69430b8d7c6314d99371df870e8ff4f91eb599bfe6ce8add92f7b2958171c3"
+ "digest": "35d5728ed0bd3caad072c3a512533d5190603b79a8abf28f688aa2989f39477a"
 }

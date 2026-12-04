@@ -394,3 +394,27 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
 - `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (10/10)** · **DELIVERY VERIFICATION: PASS (38/38)**
 - `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
 - `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).
+
+---
+
+## Round 17 — Filester++ v8.0.0 Bunkr++-Parity Sovereign Upgrade (2026-12-04)
+
+**Baseline:** `9b06b0c6add92a797d6edfc509aa6d3ae4855379` (`main`, Round 16).
+**Method:** `4ndr0neering` v8.3.0 stepwise gap mitigation under strict **Superset Protocol** (`0 MISSING` units vs `9b06b0c`).
+
+### Capabilities & mitigations shipped (`src/4ndr0tools - Filester++.user.js` `v7.6.3` → `v8.0.0`)
+
+- **Auto-Load All Directory Pages (`autoLoadAllPages`):** Follows Filester.me's native `<a href="?page=N" class="page-link">→</a>` pagination (plus `.pagination` / `rel="next"` fallbacks), deduplicates page URLs and file slugs, parses HTML via Trusted-Types-safe `DOMParser`, merges cards into the live directory container with 10 s per-page `AbortController` timeouts and a 100-page safety cap, and surfaces loud toast/console warnings on page error or ceiling (no silent drops; idempotent & abortable).
+- **Default Largest-File-First Auto-Sort (`sortDirectoryItems`):** Defaults to `'size-desc'` using exact integer `data-size` attributes (with human-readable `GB`/`MB`/`KB`/`GiB`/`MiB` fallback), plus `'size-asc'`, `'name-asc'`, `'name-desc'`, and lossless `'original'` restore (`data-fs-orig-idx`). Automatically re-sorts on boot and after every auto-loaded page.
+- **Visited Tracking (Dim / Hide / Show / Unmark / Restore / Export / Import):** Persistent `fs::visited` registry (`GM_getValue`/`GM_setValue` + `localStorage` fallback), auto-marking on card click, middle-click, glyph extract, bulk resolve, or direct `/d/<slug>` visit. Cycles `DIM` → `HIDE` → `SHOW`, provides per-card `↺` unmark button + HUD **Restore** (folder-scoped) + validated JSON Export/Import (rejects invalid/non-object payloads without wiping state).
+- **Filester v2 Public Ticket API (`resolveMedia`, `buildV2TicketUrl`):** Probes `POST https://filester.me/v2/api/public/view` & `/download` (`{ server, file, token }` → `${server}/v2/<encoded>?token=...`), retaining all v7.6.3 `/api/v1/` HEAD probes, `<video>` DOM fallback, and `NetHook` `onTraffic` observation verbatim.
+- **3lectric-Glass HUD, Bulk Panel, URL Ledger & MPV Dispatch:** Zero-`innerHTML` floating HUD (`#psi-fs-hud`) with live file/size/visited/page counters, sort selector, visited toggle, restore, load-all-pages trigger, session URL ledger copy, MPV URI protocol dispatch (`mpv://`), and Bulk Panel (`#psi-fs-bulk-panel`) with filter, Select All / Unvisited / None, concurrency-capped (3) batch direct-link copy & batch download.
+- **`__4NDR0_HOTKEY_BUS__` Wiring (`V`, `B`, `S`, `U`, `L`, `R`):** Announces all 6 domain-scoped shortcuts to PageCraft's `KEYS` tab with `matchesEvent()` override support, standalone fallback, typing-context guard, and **0 collisions** in `tools/hotkey-census.mjs`.
+- **Dedicated Test Suite (`tests/filester.test.mjs`, 25 assertions):** Wired into both `tests/behavior.test.mjs` (`11/11`) and `tools/validate.mjs` Gate 8 (`9/9` sub-gates).
+
+### Verification summary (Round 17)
+
+- `npm run check`: **VALIDATION: CERTIFIED (9/9 gates PASS, 38/38 scripts, Gate 8 9/9, 0 hotkey collisions)**
+- `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (11/11, incl. 25/25 `filester.test.mjs`)** · **DELIVERY VERIFICATION: PASS (38/38)**
+- `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
+- `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).

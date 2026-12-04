@@ -23,6 +23,7 @@ const SUITES = [
     ["pagecraft-checkboxes", "tests/pagecraft-checkboxes.test.mjs"],
     ["hotkeys-broker", "tests/hotkeys-broker.test.mjs"],
     ["decision-triage-smoke", "tools/decision-triage-smoke.mjs"],
+    ["filester", "tests/filester.test.mjs"],
 ];
 
 console.log("── tests/behavior.test.mjs (v2.0.0) ───────────────────────────────");
