@@ -148,17 +148,20 @@ async function main() {
         `${sb.files} files, largest=${sb.largest} (${sb.largestBytes.toLocaleString()} B)`
     );
 
-    // Gate 8: Kernel & Behavioral Smoke Batteries
+    // Gate 8: Kernel, Behavioral & Decision-Boundary Smoke Batteries
     const ks = runNodeScript("tools/kernel-smoke.mjs");
     const kb = runNodeScript("tools/kernel-boundary-smoke.mjs");
     const ff = runNodeScript("tools/family-fixture-smoke.mjs");
     const wb = runNodeScript("tools/watermark-batch-smoke.mjs");
     const ns = runNodeScript("tools/norm-symmetry-smoke.mjs");
-    const smokeOk = ks.ok && kb.ok && ff.ok && wb.ok && ns.ok;
+    const pc = runNodeScript("tests/pagecraft-checkboxes.test.mjs");
+    const hk = runNodeScript("tests/hotkeys-broker.test.mjs");
+    const dt = runNodeScript("tools/decision-triage-smoke.mjs");
+    const smokeOk = ks.ok && kb.ok && ff.ok && wb.ok && ns.ok && pc.ok && hk.ok && dt.ok;
     record(
         "Gate 8 (Kernel & Behavioral Smoke)",
         smokeOk,
-        `kernel=${ks.ok ? "PASS" : "FAIL"}, boundary=${kb.ok ? "PASS" : "FAIL"}, family=${ff.ok ? "PASS" : "FAIL"}, watermark=${wb.ok ? "PASS" : "FAIL"}, norm=${ns.ok ? "PASS" : "FAIL"}`
+        `kernel=${ks.ok ? "PASS" : "FAIL"}, boundary=${kb.ok ? "PASS" : "FAIL"}, family=${ff.ok ? "PASS" : "FAIL"}, watermark=${wb.ok ? "PASS" : "FAIL"}, norm=${ns.ok ? "PASS" : "FAIL"}, pagecraft=${pc.ok ? "PASS" : "FAIL"}, hotkeys=${hk.ok ? "PASS" : "FAIL"}, decision=${dt.ok ? "PASS" : "FAIL"}`
     );
 
     // Gate 9: Trusted Types Browser Smoke

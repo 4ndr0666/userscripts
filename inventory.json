@@ -1091,9 +1091,9 @@
    "version": "2.2.1",
    "description": "Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.",
    "family": "ux utilities",
-   "sha256": "8cdb0b8242a47e3c50189712a1e3e2b9d6820ecbc14d12b12f44cb57c8ce5564",
-   "lines": 3136,
-   "bytes": 164036,
+   "sha256": "d6f04e0bba3b12e59df6cd012c6d48caac9d4f6e99cd6962118d6738b84a1657",
+   "lines": 3192,
+   "bytes": 166081,
    "matches": [
     "*://*/*"
    ],
@@ -1682,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "1525d008dc0c7b0d19930b76cc44895e48cb64e8a1cb42f3507b00e7f1fd938d"
+ "digest": "d49dde694bbfd29e2f44ad61ce6d1f6665e1eb54464335973a52a577196bb837"
 }

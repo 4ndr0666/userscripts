@@ -22,6 +22,7 @@ const SUITES = [
     ["dist-load-harness", "tools/r6-load-harness.mjs"],
     ["pagecraft-checkboxes", "tests/pagecraft-checkboxes.test.mjs"],
     ["hotkeys-broker", "tests/hotkeys-broker.test.mjs"],
+    ["decision-triage-smoke", "tools/decision-triage-smoke.mjs"],
 ];
 
 console.log("── tests/behavior.test.mjs (v2.0.0) ───────────────────────────────");

@@ -10,6 +10,7 @@ const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - PageCraft.user.js");
 const docListeners = new Map();
 const winListeners = new Map();
 const gmStore = new Map();
+let gmGetCalls = 0;
 const dispatchedEvents = [];
 
 class FakeEvent {
@@ -17,6 +18,7 @@ class FakeEvent {
     this.type = type;
     this.detail = opts.detail;
     this.key = opts.key || "";
+    this.code = opts.code || "";
     this.ctrlKey = Boolean(opts.ctrlKey);
     this.altKey = Boolean(opts.altKey);
     this.shiftKey = Boolean(opts.shiftKey);
@@ -108,7 +110,7 @@ const sandbox = {
   URL,
   URLSearchParams,
   MutationObserver: class { observe() {} disconnect() {} },
-  GM_getValue: (k, d) => (gmStore.has(k) ? gmStore.get(k) : d),
+  GM_getValue: (k, d) => { if (k === "a4::hotkeys::overrides") gmGetCalls++; return gmStore.has(k) ? gmStore.get(k) : d; },
   GM_setValue: (k, v) => gmStore.set(k, v),
   GM_deleteValue: (k) => gmStore.delete(k),
   GM_listValues: () => [...gmStore.keys()],
@@ -271,4 +273,25 @@ for (const f of WAVE_C_FILES) {
   assert.ok(txt.includes("matchesEvent"), `${f} must use bus.matchesEvent`);
 }
 
-console.log("HOTKEYS BROKER TEST: ALL PASS (41 assertions)");
+// PF-005 hot-path cache verification: 50 consecutive matchesEvent + bus.getOverrides calls must execute 0 extra GM_getValue reads
+const callsBeforeHotLoop = gmGetCalls;
+for (let i = 0; i < 50; i++) {
+  bus.getOverrides();
+  bus.matchesEvent(new FakeEvent("keydown", { key: "m", altKey: true }), "Media Player Controller", "Alt+M", "Alt+M");
+}
+assert.equal(gmGetCalls, callsBeforeHotLoop, "hot-path overridesCache must avoid GM_getValue reads per keydown");
+assert.equal(bus.getOverrides(), bus.getOverrides(), "bus.getOverrides must return stable frozen overridesSnapshot between writes");
+
+// Cross-layout Alt+<letter> e.code fallback (macOS Option+M -> 'µ', AltGr Dead key -> 'Dead')
+assert.equal(
+  bus.matchesEvent(new FakeEvent("keydown", { key: "µ", code: "KeyM", altKey: true }), "Media Player Controller", "Alt+M", "Alt+M"),
+  true,
+  "Alt+M composed glyph 'µ' with code KeyM must match Alt+M"
+);
+assert.equal(
+  bus.matchesEvent(new FakeEvent("keydown", { key: "Dead", code: "KeyS", altKey: true }), "ModelSearch", "Alt+S", "Alt+S"),
+  true,
+  "Alt+S Dead key with code KeyS must match Alt+S"
+);
+
+console.log("HOTKEYS BROKER TEST: ALL PASS (45 assertions)");

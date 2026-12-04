@@ -83,9 +83,21 @@
         return [...mods].sort().join('+') + (mods.size ? '+' : '') + key;
     }
 
+    /** Derive canonical key from physical KeyboardEvent.code when Alt/AltGr produces composed or Dead glyphs. */
+    const keyFromCode = (code) => {
+        const s = String(code || '');
+        if (/^Key[A-Z]$/.test(s)) return s.slice(3);
+        if (/^Digit[0-9]$/.test(s)) return s.slice(5);
+        return '';
+    };
+
     /** Convert a KeyboardEvent into a canonical combo string (returns '' for bare modifier presses). */
     const comboFromEvent = (e) => {
-        const rawKey = canonicalKey(e.key || '');
+        let rawKey = canonicalKey(e.key || '');
+        if (e.altKey && (!rawKey || rawKey === 'DEAD' || /[^\x20-\x7E]/.test(rawKey))) {
+            const fromCode = keyFromCode(e.code);
+            if (fromCode) rawKey = fromCode;
+        }
         if (!rawKey || MODIFIER_KEYS.has(rawKey)) return '';
         const mods = [];
         if (e.ctrlKey) mods.push('Ctrl');
@@ -169,20 +181,64 @@
         return (ledger[combo] || []).filter((e) => e.script !== script);
     }
 
-    /* ── Global override table ───────────────────────────────────────────── */
+    /* ── Global override table (PF-005: cached in-memory to avoid hot-path GM/JSON reads) ── */
+
+    let overridesCache = null;
+    let overridesSnapshot = null;
+    let cacheSyncInstalled = false;
+
+    function installOverrideCacheSync() {
+        if (cacheSyncInstalled) return;
+        cacheSyncInstalled = true;
+        if (typeof GM_addValueChangeListener === 'function') {
+            try {
+                GM_addValueChangeListener(OVERRIDES_KEY, () => {
+                    overridesCache = null;
+                    overridesSnapshot = null;
+                });
+            } catch (_) { /* optional GM API */ }
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+            try {
+                window.addEventListener('storage', (ev) => {
+                    if (!ev || ev.key === null || ev.key === ('a4:' + OVERRIDES_KEY)) {
+                        overridesCache = null;
+                        overridesSnapshot = null;
+                    }
+                });
+            } catch (_) { /* non-DOM host */ }
+        }
+    }
+
+    function _readOverridesCached() {
+        if (overridesCache === null) {
+            installOverrideCacheSync();
+            const parsed = readJsonStore(OVERRIDES_KEY, {});
+            overridesCache = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? { ...parsed } : {};
+            overridesSnapshot = Object.freeze({ ...overridesCache });
+        }
+        return overridesCache;
+    }
 
     function getOverrides() {
-        const parsed = readJsonStore(OVERRIDES_KEY, {});
-        return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? { ...parsed } : {};
+        return { ..._readOverridesCached() };
+    }
+
+    function getOverridesSnapshot() {
+        _readOverridesCached();
+        return overridesSnapshot;
     }
 
     function saveOverrides(overrides) {
-        writeJsonStore(OVERRIDES_KEY, overrides);
+        const clean = (overrides && typeof overrides === 'object' && !Array.isArray(overrides)) ? { ...overrides } : {};
+        overridesCache = clean;
+        overridesSnapshot = Object.freeze({ ...clean });
+        writeJsonStore(OVERRIDES_KEY, clean);
     }
 
     function getEffectiveCombo(script, id, defaultCombo) {
         const key = entryKey(script, id);
-        const overrides = getOverrides();
+        const overrides = _readOverridesCached();
         if (Object.prototype.hasOwnProperty.call(overrides, key)) {
             return String(overrides[key]); // '' means explicitly disabled/unbound
         }
@@ -217,7 +273,7 @@
     /* ── Cross-script realm bus (__4NDR0_HOTKEY_BUS__) ───────────────────── */
 
     function notifySubscribers(payload) {
-        const frozen = Object.freeze({ ...payload, overrides: Object.freeze(getOverrides()) });
+        const frozen = Object.freeze({ ...payload, overrides: getOverridesSnapshot() });
         for (const fn of subscribers) {
             try { fn(frozen); }
             catch (err) { console.debug('[a4/hotkeys] subscriber failed:', err && err.message ? err.message : err); }
@@ -260,7 +316,7 @@
         const bus = Object.freeze({
             version: 2,
             eventName: BUS_EVENT,
-            getOverrides: () => Object.freeze(getOverrides()),
+            getOverrides: getOverridesSnapshot,
             getEffectiveCombo,
             matchesEvent,
             normalizeCombo,
