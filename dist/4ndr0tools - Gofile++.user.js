@@ -2,7 +2,7 @@
 // @name        4ndr0tools - GoFile++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     3.3.0
+// @version     3.3.1
 // @description Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.
 // @match       *://*.gofile.io/*
 // @icon        data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -1218,7 +1218,7 @@ const __4NDR0_NET_API__ = (function () {
 // panel's liveness keeper (11a-F08), and the dead classList remnant is
 // gone (11a-F09).
 // 2.1.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.1 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 
 ; (function () {
@@ -2424,7 +2424,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.0 —
      * - Collision-free `__4NDR0_HOTKEY_BUS__` wiring (V/B/S/U/L/R)
      * ═════════════════════════════════════════════════════════════════════════ */
     const gfSovereign = (() => {
-        const SCRIPT_VERSION = '3.3.0'
+        const SCRIPT_VERSION = '3.3.1'
         const KEYS = Object.freeze({
             visited: 'gf::visited',
             visitedMode: 'gf::visitedMode',
@@ -3057,20 +3057,23 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.0 —
         }
 
         /* ── Auto-Sort Largest First by Default ──────────────────────────── */
-        function sortDirectoryItems(mode = currentSortMode) {
+        function orderFolderItems(items, mode = currentSortMode) {
             const validMode = SORT_MODES.includes(mode) ? mode : 'size-desc'
-            currentSortMode = validMode
-            sWrite(KEYS.sortMode, validMode)
-
-            const items = collectFolderItems()
-            items.sort((a, b) => {
+            return [...items].sort((a, b) => {
                 if (validMode === 'size-desc') return (b.sizeBytes - a.sizeBytes) || a.name.localeCompare(b.name)
                 if (validMode === 'size-asc') return (a.sizeBytes - b.sizeBytes) || a.name.localeCompare(b.name)
                 if (validMode === 'name-asc') return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
                 if (validMode === 'name-desc') return b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: 'base' })
                 return a.origIdx - b.origIdx
             })
+        }
 
+        function sortDirectoryItems(mode = currentSortMode, opts = {}) {
+            const validMode = SORT_MODES.includes(mode) ? mode : 'size-desc'
+            currentSortMode = validMode
+            sWrite(KEYS.sortMode, validMode)
+
+            const items = orderFolderItems(collectFolderItems(), validMode)
             const list = document.getElementById('filemanager_itemslist')
             if (list) {
                 const domItems = items.filter((it) => it.el && it.el.parentElement === list)
@@ -3080,7 +3083,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.0 —
                     list.appendChild(frag)
                 }
             }
-            refreshBulkListIfOpen()
+            if (!opts.skipBulkRefresh) refreshBulkListIfOpen()
             return items
         }
 
@@ -3312,38 +3315,46 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.0 —
             if (loadBtn) loadBtn.textContent = pageLoadState.running ? `⏹ Loading (${pageLoadState.loaded}/${pageLoadState.totalDetected})` : '⬇ Load All Pages'
         }
 
+        let _renderingBulkList = false
         function refreshBulkListIfOpen() {
+            if (_renderingBulkList) return
             const panel = document.getElementById('psi-gf-bulk-panel')
             if (panel && panel.classList.contains('psi-open')) renderBulkList()
         }
 
         function renderBulkList() {
+            if (_renderingBulkList) return
             const listEl = document.getElementById('psi-gf-bulk-list')
             const countEl = document.getElementById('psi-gf-bulk-count')
             if (!listEl) return
-            listEl.replaceChildren()
-            const q = _bulkFilter.trim().toLowerCase()
-            const items = sortDirectoryItems(currentSortMode).filter((it) => !q || it.name.toLowerCase().includes(q) || it.id.toLowerCase().includes(q))
-            for (const it of items) {
-                const cb = $el('input', {
-                    type: 'checkbox',
-                    checked: _bulkSelected.has(it.id),
-                    onchange: () => {
-                        if (cb.checked) _bulkSelected.add(it.id); else _bulkSelected.delete(it.id)
-                        if (countEl) countEl.textContent = `${_bulkSelected.size} selected / ${items.length} shown`
-                    },
-                })
-                listEl.appendChild($el('div', { class: 'psi-gf-row' },
-                    cb,
-                    $el('span', { class: 'psi-gf-row-name', title: it.name }, (isVisited(it.id) ? '✓ ' : '') + it.name),
-                    $el('span', { class: 'psi-gf-row-size' }, formatBytes(it.sizeBytes)),
-                ))
+            _renderingBulkList = true
+            try {
+                listEl.replaceChildren()
+                const q = _bulkFilter.trim().toLowerCase()
+                const items = orderFolderItems(collectFolderItems(), currentSortMode).filter((it) => !q || it.name.toLowerCase().includes(q) || it.id.toLowerCase().includes(q))
+                for (const it of items) {
+                    const cb = $el('input', {
+                        type: 'checkbox',
+                        checked: _bulkSelected.has(it.id),
+                        onchange: () => {
+                            if (cb.checked) _bulkSelected.add(it.id); else _bulkSelected.delete(it.id)
+                            if (countEl) countEl.textContent = `${_bulkSelected.size} selected / ${items.length} shown`
+                        },
+                    })
+                    listEl.appendChild($el('div', { class: 'psi-gf-row' },
+                        cb,
+                        $el('span', { class: 'psi-gf-row-name', title: it.name }, (isVisited(it.id) ? '✓ ' : '') + it.name),
+                        $el('span', { class: 'psi-gf-row-size' }, formatBytes(it.sizeBytes)),
+                    ))
+                }
+                if (countEl) countEl.textContent = `${_bulkSelected.size} selected / ${items.length} shown`
+            } finally {
+                _renderingBulkList = false
             }
-            if (countEl) countEl.textContent = `${_bulkSelected.size} selected / ${items.length} shown`
         }
 
         function getBulkTargets() {
-            const items = sortDirectoryItems(currentSortMode)
+            const items = orderFolderItems(collectFolderItems(), currentSortMode)
             return _bulkSelected.size > 0 ? items.filter((i) => _bulkSelected.has(i.id)) : items.filter((i) => !isVisited(i.id))
         }
 
@@ -3665,7 +3676,10 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.0 —
                         sniffResponseBodyText,
                         latestPlaylistFromLedger,
                         collectFolderItems,
+                        orderFolderItems,
                         sortDirectoryItems,
+                        toggleBulkPanel,
+                        renderBulkList,
                         autoLoadAllPages,
                         addVisited,
                         unmarkVisited,

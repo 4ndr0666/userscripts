@@ -496,3 +496,11 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
   - Widened `findDomRowForId()` to also match file cards via embedded thumbnail/link UUID (`img[src*="/${id}/"]`, `a[href*="/${id}/"]`).
 - **Filester++ (`v8.1.0` → `v8.1.1`):** Added matching `isThumbnailUrl()` guard inside `isDirectMediaUrl()`.
 - **Verification:** `tests/gofile.test.mjs` expanded to **59 assertions** (live `thumb_e335...` rejection + `appdata = null` `/d/P4mIqs9P` hydration); `tests/filester.test.mjs` expanded to **47 assertions**; `npm run check` **9/9 PASS**; `tests/behavior.test.mjs` **12/12 PASS**; `0 MISSING` units; `perf.contract.json` VERIFIED; Tier T3 certified.
+
+### Round 22 — Gofile++ v3.3.1 Stack-Overflow Fix (`renderBulkList` ↔ `sortDirectoryItems` Mutual Recursion) (2026-12-04)
+
+- **Trigger:** Operator live console trace on `Gofile++ v3.3.0` exposed `Uncaught RangeError: Maximum call stack size exceeded` (`renderBulkList` → `sortDirectoryItems` → `refreshBulkListIfOpen` → `renderBulkList`) whenever the Bulk Panel was open (`psi-open`).
+- **Gofile++ (`v3.3.0` → `v3.3.1`):**
+  - Extracted pure `orderFolderItems(items, mode)` (zero DOM side effects, zero panel refresh) used by `sortDirectoryItems()`, `renderBulkList()`, and `getBulkTargets()`, structurally breaking the `renderBulkList` ↔ `sortDirectoryItems` mutual recursion.
+  - Added `_renderingBulkList` re-entrancy guard in `renderBulkList()` and `refreshBulkListIfOpen()` plus `opts.skipBulkRefresh` in `sortDirectoryItems()`.
+- **Verification:** `tests/gofile.test.mjs` expanded to **62 assertions** (open-panel `toggleBulkPanel(true)` + `sortDirectoryItems()` + `renderBulkList()` regression); `npm run check` **9/9 PASS**; `tests/behavior.test.mjs` **12/12 PASS**; `0 MISSING` units; `perf.contract.json` VERIFIED; Tier T3 certified.
