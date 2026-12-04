@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Media Player Controller
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      8.1.6
+// @version      8.1.7
 // @author       4ndr0666
 // @description  Speed • Fine Rate ±0.1 • Alt+Shift rAF Zoom/Pan • Rotation • Smart Maximize • Native Fullscreen • PiP • Play • DblClick • Pause-on-Acquire • Virtual DOM Nodes • Shadow-DOM Discovery • Cyan-Glass Scrub Bar • Download Button (fetch + blob capture) • Screenshot • Volume/Mute • Frame Step • Seek Hotkeys • IG Story Nav (3-Layer) • Story Repeat (3-Layer) • Active-Media Observer • YouTube Ad Auto-Skip • Toast Feedback • Draggable HUD • Full Hotkey Suite
 // @license      MIT
@@ -2605,10 +2605,33 @@
     // and Space/Enter additionally defer to focused interactive controls.
 
     let hudVisible = true;
+    const _MPC_BUS_MAP = [
+        ['SPACE', 'Space'], ['ARROWLEFT', 'ArrowLeft'], ['ARROWRIGHT', 'ArrowRight'],
+        ['ARROWUP', 'ArrowUp'], ['ARROWDOWN', 'ArrowDown'],
+        ['Z', 'KeyZ'], ['X', 'KeyX'], ['C', 'KeyC'], ['D', 'KeyD'], ['F', 'KeyF'],
+        ['M', 'KeyM'], ['P', 'KeyP'], ['I', 'KeyI'], ['ENTER', 'Enter'], ['N', 'KeyN'],
+    ];
+    const _MPC_CODE_TO_ID = Object.fromEntries(_MPC_BUS_MAP.map(([id, code]) => [code, id]));
+    (() => {
+        const _mpcBusInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+        if (_mpcBusInit && typeof _mpcBusInit.announce === 'function') {
+            _mpcBusInit.announce({ script: 'Media Player Controller', id: 'Alt+M', defaultCombo: 'Alt+M', scope: 'media' });
+            for (const [id] of _MPC_BUS_MAP) {
+                _mpcBusInit.announce({ script: 'Media Player Controller', id, defaultCombo: id, scope: 'media' });
+            }
+        }
+    })();
 
     document.addEventListener('keydown', (e) => {
-        // Alt+M — HUD visibility toggle (baseline)
-        if (e.altKey && !e.ctrlKey && !e.metaKey && e.key && e.key.toLowerCase() === 'm') {
+        const _mpcBus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__));
+        const _mpcOv = (_mpcBus && typeof _mpcBus.getOverrides === 'function') ? _mpcBus.getOverrides() : null;
+
+        // Alt+M — HUD visibility toggle (honors PageCraft KEYS override via __4NDR0_HOTKEY_BUS__)
+        const _altMOv = Boolean(_mpcOv && Object.prototype.hasOwnProperty.call(_mpcOv, 'Media Player Controller::Alt+M'));
+        const _altMHit = _altMOv
+            ? (_mpcBus && typeof _mpcBus.matchesEvent === 'function' && _mpcBus.matchesEvent(e, 'Media Player Controller', 'Alt+M', 'Alt+M'))
+            : (e.altKey && !e.ctrlKey && !e.metaKey && e.key && e.key.toLowerCase() === 'm');
+        if (_altMHit) {
             hudVisible             = !hudVisible;
             ui.style.opacity       = hudVisible ? '1' : '0';
             ui.style.pointerEvents = hudVisible ? 'auto' : 'none';
@@ -2622,7 +2645,41 @@
         const tag = t && t.tagName ? t.tagName : '';
         if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag)) return;
         if (t && t.isContentEditable) return;
+
+        // Opt-in PageCraft KEYS overrides for focus-scoped media controls
+        if (_mpcOv && typeof _mpcBus.matchesEvent === 'function') {
+            for (const [id, code] of _MPC_BUS_MAP) {
+                if (Object.prototype.hasOwnProperty.call(_mpcOv, `Media Player Controller::${id}`) &&
+                    _mpcBus.matchesEvent(e, 'Media Player Controller', id, id)) {
+                    let vOv = activeVideo;
+                    if (activeTargetStale()) {
+                        const cand = acquireBestCandidate();
+                        if (cand) { acquireTarget(cand, false); vOv = cand; }
+                    }
+                    if (!vOv && code !== 'KeyN') return;
+                    if (code === 'Space' && vOv) { e.preventDefault(); e.stopImmediatePropagation(); if (vOv.paused || vOv.ended) { vOv.play().catch((err) => { console.debug('MPC interceptor:', err); }); state.isPlaying = true; } else { vOv.pause(); state.isPlaying = false; } syncPlayButton(); }
+                    else if (code === 'ArrowLeft' && vOv) { e.preventDefault(); e.stopImmediatePropagation(); seekBy(e.shiftKey ? -20 : -5); }
+                    else if (code === 'ArrowRight' && vOv) { e.preventDefault(); e.stopImmediatePropagation(); seekBy(e.shiftKey ? 20 : 5); }
+                    else if (code === 'ArrowUp' && vOv) { e.preventDefault(); e.stopImmediatePropagation(); adjustVolume(0.1); }
+                    else if (code === 'ArrowDown' && vOv) { e.preventDefault(); e.stopImmediatePropagation(); adjustVolume(-0.1); }
+                    else if (code === 'KeyZ') { e.preventDefault(); e.stopImmediatePropagation(); toggleFastSpeed(); }
+                    else if (code === 'KeyX') { e.preventDefault(); e.stopImmediatePropagation(); adjustRate(-0.1); }
+                    else if (code === 'KeyC') { e.preventDefault(); e.stopImmediatePropagation(); adjustRate(0.1); }
+                    else if (code === 'KeyD' && vOv) { e.preventDefault(); e.stopImmediatePropagation(); stepFrame(-1); }
+                    else if (code === 'KeyF' && vOv) { e.preventDefault(); e.stopImmediatePropagation(); stepFrame(1); }
+                    else if (code === 'KeyM') { e.preventDefault(); e.stopImmediatePropagation(); toggleMute(); }
+                    else if (code === 'KeyP') { e.preventDefault(); e.stopImmediatePropagation(); captureScreenshot(); }
+                    else if (code === 'KeyI') { e.preventDefault(); e.stopImmediatePropagation(); togglePiP(); }
+                    else if (code === 'Enter') { e.preventDefault(); e.stopImmediatePropagation(); toggleNativeFullscreen(); }
+                    else if (code === 'KeyN' && /(^|\.)instagram\.com$/.test(location.hostname)) { e.preventDefault(); e.stopImmediatePropagation(); igStoryNav(e.shiftKey ? 'prev' : 'next'); }
+                    return;
+                }
+            }
+        }
+
         if (e.ctrlKey || e.metaKey || e.altKey) return;
+        const _mpcDefId = _MPC_CODE_TO_ID[e.code];
+        if (_mpcDefId && _mpcOv && Object.prototype.hasOwnProperty.call(_mpcOv, `Media Player Controller::${_mpcDefId}`)) return;
 
         // Escape — un-maximize (baseline)
         if (e.key === 'Escape') {

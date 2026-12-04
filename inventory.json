@@ -1030,12 +1030,12 @@
   {
    "file": "4ndr0tools - Media Player Controller.user.js",
    "name": "4ndr0tools - Media Player Controller",
-   "version": "8.1.6",
+   "version": "8.1.7",
    "description": "Speed • Fine Rate ±0.1 • Alt+Shift rAF Zoom/Pan • Rotation • Smart Maximize • Native Fullscreen • PiP • Play • DblClick • Pause-on-Acquire • Virtual DOM Nodes • Shadow-DOM Discovery • Cyan-Glass Scrub Bar • Download Button (fetch + blob capture) • Screenshot • Volume/Mute • Frame Step • Seek Hotkeys • IG Story Nav (3-Layer) • Story Repeat (3-Layer) • Active-Media Observer • YouTube Ad Auto-Skip • Toast Feedback • Draggable HUD • Full Hotkey Suite",
    "family": "video & players",
-   "sha256": "b9918a38723f667ed4c9f78cbe6eeb4fcd7a5435d0c810d752d8c5dd6b50cdd8",
-   "lines": 2798,
-   "bytes": 123547,
+   "sha256": "ac89064e638d8e928fd26c7d255ae44d94b01ce34c14b5559cf78219aec5a87c",
+   "lines": 2855,
+   "bytes": 128304,
    "matches": [
     "*://*/*"
    ],
@@ -1091,9 +1091,9 @@
    "version": "2.2.1",
    "description": "Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.",
    "family": "ux utilities",
-   "sha256": "45f3234ad0ab445f69524d64bd41dab8d5d471a4368053ee9e8a04502b0bb285",
+   "sha256": "8cdb0b8242a47e3c50189712a1e3e2b9d6820ecbc14d12b12f44cb57c8ce5564",
    "lines": 3136,
-   "bytes": 164031,
+   "bytes": 164036,
    "matches": [
     "*://*/*"
    ],
@@ -1682,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "ca6de32ae05e3038ba037350bff2077612e93d1069d8e43521a9201e3319a443"
+ "digest": "1525d008dc0c7b0d19930b76cc44895e48cb64e8a1cb42f3507b00e7f1fd938d"
 }
