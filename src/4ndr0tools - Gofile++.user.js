@@ -2,7 +2,7 @@
 // @name        4ndr0tools - GoFile++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     3.1.0
+// @version     3.2.0
 // @description Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.
 // @match       *://*.gofile.io/*
 // @icon        data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -50,7 +50,7 @@
 // panel's liveness keeper (11a-F08), and the dead classList remnant is
 // gone (11a-F09).
 // 2.1.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 
 ; (function () {
@@ -1255,7 +1255,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
      * - Collision-free `__4NDR0_HOTKEY_BUS__` wiring (V/B/S/U/L/R)
      * ═════════════════════════════════════════════════════════════════════════ */
     const gfSovereign = (() => {
-        const SCRIPT_VERSION = '3.1.0'
+        const SCRIPT_VERSION = '3.2.0'
         const KEYS = Object.freeze({
             visited: 'gf::visited',
             visitedMode: 'gf::visitedMode',
@@ -1370,12 +1370,45 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
             return false
         }
 
-        const _MEDIA_URL_RE = /(?:https?:\/\/)[^\s"'<>\\]+?\.(?:m3u8|mp4|webm|mkv|mov|avi|zip|rar|7z)(?:\?[^\s"'<>\\]*)?/gi
+        const _MEDIA_URL_RE = /(?:https?:\/\/)[^\s"'<>\\]+?(?:\.(?:m3u8|mp4|webm|mkv|mov|avi|m4v|zip|rar|7z)(?:\?[^\s"'<>\\]*)?|\.gofile\.io\/download\/[^\s"'<>\\]+)/gi
         const isMediaPlaylist = (url) => /\.m3u8(\?|#|$)/i.test(String(url || ''))
-        const isGofileMediaUrl = (url) => /gofile\.io\/download\//i.test(String(url || '')) || /\.(?:m3u8|mp4|webm|mkv|mov|avi|zip|rar|7z)(\?|#|$)/i.test(String(url || ''))
+        const isApiEndpointUrl = (url) => {
+            const s = String(url || '').trim()
+            if (!s || /^blob:|^data:/i.test(s)) return true
+            return /^https?:\/\/api\.gofile\.io\//i.test(s) ||
+                /^https?:\/\/(?:www\.)?gofile\.io\/(?:d|contents)\//i.test(s) ||
+                /\/api\/v\d+\/|\/v\d+\/api\//i.test(s)
+        }
+        const isGofileMediaUrl = (url) => {
+            const s = String(url || '').trim()
+            if (!s || !/^https?:\/\//i.test(s) || isApiEndpointUrl(s)) return false
+            return /^https?:\/\/[^/]*\.gofile\.io\/download\//i.test(s) ||
+                isMediaPlaylist(s) ||
+                /\.(?:mp4|webm|mkv|mov|avi|m4v|mp3|flac|zip|rar|7z)(\?|#|$)/i.test(s)
+        }
+
+        function extractDirectFileLink(item) {
+            if (!item || typeof item !== 'object') return ''
+            if (typeof item.directLink === 'string' && isGofileMediaUrl(item.directLink)) return item.directLink
+            if (item.directLinks && typeof item.directLinks === 'object') {
+                for (const entry of Object.values(item.directLinks)) {
+                    const candidate = typeof entry === 'string' ? entry : (entry && entry.link)
+                    if (typeof candidate === 'string' && isGofileMediaUrl(candidate)) return candidate
+                }
+            }
+            if (typeof item.link === 'string' && isGofileMediaUrl(item.link)) return item.link
+            if (item.serverSelected && item.id && item.name) {
+                const srv = String(item.serverSelected).replace(/[^a-zA-Z0-9.-]/g, '')
+                if (srv) {
+                    const built = `https://${srv}.gofile.io/download/web/${encodeURIComponent(String(item.id))}/${encodeURIComponent(String(item.name))}`
+                    if (isGofileMediaUrl(built)) return built
+                }
+            }
+            return ''
+        }
 
         function recordLedger(url, meta = {}) {
-            if (!url || typeof url !== 'string') return
+            if (!url || typeof url !== 'string' || !isGofileMediaUrl(url)) return false
             const kind = meta.kind || (isMediaPlaylist(url) ? 'm3u8' : 'file')
             urlLedger.set(url, {
                 id: meta.id || '',
@@ -1386,18 +1419,20 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
                 ts: Date.now(),
             })
             _lastStreamUrl = url
+            return true
         }
 
         function sniffResponseBodyText(text) {
             if (!text || typeof text !== 'string') return 0
             let found = 0
+            // Unescape JSON slashes BEFORE matching so https:\/\/store-*.gofile.io\/... is captured
+            const normalized = text.replace(/\\u002F/gi, '/').replace(/\\\//g, '/')
             _MEDIA_URL_RE.lastIndex = 0
             let m
-            while ((m = _MEDIA_URL_RE.exec(text)) !== null) {
-                const u = m[0].replace(/\\u002F/gi, '/').replace(/\\\//g, '/')
+            while ((m = _MEDIA_URL_RE.exec(normalized)) !== null) {
+                const u = m[0]
                 if (isGofileMediaUrl(u)) {
-                    recordLedger(u, { kind: isMediaPlaylist(u) ? 'm3u8' : 'file', source: 'net-sniff' })
-                    found++
+                    if (recordLedger(u, { kind: isMediaPlaylist(u) ? 'm3u8' : 'file', source: 'net-sniff' })) found++
                 }
             }
             return found
@@ -1418,8 +1453,13 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
                 if (!ev) return
                 if (ev.phase === 'request' && ev.url && isGofileMediaUrl(ev.url)) {
                     recordLedger(ev.url, { kind: isMediaPlaylist(ev.url) ? 'm3u8' : 'file', source: 'net-req' })
-                } else if (ev.phase === 'response' && typeof ev.body === 'string' && ev.body) {
-                    sniffResponseBodyText(ev.body)
+                } else if (ev.phase === 'response') {
+                    if (ev.responseURL && isGofileMediaUrl(ev.responseURL)) {
+                        recordLedger(ev.responseURL, { kind: isMediaPlaylist(ev.responseURL) ? 'm3u8' : 'file', source: 'net-res' })
+                    }
+                    if (typeof ev.body === 'string' && ev.body) {
+                        sniffResponseBodyText(ev.body)
+                    }
                 }
             })
         }
@@ -1445,14 +1485,14 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
         }
 
         async function copyM3u8Urls() {
-            // Also sweep any active <video>/<source> elements in DOM
+            // Also sweep any active <video>/<source> elements in DOM (skip blob: & API URLs)
             for (const el of document.querySelectorAll('video, source')) {
-                const src = el.getAttribute?.('src') || el.src || ''
-                if (isMediaPlaylist(src)) recordLedger(src, { kind: 'm3u8', source: 'dom' })
+                const src = el.currentSrc || el.getAttribute?.('src') || el.src || ''
+                if (isGofileMediaUrl(src) && isMediaPlaylist(src)) recordLedger(src, { kind: 'm3u8', source: 'dom' })
             }
             const playlists = []
             for (const [u, rec] of urlLedger.entries()) {
-                if (rec.kind === 'm3u8') playlists.push(u)
+                if (rec.kind === 'm3u8' && isGofileMediaUrl(u)) playlists.push(u)
             }
             if (playlists.length === 0) {
                 createNotification('Gofile++', 'No m3u8 playlists captured yet — play a video or run Aggregate Streams.', 'warning')
@@ -1465,22 +1505,43 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
 
         async function resolveStreamUrlForItem(item) {
             if (!item) return ''
-            // 1. Check live ledger for an m3u8 matching this item id/name
+            // 1. Check live ledger for an m3u8 first, then a captured CDN file URL matching this item id
+            let ledgerFileHit = ''
             for (const [u, rec] of urlLedger.entries()) {
-                if (rec.kind === 'm3u8' && (rec.id === item.id || (item.id && u.includes(item.id)))) return u
+                if (!isGofileMediaUrl(u)) continue
+                if (rec.id === item.id || (item.id && u.includes(item.id))) {
+                    if (rec.kind === 'm3u8') return u
+                    if (!ledgerFileHit) ledgerFileHit = u
+                }
             }
-            // 2. Check DOM <video>/<source> for active m3u8/media
+            // 2. Check DOM <video>/<source> for active m3u8/media (check currentSrc, reject blob: & API URLs)
             for (const el of document.querySelectorAll('video, source')) {
-                const src = el.getAttribute?.('src') || el.src || ''
-                if (src && (isMediaPlaylist(src) || (item.id && src.includes(item.id)))) {
+                const src = el.currentSrc || el.getAttribute?.('src') || el.src || ''
+                if (src && isGofileMediaUrl(src) && (isMediaPlaylist(src) || (item.id && src.includes(item.id)))) {
                     recordLedger(src, { id: item.id, name: item.name, kind: isMediaPlaylist(src) ? 'm3u8' : 'file', source: 'dom' })
                     return src
                 }
             }
-            // 3. Fallback to Gofile direct link from appdata
-            if (item.link) {
-                recordLedger(item.link, { id: item.id, name: item.name, sizeBytes: item.sizeBytes, kind: isMediaPlaylist(item.link) ? 'm3u8' : 'file' })
-                return item.link
+            if (ledgerFileHit) return ledgerFileHit
+            // 3. Direct CDN link from appdata (directLink / directLinks / link / serverSelected)
+            const direct = extractDirectFileLink(item)
+            if (direct) {
+                recordLedger(direct, { id: item.id, name: item.name, sizeBytes: item.sizeBytes, kind: isMediaPlaylist(direct) ? 'm3u8' : 'file' })
+                return direct
+            }
+            // 4. Hydrate from Gofile /contents/{folderId} API if DOM-only row lacked link
+            const mainData = pageApp()?.fileManager?.mainContent?.data
+            const folderId = (mainData && mainData.id) || (window.location?.pathname || '').match(/^\/d\/([^/?#]+)/)?.[1] || ''
+            if (folderId && item.id) {
+                try {
+                    const res = await getContent(folderId, 1, PAGE_SIZE)
+                    const child = res && res.status === 'ok' && res.data && res.data.children && res.data.children[item.id]
+                    const hydrated = extractDirectFileLink(child)
+                    if (hydrated) {
+                        recordLedger(hydrated, { id: item.id, name: item.name, sizeBytes: item.sizeBytes, kind: isMediaPlaylist(hydrated) ? 'm3u8' : 'file', source: 'api-hydrate' })
+                        return hydrated
+                    }
+                } catch (e) { console.debug('[Ψ-Gofile] /contents hydration failed:', e && e.message) }
             }
             return ''
         }
@@ -1675,7 +1736,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
                     id,
                     name: String(item.name || id),
                     sizeBytes: parseSizeToBytes(item.size),
-                    link: item.link || '',
+                    link: extractDirectFileLink(item),
                     el,
                     origIdx: el ? (parseInt(el.dataset.gfOrigIdx, 10) || 0) : out.length,
                 })
@@ -2055,8 +2116,12 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
             }
             applyVisitedVisuals(); updateHudCounters()
             const all = [...new Set([...playlists, ...files])]
-            if (all.length) await copyText(all.join('\n'))
-            createNotification('Gofile++', `Aggregated ${playlists.length} m3u8 / ${files.length} CDN URL(s) and copied to clipboard.`, 'success')
+            if (all.length === 0) {
+                createNotification('Gofile++', 'No direct m3u8 or CDN URLs could be resolved for selected items.', 'warning')
+                return { count: 0, playlists: 0 }
+            }
+            const ok = await copyText(all.join('\n'))
+            createNotification('Gofile++', ok ? `Aggregated ${playlists.length} m3u8 / ${files.length} CDN URL(s) and copied to clipboard.` : 'Clipboard write failed.', ok ? 'success' : 'error')
             return { count: all.length, playlists: playlists.length }
         }
 
@@ -2290,6 +2355,9 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 —
                         parseSizeToBytes,
                         formatBytes,
                         isMediaPlaylist,
+                        isApiEndpointUrl,
+                        isGofileMediaUrl,
+                        extractDirectFileLink,
                         sniffResponseBodyText,
                         latestPlaylistFromLedger,
                         collectFolderItems,

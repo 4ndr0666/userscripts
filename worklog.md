@@ -468,3 +468,20 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
 - `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (12/12, incl. 38/38 `gofile.test.mjs`)** · **DELIVERY VERIFICATION: PASS (38/38)**
 - `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
 - `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).
+
+### Round 20 — Filester++ v8.1.0 & Gofile++ v3.2.0 Media/CDN/M3U8 Resolution & Aggregator Gap Mitigation (2026-12-04)
+
+- **Trigger:** Operator caught `Filester++` returning API endpoint `https://u1.filester.me/api/v1/file/filester/download` instead of the real CDN URL (`https://fsc2.cdn.cr/v2/<uuid>.mp4?token=...`), and directed a full audit of `Gofile++` and media/m3u8 aggregators under `@4ndr0neering --superset-protocol`.
+- **Filester++ (`v8.0.0` → `v8.1.0`):**
+  - Removed bare `img` from `injectLiberatorGlyphs()` and removed the `el.src` filename-as-slug fallback in `extractSlugFromEl()` that turned site logos (`filester.png`) into slug `"filester"`; `<video>` now derives its slug from `/d/<slug>` or `/file/<slug>` pathname or explicit `data-file-id`/`data-slug`.
+  - Removed the silent fabricated fallback `${API_BASE}/api/v1/file/${idOrSlug}/download` in `resolveMedia()`; unresolved items now fail visibly (`{ type: 'unresolved', streamUrl: '', directUrl: '', error }`) with a warning toast and without marking visited.
+  - Added strict `isApiEndpointUrl()`, `isDirectMediaUrl()`, and `isMediaPlaylist()` classifiers gating `recordLedger()`, `buildV2TicketUrl()`, `resolveMedia()`, `copyUrlLedger()`, and `copyM3u8Urls()`.
+  - Upgraded `__4NDR0_NET_API__.onTraffic` to sniff BOTH `request` and `response` phases (`ev.responseURL` + `sniffResponseBodyText(ev.body)` parsing v2 ticket JSON `{ server, file, token }` and JSON-escaped CDN/m3u8 URLs with single-call deduplication).
+  - Hardened v2 API probes (`credentials: 'same-origin'`, direct-URL payload fields), HEAD redirect probes (accept only final redirected `res.url` passing `isDirectMediaUrl()`), and DOM `<video>`/`<source>` extraction (`currentSrc` + `<source src>`, rejecting `blob:`).
+  - Added `copyM3u8Urls()`, m3u8-first `copyUrlLedger()`, `@connect cdn.cr`, HUD `🎬 m3u8` button, and `M`/`K` hotkeys on `__4NDR0_HOTKEY_BUS__` (`V/B/S/U/M/K/L/R`).
+- **Gofile++ (`v3.1.0` → `v3.2.0`):**
+  - Fixed `sniffResponseBodyText()` to unescape JSON slashes (`\/`, `/`) BEFORE regex matching so JSON-encoded `store-*.gofile.io/download/...` and `.m3u8` URLs are captured; added `ev.responseURL` capture in `armNetSniffer()`.
+  - Added `isApiEndpointUrl()` and strict `isGofileMediaUrl()` gating on `recordLedger()`, `copyM3u8Urls()`, and `resolveStreamUrlForItem()` (rejecting `api.gofile.io`, `gofile.io/d/`, `gofile.io/contents/`, and `blob:`).
+  - Added `extractDirectFileLink()` (`directLink` → `directLinks` → `link` → `serverSelected` synthesis) in `collectFolderItems()` and `resolveStreamUrlForItem()`, plus `video.currentSrc`, ledger CDN hits, and `/contents/{folderId}` hydration fallback.
+  - Fixed `processStreamQueue()` to emit a `'warning'` toast when `0` URLs resolve instead of `'success'`.
+- **Verification:** `tests/filester.test.mjs` expanded to **45 assertions**; `tests/gofile.test.mjs` expanded to **50 assertions**; `npm run check` **9/9 gates PASS** (Gate 8 **10/10**); `tests/behavior.test.mjs` **12/12 PASS**; `0 MISSING` units via `4ndr0_hash.py`; `perf.contract.json` VERIFIED; Tier T3 certified.

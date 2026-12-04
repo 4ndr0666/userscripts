@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - Gofile++.user.js");
 const distCode = fs.readFileSync(DIST_FILE, "utf8");
 
-assert.ok(distCode.includes("@version     3.1.0"), "dist Gofile++ must be v3.1.0");
+assert.ok(distCode.includes("@version     3.2.0"), "dist Gofile++ must be v3.2.0");
 assert.ok(!/\.innerHTML\s*=/.test(distCode), "dist Gofile++ must contain zero innerHTML sink assignments");
 assert.ok(distCode.includes("__4NDR0_HOTKEY_BUS__"), "dist Gofile++ must wire __4NDR0_HOTKEY_BUS__");
 assert.ok(distCode.includes("gfKernelLessGmFetch"), "dist Gofile++ must retain gfKernelLessGmFetch kernel-less fallback");
@@ -279,7 +279,7 @@ const sandbox = {
 
 vm.runInNewContext(distCode, sandbox, { filename: "Gofile++.user.js" });
 const gfApi = fakeWindow.__4NDR0_GOFILE__;
-assert.ok(gfApi && gfApi.version === "3.1.0", "__4NDR0_GOFILE__ v3.1.0 diagnostic surface must be exposed");
+assert.ok(gfApi && gfApi.version === "3.2.0", "__4NDR0_GOFILE__ v3.2.0 diagnostic surface must be exposed");
 
 // Wait for boot autoLoadAllPages (page 2) to settle
 await new Promise((r) => setTimeout(r, 90));
@@ -378,7 +378,7 @@ const mpvOk = await gfApi.streamToLocalMpv("https://cdn.gofile.io/hls/f_huge/mas
 assert.equal(mpvOk, true, "streamToLocalMpv must dispatch to local MPV bridge");
 assert.equal(mpvBridgeHits.length, 1, "MPV bridge at 127.0.0.1:19999 must receive POST payload");
 const probe = gfApi.executeDiagnosticProbe();
-assert.equal(probe.version, "3.1.0", "executeDiagnosticProbe must report v3.1.0");
+assert.equal(probe.version, "3.2.0", "executeDiagnosticProbe must report v3.2.0");
 assert.ok(probe.ledgerM3u8 >= 1 && probe.ledgerFiles >= 4, "diagnostic probe must report ledger m3u8 and CDN counts");
 
 // 9. Full Bunkr++ Hotkey bus announcement parity (V/B/S/U/M/K/L/R)
@@ -388,4 +388,46 @@ assert.deepEqual(
   "Gofile++ must announce V/B/S/U/M/K/L/R on __4NDR0_HOTKEY_BUS__"
 );
 
-console.log("GOFILE++ TEST: ALL PASS (38 assertions)");
+// 10. R20 Regression: strict API/blob rejection, JSON-escaped response sniffing, directLink/serverSelected extraction
+assert.equal(gfApi.isApiEndpointUrl("https://api.gofile.io/contents/f_root"), true, "isApiEndpointUrl must reject api.gofile.io URLs");
+assert.equal(gfApi.isApiEndpointUrl("https://gofile.io/d/f_root"), true, "isApiEndpointUrl must reject gofile.io/d/ folder URLs");
+assert.equal(gfApi.isApiEndpointUrl("blob:https://gofile.io/abc-123"), true, "isApiEndpointUrl must reject blob: URLs");
+assert.equal(gfApi.isGofileMediaUrl("https://api.gofile.io/contents/f_root"), false, "isGofileMediaUrl must reject api.gofile.io URLs");
+assert.equal(gfApi.recordLedger("https://api.gofile.io/contents/f_root"), false, "recordLedger must reject api.gofile.io URLs");
+assert.equal(gfApi.recordLedger("blob:https://gofile.io/abc-123"), false, "recordLedger must reject blob: URLs");
+
+const escCount = gfApi.sniffResponseBodyText('{"api":"https:\/\/api.gofile.io\/contents\/x","link":"https:\/\/store-eu-par-2.gofile.io\/download\/web\/v99\/clip.mp4","hls":"https:\u002F\u002Fcdn.gofile.io\u002Fhls\u002Fv99\u002Findex.m3u8?t=9"}');
+assert.equal(escCount, 2, "sniffResponseBodyText must unescape JSON slashes BEFORE matching and skip api.gofile.io");
+assert.equal(gfApi.latestPlaylistFromLedger(), "https://cdn.gofile.io/hls/v99/index.m3u8?t=9", "latestPlaylistFromLedger must capture \u002F-escaped m3u8");
+
+assert.equal(
+  gfApi.extractDirectFileLink({
+    id: "id1",
+    name: "vid.mp4",
+    link: "https://gofile.io/d/folder_page_not_media",
+    directLink: "https://store5.gofile.io/download/direct/id1/vid.mp4",
+  }),
+  "https://store5.gofile.io/download/direct/id1/vid.mp4",
+  "extractDirectFileLink must prefer directLink over folder page URL"
+);
+assert.equal(
+  gfApi.extractDirectFileLink({
+    id: "id2",
+    name: "movie 01.mp4",
+    link: "https://api.gofile.io/contents/bad",
+    serverSelected: "store-na-phx-1",
+  }),
+  "https://store-na-phx-1.gofile.io/download/web/id2/movie%2001.mp4",
+  "extractDirectFileLink must synthesize store*.gofile.io/download/web/ from serverSelected when link is invalid"
+);
+assert.equal(
+  gfApi.extractDirectFileLink({ id: "id3", name: "x.mp4", link: "https://api.gofile.io/contents/bad" }),
+  "",
+  "extractDirectFileLink must return empty string rather than API URL"
+);
+
+// resolveStreamUrlForItem must never return blob: or api.gofile.io
+const resolvedBad = await gfApi.resolveStreamUrlForItem({ id: "nonexistent_99", name: "x.mp4", link: "https://api.gofile.io/contents/bad" });
+assert.equal(resolvedBad, "", "resolveStreamUrlForItem must never return api.gofile.io URL");
+
+console.log("GOFILE++ TEST: ALL PASS (50 assertions)");

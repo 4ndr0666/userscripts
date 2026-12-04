@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * tests/filester.test.mjs — Isolated Unit & Behavioral Verification for Filester++ v8.0.0
+ * tests/filester.test.mjs — Isolated Unit & Behavioral Verification for Filester++ v8.1.0
  * Verifies: size parsing, v2 public ticket builder/resolver, default largest-first
  * auto-sort, lossless original sort restore, auto-load all directory pages with
  * deduplication, visited dim/hide/show/unmark/restore/export/import, URL ledger,
@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - Filester++.user.js");
 const distCode = fs.readFileSync(DIST_FILE, "utf8");
 
-assert.ok(distCode.includes("@version      8.0.0"), "dist Filester++ must be v8.0.0");
+assert.ok(distCode.includes("@version      8.1.0"), "dist Filester++ must be v8.1.0");
 assert.ok(!/\.innerHTML\s*=/.test(distCode), "dist Filester++ must contain zero innerHTML sink assignments");
 assert.ok(distCode.includes("__4NDR0_HOTKEY_BUS__"), "dist Filester++ must wire __4NDR0_HOTKEY_BUS__");
 assert.ok(distCode.includes("https://filester.me/v2/api/public"), "dist Filester++ must target Filester v2 public API");
@@ -259,12 +259,21 @@ const fakeFetch = async (url, opts = {}) => {
   if (u.includes("?page=3")) return { ok: true, status: 200, text: async () => "PAGE3_HTML", headers: { get: () => "text/html" } };
   if (u.includes("/v2/api/public/")) {
     const body = JSON.parse(opts.body || "{}");
+    if (body.slug === "unresolvable_slug_999" || body.slug === "redir_slug_1" || body.slug === "api_only_slug_1") {
+      return { ok: false, status: 404, headers: { get: () => "application/json" }, json: async () => ({}) };
+    }
     return {
       ok: true,
       status: 200,
       headers: { get: () => "application/json" },
       json: async () => ({ server: "https://cdn9.filester.me/", file: `media/${body.slug}.mp4`, token: "tok_abc123" }),
     };
+  }
+  if (opts.method === "HEAD" && u.includes("/api/v1/file/redir_slug_1/stream")) {
+    return { ok: true, status: 200, url: "https://fsc2.cdn.cr/v2/redir.mp4?token=r1", headers: { get: () => "video/mp4" } };
+  }
+  if (opts.method === "HEAD" && u.includes("/api/v1/file/api_only_slug_1/")) {
+    return { ok: true, status: 200, url: u, headers: { get: () => "text/html" } };
   }
   return { ok: false, status: 404, headers: { get: () => "" }, text: async () => "" };
 };
@@ -300,7 +309,7 @@ const sandbox = {
 
 vm.runInNewContext(distCode, sandbox, { filename: "Filester++.user.js" });
 const fsApi = fakeWindow.__4NDR0_FILESTER__;
-assert.ok(fsApi && fsApi.version === "8.0.0", "__4NDR0_FILESTER__ v8.0.0 diagnostic surface must be exposed");
+assert.ok(fsApi && fsApi.version === "8.1.0", "__4NDR0_FILESTER__ v8.1.0 diagnostic surface must be exposed");
 
 // Wait for boot autoLoadAllPages (pages 2 & 3) to settle
 await new Promise((r) => setTimeout(r, 80));
@@ -377,11 +386,55 @@ assert.equal(resolved.streamUrl, "https://cdn9.filester.me/v2/media/mega2.mp4?to
 await fsApi.copyUrlLedger();
 assert.ok(lastCopied.includes("mega2.mp4?token=tok_abc123&download=true"), "copyUrlLedger must copy resolved URL to clipboard");
 
-// 6. Hotkey bus announcement parity
+// 6. Hotkey bus announcement parity (V/B/S/U/M/K/L/R)
 assert.deepEqual(
   Array.from(announcedKeys, (a) => a.id),
-  ["V", "B", "S", "U", "L", "R"],
-  "Filester++ must announce V/B/S/U/L/R on __4NDR0_HOTKEY_BUS__"
+  ["V", "B", "S", "U", "M", "K", "L", "R"],
+  "Filester++ must announce V/B/S/U/M/K/L/R on __4NDR0_HOTKEY_BUS__"
 );
 
-console.log("FILESTER++ TEST: ALL PASS (25 assertions)");
+// 7. R20 Regression: API-endpoint-as-media rejection, logo <img> non-matching, real CDN/m3u8 sniffing & fail-visible unresolved
+const REAL_FS_CDN = "https://fsc2.cdn.cr/v2/f5116547-0c5b-499d-a7cc-78e7ceaa41d1.mp4?token=66353131363534372d306335622d343939642d613763632d3738653763656161343164317c313739363337353632347c3130372e3230382e3132362e313330.c772d61790b2f2c15a496cbb5e10fd827b974e582c8b6f33fb7a36d3837ef8be";
+const BOGUS_API = "https://u1.filester.me/api/v1/file/filester/download";
+
+assert.equal(fsApi.isApiEndpointUrl(BOGUS_API), true, "isApiEndpointUrl must reject u1.filester.me/api/v1/file/*/download");
+assert.equal(fsApi.isApiEndpointUrl("https://filester.me/v2/api/public/download"), true, "isApiEndpointUrl must reject /v2/api/public/download");
+assert.equal(fsApi.isApiEndpointUrl("https://filester.me/d/abc123"), true, "isApiEndpointUrl must reject filester.me/d/ page URLs");
+assert.equal(fsApi.isApiEndpointUrl("blob:https://filester.me/abc"), true, "isApiEndpointUrl must reject blob: URLs");
+assert.equal(fsApi.isDirectMediaUrl(BOGUS_API), false, "isDirectMediaUrl must reject API endpoint URLs");
+assert.equal(fsApi.isDirectMediaUrl(REAL_FS_CDN), true, "isDirectMediaUrl must accept real fsc2.cdn.cr/v2/*.mp4?token=... CDN URL");
+assert.equal(fsApi.recordLedger(BOGUS_API), false, "recordLedger must refuse to store API endpoint URLs");
+
+// Site logo <img> must NEVER yield slug "filester"
+const fakeLogo = { tagName: "IMG", src: "https://filester.me/assets/filester.png", getAttribute: () => null, matches: () => false, querySelector: () => null, querySelectorAll: () => [] };
+assert.equal(fsApi.extractSlugFromEl(fakeLogo), "", "extractSlugFromEl must not extract 'filester' slug from bare <img> logo src");
+
+// Fail-visible unresolved: never fabricate u1.filester.me/api/v1/file/*/download
+const unresolved = await fsApi.resolveMedia("unresolvable_slug_999", null, {});
+assert.equal(unresolved.type, "unresolved", "resolveMedia must return type='unresolved' when all tiers fail");
+assert.equal(unresolved.streamUrl, "", "resolveMedia must never fabricate u1.filester.me/api/v1/file/*/download");
+
+// HEAD redirect to real CDN res.url succeeds; non-redirecting API 200 is rejected
+const redirRes = await fsApi.resolveMedia("redir_slug_1", null, {});
+assert.equal(redirRes.streamUrl, "https://fsc2.cdn.cr/v2/redir.mp4?token=r1", "resolveMedia must use redirected res.url from HEAD probe");
+const apiOnlyRes = await fsApi.resolveMedia("api_only_slug_1", null, {});
+assert.equal(apiOnlyRes.type, "unresolved", "resolveMedia must reject non-redirecting API 200 URL");
+assert.equal(apiOnlyRes.streamUrl, "", "resolveMedia must never return raw API probe URL");
+
+// Sniff v2 ticket JSON & JSON-escaped CDN/m3u8 URLs from response bodies
+const sniffTicket = fsApi.sniffResponseBodyText(JSON.stringify({
+  server: "https://fsc2.cdn.cr",
+  file: "f5116547-0c5b-499d-a7cc-78e7ceaa41d1.mp4",
+  token: "tok_real_v2"
+}), "slug_v2_live");
+assert.ok(sniffTicket >= 1, "sniffResponseBodyText must parse Filester v2 ticket JSON into CDN URL");
+const sniffEscaped = fsApi.sniffResponseBodyText('{"hls":"https:\/\/fsc2.cdn.cr\/v2\/stream_01\/master.m3u8?token=hls123","api":"https:\/\/u1.filester.me\/api\/v1\/file\/filester\/download"}', "slug_hls");
+assert.equal(sniffEscaped, 1, "sniffResponseBodyText must capture JSON-escaped m3u8 while rejecting API endpoint");
+assert.equal(fsApi.latestPlaylistFromLedger(), "https://fsc2.cdn.cr/v2/stream_01/master.m3u8?token=hls123", "latestPlaylistFromLedger must return captured m3u8");
+await fsApi.copyM3u8Urls();
+assert.equal(lastCopied, "https://fsc2.cdn.cr/v2/stream_01/master.m3u8?token=hls123", "copyM3u8Urls must copy only m3u8 playlists");
+await fsApi.copyUrlLedger();
+assert.ok(lastCopied.startsWith("https://fsc2.cdn.cr/v2/stream_01/master.m3u8?token=hls123"), "copyUrlLedger must sort m3u8 playlists BEFORE CDN file URLs");
+assert.ok(!lastCopied.includes("/api/v1/file/"), "copyUrlLedger must never contain API endpoint URLs");
+
+console.log("FILESTER++ TEST: ALL PASS (45 assertions)");

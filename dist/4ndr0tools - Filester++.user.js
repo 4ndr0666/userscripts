@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Filester++
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      8.0.0
+// @version      8.1.0
 // @author       4ndr0666
 // @description  Bunkr++-grade sovereign suite for Filester.me: auto-load all directory pages, default largest-first auto-sort, visited tracking (dim/hide/restore/export/import), v2 public ticket resolver, bulk panel, URL ledger, MPV dispatch, and 3lectric-Glass HUD.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -15,6 +15,7 @@
 // @grant        GM_setClipboard
 // @connect      filester.me
 // @connect      u1.filester.me
+// @connect      cdn.cr
 // @run-at       document-start
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Filester++.user.js
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Filester++.user.js
@@ -1188,6 +1189,14 @@ const __4NDR0_NET_API__ = (function () {
     return api;
 })();
 
+// 8.1.0 (Round 20, superset of 8.0.0): Eliminated API-endpoint-as-media leaks
+//   (e.g. u1.filester.me/api/v1/file/filester/download) — removed bare <img>
+//   logo slug matching, removed fabricated v1 fallback URL, enforced strict
+//   isDirectMediaUrl / isApiEndpointUrl ledger & resolver gates, upgraded
+//   NetHook onTraffic to sniff response bodies (v2 ticket JSON & CDN/m3u8
+//   URLs like fsc2.cdn.cr/v2/...mp4?token=...), followed redirect res.url,
+//   checked video.currentSrc/<source> (rejecting blob:), and added
+//   copyM3u8Urls + m3u8-first ledger + M/K hotkeys.
 // 8.0.0 (Round 17, superset of 7.6.3): Full Bunkr++-parity upgrade tailored to
 // Filester.me's domain selectors (`data-name`, `data-size`, `/f/<folder>`,
 // `/d/<slug>`, `a.page-link[href*="page="]`) and v2 public ticket API
@@ -1207,7 +1216,7 @@ const __4NDR0_NET_API__ = (function () {
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '8.0.0';
+    const SCRIPT_VERSION = '8.1.0';
     console.log(`%c[4NDR0tools] Filester++ v${SCRIPT_VERSION}-Ψ`, 'color:#00E5FF; font-family:monospace; font-weight:bold;');
 
     const API_BASE = 'https://u1.filester.me';
@@ -1234,17 +1243,46 @@ const __4NDR0_NET_API__ = (function () {
         if (mediaCache.size > 500) mediaCache.delete(mediaCache.keys().next().value);
     };
 
+    const _MEDIA_URL_RE = /(?:https?:\/\/)[^\s"'<>\\]+?(?:\.(?:m3u8|mp4|webm|mkv|mov|avi|m4v|zip|rar|7z)(?:\?[^\s"'<>\\]*)?|\/v2\/[^\s"'<>\\]+?\?[^\s"'<>\\]*token=[^\s"'<>\\]*)/gi;
+    const isMediaPlaylist = (url) => /\.m3u8(\?|#|$)/i.test(String(url || ''));
+    const isApiEndpointUrl = (url) => {
+        const s = String(url || '').trim();
+        if (!s || /^blob:|^data:/i.test(s)) return true;
+        return /\/api\/v\d+\/|\/v\d+\/api\//i.test(s) ||
+            /^https?:\/\/(?:www\.)?filester\.me\/(?:d|f|file|folder)\//i.test(s);
+    };
+    const isDirectMediaUrl = (url) => {
+        const s = String(url || '').trim();
+        if (!s || !/^https?:\/\//i.test(s) || isApiEndpointUrl(s)) return false;
+        return isMediaPlaylist(s) ||
+            /\.(?:mp4|webm|mkv|mov|avi|m4v|mp3|flac|zip|rar|7z|jpg|jpeg|png|webp|gif)(\?|#|$)/i.test(s) ||
+            /cdn\.cr\/v\d+\//i.test(s);
+    };
+
     const recordLedger = (url, meta = {}) => {
-        if (!url || typeof url !== 'string') return;
+        if (!url || typeof url !== 'string' || !isDirectMediaUrl(url)) return false;
         urlLedger.set(url, {
             slug: meta.slug || '',
             name: meta.name || '',
             sizeBytes: Number.isFinite(meta.sizeBytes) ? meta.sizeBytes : 0,
-            kind: meta.kind || (/\.m3u8/i.test(url) ? 'm3u8' : 'file'),
+            kind: meta.kind || (isMediaPlaylist(url) ? 'm3u8' : 'file'),
             ts: Date.now(),
         });
         _lastStreamUrl = url;
+        return true;
     };
+
+    function latestPlaylistFromLedger(sinceTs = 0) {
+        let bestUrl = '';
+        let bestTs = sinceTs;
+        for (const [url, rec] of urlLedger.entries()) {
+            if (rec.kind === 'm3u8' && rec.ts >= bestTs) {
+                bestTs = rec.ts;
+                bestUrl = url;
+            }
+        }
+        return bestUrl;
+    }
 
     // =========================================================================
     // STORAGE HELPERS (GM first, localStorage fallback, quota-safe)
@@ -1680,9 +1718,39 @@ const __4NDR0_NET_API__ = (function () {
             showToast('URL ledger is empty — resolve a stream or run Copy Direct Links first.', 3500);
             return false;
         }
-        const lines = [...urlLedger.keys()];
+        const playlists = [];
+        const files = [];
+        for (const [u, rec] of urlLedger.entries()) {
+            if (!isDirectMediaUrl(u)) continue;
+            if (rec.kind === 'm3u8') playlists.push(u); else files.push(u);
+        }
+        const lines = [...playlists, ...files];
+        if (lines.length === 0) {
+            showToast('URL ledger has no direct CDN/m3u8 URLs yet.', 3500);
+            return false;
+        }
         const ok = await copyText(lines.join('\n'));
-        showToast(ok ? `Copied ${lines.length} URL(s) from session ledger.` : 'Clipboard write failed.', 3500, ok);
+        showToast(ok ? `Ledger copied: ${playlists.length} m3u8 / ${files.length} CDN URL(s).` : 'Clipboard write failed.', 3500, ok);
+        return ok;
+    }
+
+    async function copyM3u8Urls() {
+        for (const el of document.querySelectorAll('video, source')) {
+            const src = el.currentSrc || el.getAttribute?.('src') || el.src || '';
+            if (isDirectMediaUrl(src) && isMediaPlaylist(src)) {
+                recordLedger(src, { kind: 'm3u8' });
+            }
+        }
+        const playlists = [];
+        for (const [u, rec] of urlLedger.entries()) {
+            if (rec.kind === 'm3u8' && isDirectMediaUrl(u)) playlists.push(u);
+        }
+        if (playlists.length === 0) {
+            showToast('No m3u8 playlists captured yet — play a video or resolve a stream first.', 3500);
+            return false;
+        }
+        const ok = await copyText(playlists.join('\n'));
+        showToast(ok ? `Copied ${playlists.length} m3u8 URL(s).` : 'Clipboard write failed.', 3500, ok);
         return ok;
     }
 
@@ -1706,20 +1774,61 @@ const __4NDR0_NET_API__ = (function () {
     // =========================================================================
     const origFetch = window.fetch;
 
-    if (typeof __4NDR0_NET_API__ !== 'undefined') __4NDR0_NET_API__.onTraffic((ev) => {
-        if (ev.phase !== 'request' || !ev.url) return;
-        const reqUrl = ev.url;
-
-        if (/\.(m3u8|mp4|webm|mov|avi|mkv)/i.test(reqUrl)) {
-            const key = reqUrl.split('/').pop().split('?')[0];
-            setMediaCache(key, { type: 'video', streamUrl: reqUrl });
-            recordLedger(reqUrl, { slug: key, kind: /\.m3u8/i.test(reqUrl) ? 'm3u8' : 'video' });
+    function sniffResponseBodyText(text, slugHint = '') {
+        if (!text || typeof text !== 'string') return 0;
+        const seen = new Set();
+        const trimmed = text.trim();
+        if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+            try {
+                const parsed = JSON.parse(trimmed);
+                const ticketUrl = buildV2TicketUrl(parsed, false);
+                if (ticketUrl && isDirectMediaUrl(ticketUrl) && !seen.has(ticketUrl)) {
+                    const key = slugHint || ticketUrl.split('/').pop().split('?')[0];
+                    const kind = isMediaPlaylist(ticketUrl) ? 'm3u8' : 'video';
+                    setMediaCache(key, { type: 'video', streamUrl: ticketUrl, directUrl: ticketUrl });
+                    if (recordLedger(ticketUrl, { slug: key, kind })) seen.add(ticketUrl);
+                }
+            } catch (_) { /* non-JSON or unrelated JSON */ }
         }
-
-        if (reqUrl.includes('/api/v1/') || reqUrl.includes('/v2/api/public/')) {
-            console.log(`[Ψ-4NDR0666] API hit: ${reqUrl}`);
+        const normalized = text.replace(/\\u002F/gi, '/').replace(/\\\//g, '/');
+        _MEDIA_URL_RE.lastIndex = 0;
+        let m;
+        while ((m = _MEDIA_URL_RE.exec(normalized)) !== null) {
+            const u = m[0];
+            if (!isDirectMediaUrl(u) || seen.has(u)) continue;
+            const key = slugHint || u.split('/').pop().split('?')[0];
+            const kind = isMediaPlaylist(u) ? 'm3u8' : 'video';
+            setMediaCache(key, { type: 'video', streamUrl: u, directUrl: u });
+            if (recordLedger(u, { slug: key, kind })) seen.add(u);
         }
-    });
+        return seen.size;
+    }
+
+    if (typeof __4NDR0_NET_API__ !== 'undefined' && typeof __4NDR0_NET_API__.onTraffic === 'function') {
+        __4NDR0_NET_API__.onTraffic((ev) => {
+            if (!ev) return;
+            const reqUrl = ev.url || '';
+            if (ev.phase === 'request' && reqUrl) {
+                if (isDirectMediaUrl(reqUrl)) {
+                    const key = reqUrl.split('/').pop().split('?')[0];
+                    setMediaCache(key, { type: 'video', streamUrl: reqUrl, directUrl: reqUrl });
+                    recordLedger(reqUrl, { slug: key, kind: isMediaPlaylist(reqUrl) ? 'm3u8' : 'video' });
+                } else if (reqUrl.includes('/api/v1/') || reqUrl.includes('/v2/api/public/')) {
+                    console.log(`[Ψ-4NDR0666] API hit: ${reqUrl}`);
+                }
+            } else if (ev.phase === 'response') {
+                if (ev.responseURL && isDirectMediaUrl(ev.responseURL)) {
+                    const key = ev.responseURL.split('/').pop().split('?')[0];
+                    setMediaCache(key, { type: 'video', streamUrl: ev.responseURL, directUrl: ev.responseURL });
+                    recordLedger(ev.responseURL, { slug: key, kind: isMediaPlaylist(ev.responseURL) ? 'm3u8' : 'video' });
+                }
+                if (typeof ev.body === 'string' && ev.body) {
+                    const pageSlug = (window.location?.pathname || '').match(/^\/(?:d|file)\/([^/?#]+)/)?.[1] || '';
+                    sniffResponseBodyText(ev.body, pageSlug);
+                }
+            }
+        });
+    }
 
     // =========================================================================
     // DYNAMIC STREAM / MEDIA RESOLVER (Filester v2 public API + v1 fallback)
@@ -1740,15 +1849,51 @@ const __4NDR0_NET_API__ = (function () {
         const server = String(data.server || '').replace(/\/+$/, '');
         const filePath = String(data.file || '').replace(/^\/+/, '');
         const token = String(data.token || '');
-        if (!server || !filePath || !token) return null;
-        const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
-        return `${server}/v2/${encodedPath}?token=${encodeURIComponent(token)}${asDownload ? '&download=true' : ''}`;
+        if (server && filePath && token) {
+            const encodedPath = filePath.split('/').map(encodeURIComponent).join('/');
+            const built = `${server}/v2/${encodedPath}?token=${encodeURIComponent(token)}${asDownload ? '&download=true' : ''}`;
+            return isDirectMediaUrl(built) ? built : null;
+        }
+        const directFields = [data.m3u8, data.hls, data.stream_url, data.direct_url, data.download_url, data.url];
+        for (const candidate of directFields) {
+            if (typeof candidate === 'string' && isDirectMediaUrl(candidate)) {
+                return candidate;
+            }
+        }
+        return null;
     }
 
     async function resolveMedia(idOrSlug, container, opts = {}) {
+        const slug = String(idOrSlug || '').trim();
+        if (!slug) {
+            return { type: 'unresolved', streamUrl: '', directUrl: '', error: 'Missing file slug' };
+        }
         const asDownload = opts.download === true;
-        const cacheKey = asDownload ? `${idOrSlug}::dl` : idOrSlug;
-        if (mediaCache.has(cacheKey)) return mediaCache.get(cacheKey);
+        const cacheKey = asDownload ? `${slug}::dl` : slug;
+        if (mediaCache.has(cacheKey)) {
+            const cached = mediaCache.get(cacheKey);
+            if (cached && isDirectMediaUrl(cached.streamUrl)) return cached;
+        }
+
+        // 0. Check session ledger for an already-captured m3u8 or CDN URL for this slug
+        let ledgerFileHit = '';
+        for (const [u, rec] of urlLedger.entries()) {
+            if (!isDirectMediaUrl(u)) continue;
+            if (rec.slug === slug || u.includes(slug)) {
+                if (rec.kind === 'm3u8') {
+                    const entry = { type: 'video', streamUrl: u, directUrl: u };
+                    setMediaCache(cacheKey, entry);
+                    return entry;
+                }
+                if (!ledgerFileHit) ledgerFileHit = u;
+            }
+        }
+        if (ledgerFileHit && !asDownload) {
+            const isVid = /\.(mp4|webm|m3u8|mov|mkv|avi)(?:$|\?)/i.test(ledgerFileHit);
+            const entry = { type: isVid ? 'video' : 'file', streamUrl: ledgerFileHit, directUrl: ledgerFileHit };
+            setMediaCache(cacheKey, entry);
+            return entry;
+        }
 
         // 1. Filester v2 Public Ticket API (download / view)
         const v2Endpoints = asDownload
@@ -1762,8 +1907,9 @@ const __4NDR0_NET_API__ = (function () {
                 try {
                     const res = await origFetch(ep, {
                         method: 'POST',
+                        credentials: 'same-origin',
                         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-                        body: JSON.stringify({ slug: idOrSlug }),
+                        body: JSON.stringify({ slug }),
                         signal: ctl.signal,
                     });
                     if (res.ok && (res.headers.get('content-type') || '').includes('json')) {
@@ -1773,46 +1919,66 @@ const __4NDR0_NET_API__ = (function () {
                     clearTimeout(abortTimer);
                 }
                 const directUrl = buildV2TicketUrl(payload, asDownload);
-                if (directUrl) {
-                    const isVid = /\.(mp4|webm|m3u8|mov|mkv|avi)(?:$|\?)/i.test(directUrl);
+                if (directUrl && isDirectMediaUrl(directUrl)) {
+                    const isPl = isMediaPlaylist(directUrl);
+                    const isVid = isPl || /\.(mp4|webm|mov|mkv|avi)(?:$|\?)/i.test(directUrl);
                     const entry = { type: isVid ? 'video' : 'file', streamUrl: directUrl, directUrl };
                     setMediaCache(cacheKey, entry);
-                    recordLedger(directUrl, { slug: idOrSlug, kind: isVid ? 'video' : 'file' });
+                    recordLedger(directUrl, { slug, kind: isPl ? 'm3u8' : (isVid ? 'video' : 'file') });
                     return entry;
                 }
             } catch (e) { console.debug('FILESTER v2 probe:', e); }
         }
 
-        // 2. Legacy v1 HEAD probes (strict superset of v7.6.3)
+        // 2. Legacy v1 HEAD redirect probes — ONLY accept final redirected CDN/media URL (res.url), NEVER raw API endpoints
         const probes = [
-            `${API_BASE}/api/v1/file/${idOrSlug}/stream`,
-            `${API_BASE}/api/v1/file/${idOrSlug}`,
-            `${API_BASE}/api/v1/file/${idOrSlug}/download`,
-            `https://filester.me/d/${idOrSlug}`,
+            `${API_BASE}/api/v1/file/${slug}/stream`,
+            `${API_BASE}/api/v1/file/${slug}`,
+            `${API_BASE}/api/v1/file/${slug}/download`,
+            `https://filester.me/d/${slug}`,
         ];
 
         for (const url of probes) {
             try {
-                const res = await fetchWithTimeout(url, { method: 'HEAD' });
-                if (res.ok) {
-                    const entry = { type: res.headers.get('content-type')?.includes('video') ? 'video' : 'file', streamUrl: url, directUrl: url };
+                const res = await fetchWithTimeout(url, { method: 'HEAD', credentials: 'same-origin' });
+                const finalUrl = res && res.ok && typeof res.url === 'string' ? res.url : '';
+                if (finalUrl && isDirectMediaUrl(finalUrl)) {
+                    const isPl = isMediaPlaylist(finalUrl);
+                    const isVid = isPl || res.headers?.get('content-type')?.includes('video') || /\.(mp4|webm|mov|mkv|avi)(?:$|\?)/i.test(finalUrl);
+                    const entry = { type: isVid ? 'video' : 'file', streamUrl: finalUrl, directUrl: finalUrl };
                     setMediaCache(cacheKey, entry);
-                    recordLedger(url, { slug: idOrSlug, kind: entry.type });
+                    recordLedger(finalUrl, { slug, kind: isPl ? 'm3u8' : (isVid ? 'video' : 'file') });
                     return entry;
                 }
             } catch (e) { console.debug('FILESTER interceptor:', e); }
         }
 
-        // 3. DOM fallback for video players
-        const video = (container && container.querySelector('video')) || document.querySelector('video');
-        if (video?.src) {
-            const entry = { type: 'video', streamUrl: video.src, directUrl: video.src };
-            setMediaCache(cacheKey, entry);
-            recordLedger(video.src, { slug: idOrSlug, kind: 'video' });
-            return entry;
+        // 3. DOM fallback for video players (check currentSrc, src, and <source> children; reject blob: & API URLs)
+        const videos = [];
+        if (container) {
+            if (container.tagName === 'VIDEO') videos.push(container);
+            videos.push(...(container.querySelectorAll?.('video') || []));
+        }
+        videos.push(...(document.querySelectorAll?.('video') || []));
+        for (const video of videos) {
+            const candidates = [
+                video.currentSrc,
+                video.getAttribute?.('src'),
+                video.src,
+                ...[...(video.querySelectorAll?.('source[src]') || [])].map((s) => s.getAttribute?.('src') || s.src),
+            ];
+            for (const c of candidates) {
+                if (c && isDirectMediaUrl(c)) {
+                    const entry = { type: 'video', streamUrl: c, directUrl: c };
+                    setMediaCache(cacheKey, entry);
+                    recordLedger(c, { slug, kind: isMediaPlaylist(c) ? 'm3u8' : 'video' });
+                    return entry;
+                }
+            }
         }
 
-        return { type: 'unknown', streamUrl: `${API_BASE}/api/v1/file/${idOrSlug}/download`, directUrl: `${API_BASE}/api/v1/file/${idOrSlug}/download` };
+        // 4. Fail-visible: never fabricate an API endpoint URL (e.g. u1.filester.me/api/v1/file/*/download)
+        return { type: 'unresolved', streamUrl: '', directUrl: '', error: `Could not resolve direct CDN/m3u8 URL for ${slug}` };
     }
 
     // =========================================================================
@@ -1875,9 +2041,9 @@ const __4NDR0_NET_API__ = (function () {
         ].join(' ');
         const mClick = clickSrc.match(/(?:\/d\/|downloadFile\()['"]?([A-Za-z0-9_-]+)/);
         if (mClick) return mClick[1];
-        if (el.src) {
-            const ms = el.src.match(/\/([^/?#]+)\./);
-            if (ms) return ms[1];
+        if (el.tagName === 'VIDEO') {
+            const pageMatch = (window.location?.pathname || '').match(/^\/(?:d|file)\/([^/?#]+)/);
+            if (pageMatch) return pageMatch[1];
         }
         return '';
     }
@@ -2196,7 +2362,7 @@ const __4NDR0_NET_API__ = (function () {
     // =========================================================================
     function injectLiberatorGlyphs() {
         // Files / Media items
-        document.querySelectorAll('[data-name][data-size], a[href*="/file/"], a[href*="/d/"], .file-item, [data-file-id], [data-slug], video, img').forEach((el) => {
+        document.querySelectorAll('[data-name][data-size], a[href*="/file/"], a[href*="/d/"], .file-item, [data-file-id], [data-slug], video').forEach((el) => {
             if (el.closest('#psi-fs-hud, #psi-fs-bulk-panel')) return;
             const wrapper = el.closest('[data-name][data-size], .file-item, div, figure, .item') || el.parentElement;
             if (!wrapper || wrapper.closest('#psi-fs-hud, #psi-fs-bulk-panel')) return;
@@ -2216,7 +2382,13 @@ const __4NDR0_NET_API__ = (function () {
                 glyph.textContent = '⟳';
 
                 const media = await resolveMedia(id, el.parentElement || el);
-                const url = media.streamUrl;
+                const url = media && isDirectMediaUrl(media.streamUrl) ? media.streamUrl : '';
+                if (!url) {
+                    glyph.textContent = '✗';
+                    setTimeout(() => { glyph.textContent = saved; }, 1500);
+                    showToast(`Failed to resolve direct CDN/m3u8 URL for ${id} — play video or retry.`, 3500);
+                    return;
+                }
                 addVisited(id);
 
                 const ok = await copyText(url);
@@ -2224,7 +2396,7 @@ const __4NDR0_NET_API__ = (function () {
                 setTimeout(() => { glyph.textContent = saved; }, 1500);
 
                 if (ok) {
-                    showToast(`Copied direct URL (${media.type})`, 2600, true);
+                    showToast(`Copied ${isMediaPlaylist(url) ? 'm3u8' : 'CDN'} URL (${media.type})`, 2600, true);
                     console.log(`[Ψ-4NDR0666] Media liberated: ${url} (${media.type})`);
                 }
             };
@@ -2349,7 +2521,7 @@ const __4NDR0_NET_API__ = (function () {
                 while (cursor < targets.length && !ctl.signal.aborted) {
                     const item = targets[cursor++];
                     const media = await resolveMedia(item.slug, item.el, { download: action === 'download' });
-                    if (media && media.streamUrl) {
+                    if (media && media.streamUrl && isDirectMediaUrl(media.streamUrl)) {
                         resolvedUrls.push(media.streamUrl);
                         addVisited(item.slug);
                         if (action === 'download' && !ctl.signal.aborted) {
@@ -2367,7 +2539,9 @@ const __4NDR0_NET_API__ = (function () {
             const workers = Array.from({ length: Math.min(BULK_CONCURRENCY, targets.length) }, worker);
             await Promise.all(workers);
 
-            if (action === 'copy' && resolvedUrls.length > 0) {
+            if (resolvedUrls.length === 0) {
+                showToast('No direct CDN/m3u8 URLs could be resolved for selected items.', 3500);
+            } else if (action === 'copy') {
                 const ok = await copyText(resolvedUrls.join('\n'));
                 showToast(ok ? `Copied ${resolvedUrls.length} direct URL(s).` : 'Clipboard write failed.', 3500, ok);
             } else if (action === 'download') {
@@ -2419,6 +2593,11 @@ const __4NDR0_NET_API__ = (function () {
                 title: 'Toggle Bulk Panel (B)',
                 onclick: () => toggleBulkPanel(),
             }, '☰ Bulk'),
+            $el('button', {
+                type: 'button', class: 'psi-fs-btn',
+                title: 'Copy m3u8 URLs only (M)',
+                onclick: () => copyM3u8Urls(),
+            }, '🎬 m3u8'),
             $el('button', {
                 type: 'button', class: 'psi-fs-btn',
                 title: 'Copy session URL ledger (U)',
@@ -2512,7 +2691,7 @@ const __4NDR0_NET_API__ = (function () {
     // =========================================================================
     // HOTKEYS (__4NDR0_HOTKEY_BUS__ integrated + standalone fallback)
     // =========================================================================
-    const _FS_KEYS = ['V', 'B', 'S', 'U', 'L', 'R'];
+    const _FS_KEYS = ['V', 'B', 'S', 'U', 'M', 'K', 'L', 'R'];
     let hotkeysBound = false;
 
     function bindHotkeys() {
@@ -2529,6 +2708,12 @@ const __4NDR0_NET_API__ = (function () {
             else if (k === 'B') toggleBulkPanel();
             else if (k === 'S') cycleSortMode();
             else if (k === 'U') copyUrlLedger();
+            else if (k === 'M') copyM3u8Urls();
+            else if (k === 'K') {
+                const u = latestPlaylistFromLedger() || _lastStreamUrl;
+                if (u && isDirectMediaUrl(u)) { launchMpvProtocol(u); showToast('Dispatched stream to MPV.', 3000, true); }
+                else showToast('No stream captured yet — click a glyph first.', 3000);
+            }
             else if (k === 'L') autoLoadAllPages(true);
             else if (k === 'R') restoreCurrentFolderVisited();
         };
@@ -2613,6 +2798,8 @@ const __4NDR0_NET_API__ = (function () {
             storeWrite(STORAGE_KEYS.autoLoadPages, String(autoLoadPagesEnabled));
             showToast(`Auto-Load Pages: ${autoLoadPagesEnabled ? 'ON' : 'OFF'}`, 3000, true);
         });
+        GM_registerMenuCommand('🎬 Copy m3u8 URLs Only', copyM3u8Urls);
+        GM_registerMenuCommand('📋 Copy URL Ledger (m3u8 + CDN)', copyUrlLedger);
         GM_registerMenuCommand('↺ Restore Visited in Current Folder', () => { restoreCurrentFolderVisited(); });
         GM_registerMenuCommand('🗑 Clear ALL Visited History', () => {
             _visitedCache = {};
@@ -2643,9 +2830,18 @@ const __4NDR0_NET_API__ = (function () {
                     restoreCurrentFolderVisited,
                     exportVisitedRegistry,
                     importVisitedRegistry,
+                    isMediaPlaylist,
+                    isApiEndpointUrl,
+                    isDirectMediaUrl,
+                    sniffResponseBodyText,
+                    latestPlaylistFromLedger,
+                    extractSlugFromEl,
+                    recordLedger,
+                    getUrlLedger: () => Array.from(urlLedger.keys()),
                     resolveMedia,
                     enumerateFolder,
                     copyUrlLedger,
+                    copyM3u8Urls,
                 }),
                 configurable: true,
                 enumerable: false,
