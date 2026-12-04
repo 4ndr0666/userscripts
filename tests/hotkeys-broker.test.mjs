@@ -24,11 +24,14 @@ class FakeEvent {
     this.shiftKey = Boolean(opts.shiftKey);
     this.metaKey = Boolean(opts.metaKey);
     this.repeat = Boolean(opts.repeat);
+    this.isComposing = Boolean(opts.isComposing);
+    this._composedPath = opts.composedPath || null;
     this.target = opts.target || { tagName: "BODY" };
     this.defaultPrevented = false;
   }
   preventDefault() { this.defaultPrevented = true; }
   stopPropagation() {}
+  composedPath() { return this._composedPath || [this.target]; }
 }
 
 class FakeEl {
@@ -345,4 +348,77 @@ assert.equal(
   "non-editable targets keep matching (regression guard)"
 );
 
-console.log("HOTKEYS BROKER TEST: ALL PASS (53 assertions)");
+// 6. Round 14 R14-2: register() idempotency — re-registering same (script, id) must
+//    detach the prior handler so stale closures never remain stuck at bindings[combo][0].
+{
+  let firstFired = 0;
+  let secondFired = 0;
+  hk.register("Alt+Shift+F9", () => { firstFired++; }, { script: "IdemTest", id: "idem-action" });
+  const unreg2 = hk.register("Alt+Shift+F9", () => { secondFired++; }, { script: "IdemTest", id: "idem-action" });
+  const sameCombo = hk.listBindings().filter((b) => b.script === "IdemTest" && b.id === "idem-action");
+  assert.equal(sameCombo.length, 1, "re-registering same (script, id) must keep exactly 1 live binding");
+  for (const fn of (hkDocListeners.get("keydown") || [])) {
+    fn(new FakeEvent("keydown", { key: "F9", altKey: true, shiftKey: true }));
+  }
+  assert.equal(firstFired, 0, "stale overwritten handler must NOT fire");
+  assert.equal(secondFired, 1, "replacement handler must fire");
+  unreg2();
+}
+
+// 7. Round 14 R14-3: reset() restores announced-only defaultCombo when not in registry/catalog
+{
+  hk.announce({ script: "AnnouncedOnly", id: "live-act", defaultCombo: "Alt+Shift+Q", scope: "fixed" });
+  hk.rebind("AnnouncedOnly", "live-act", "Ctrl+Shift+Q");
+  const restored = hk.reset("AnnouncedOnly", "live-act");
+  assert.equal(restored, "Alt+Shift+Q", "reset() must restore defaultCombo from announced table");
+}
+
+// 8. Round 14 R14-4 & R14-5: open Shadow-DOM composedPath()[0] editable guard + IME isComposing guard
+{
+  const shadowEv = new FakeEvent("keydown", {
+    key: "m",
+    altKey: true,
+    target: { tagName: "DIV" },
+    composedPath: [{ tagName: "INPUT" }, { tagName: "DIV" }],
+  });
+  assert.equal(
+    bus.matchesEvent(shadowEv, "Media Player Controller", "Alt+M", "Alt+M"),
+    false,
+    "open Shadow-DOM INPUT in composedPath()[0] must be blocked by matchesEvent"
+  );
+  assert.equal(
+    bus.matchesEvent(shadowEv, "Media Player Controller", "Alt+M", "Alt+M", { allowInEditable: true }),
+    true,
+    "allowInEditable must still opt in for Shadow-DOM INPUT events"
+  );
+  assert.equal(
+    bus.matchesEvent(new FakeEvent("keydown", { key: "m", altKey: true, isComposing: true }), "Media Player Controller", "Alt+M", "Alt+M"),
+    false,
+    "IME isComposing events must never trigger matchesEvent"
+  );
+  // Prototype-pollution & malformed-value hardening in importOverrides()
+  const imported = hk.importOverrides({
+    "__proto__::bad": "Alt+X",
+    "constructor::bad": "Alt+Y",
+    "ValidScript::badVal": 12345,
+    "ValidScript::ok": "Alt+K",
+  });
+  assert.equal(Object.prototype.hasOwnProperty.call(imported, "__proto__::bad"), false, "importOverrides must reject __proto__ keys");
+  assert.equal(Object.prototype.hasOwnProperty.call(imported, "ValidScript::badVal"), false, "importOverrides must reject non-string values");
+  assert.equal(imported["ValidScript::ok"], "Alt+K", "importOverrides must keep valid entries");
+  hk.resetAll();
+}
+
+// 9. Round 14 R14-1 & R14-6: delivered-bytes parity for allowInEditable opt-ins and Bunkr++ dead-var removal
+{
+  const pmDist = fs.readFileSync(path.join(ROOT, "dist", "4ndr0tools - Prompt Master.user.js"), "utf8");
+  assert.ok(pmDist.includes('matchesEvent(e, "Prompt Master", _pmMeta[0], _pmMeta[1], { allowInEditable: true })'), "Prompt Master must pass allowInEditable: true for prompt-box shortcuts");
+  const mamDist = fs.readFileSync(path.join(ROOT, "dist", "4ndr0tools - Maximize_Any_Media.user.js"), "utf8");
+  assert.ok(mamDist.includes('matchesEvent(e, "Maximize_Any_Media", "Alt+Shift+M", "Alt+Shift+M", { allowInEditable: true })'), "Maximize_Any_Media must pass allowInEditable: true for Alt+Shift+M");
+  const mpcDist = fs.readFileSync(path.join(ROOT, "dist", "4ndr0tools - Media Player Controller.user.js"), "utf8");
+  assert.ok(mpcDist.includes("matchesEvent(e, 'Media Player Controller', 'Alt+M', 'Alt+M', { allowInEditable: true })"), "Media Player Controller must pass allowInEditable: true for Alt+M HUD toggle");
+  const bkDist = fs.readFileSync(path.join(ROOT, "dist", "4ndr0tools - Bunkr++.user.js"), "utf8");
+  assert.ok(!bkDist.includes("_bkAction"), "Bunkr++ dead variable _bkAction must not ship in dist");
+}
+
+console.log("HOTKEYS BROKER TEST: ALL PASS (67 assertions)");

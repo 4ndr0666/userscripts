@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Media Player Controller
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      8.1.7
+// @version      8.1.8
 // @author       4ndr0666
 // @description  Speed • Fine Rate ±0.1 • Alt+Shift rAF Zoom/Pan • Rotation • Smart Maximize • Native Fullscreen • PiP • Play • DblClick • Pause-on-Acquire • Virtual DOM Nodes • Shadow-DOM Discovery • Cyan-Glass Scrub Bar • Download Button (fetch + blob capture) • Screenshot • Volume/Mute • Frame Step • Seek Hotkeys • IG Story Nav (3-Layer) • Story Repeat (3-Layer) • Active-Media Observer • YouTube Ad Auto-Skip • Toast Feedback • Draggable HUD • Full Hotkey Suite
 // @license      MIT
@@ -2629,7 +2629,7 @@
         // Alt+M — HUD visibility toggle (honors PageCraft KEYS override via __4NDR0_HOTKEY_BUS__)
         const _altMOv = Boolean(_mpcOv && Object.prototype.hasOwnProperty.call(_mpcOv, 'Media Player Controller::Alt+M'));
         const _altMHit = _altMOv
-            ? (_mpcBus && typeof _mpcBus.matchesEvent === 'function' && _mpcBus.matchesEvent(e, 'Media Player Controller', 'Alt+M', 'Alt+M'))
+            ? (_mpcBus && typeof _mpcBus.matchesEvent === 'function' && _mpcBus.matchesEvent(e, 'Media Player Controller', 'Alt+M', 'Alt+M', { allowInEditable: true }))
             : (e.altKey && !e.ctrlKey && !e.metaKey && e.key && e.key.toLowerCase() === 'm');
         if (_altMHit) {
             hudVisible             = !hudVisible;

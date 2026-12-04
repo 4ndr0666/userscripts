@@ -322,3 +322,28 @@ The five commits between the 2026-12-03 audit entry and this round shipped with 
 ### Convergence status
 
 All engineer-owned planes green with the hotkeys v2.0 rollout now documented and its architectural invariant enforced at build time. Operator-side live authenticated testing (Tampermonkey/Violentmonkey keybind rebinds on live pages) remains outside automated reach, as in Rounds 6–12.
+
+---
+
+## Round 14 — Stepwise Gap Mitigation: Bus-Path In-Editable Parity, Broker Idempotency, Shadow-DOM/IME Guards & Import Hardening (2026-12-04)
+
+**Baseline:** `41e28f497ec4efdeac4159ec7f831fb464fdfba2` (`main`, Round 13).
+**Method:** `4ndr0neering` v8.3.0 stepwise gap mitigation under strict **Superset Protocol** (`0 MISSING` units vs `41e28f4`).
+
+### Findings ledger
+
+| ID | Area | Severity | Root cause & fix | Verification |
+|---|---|---|---|---|
+| **R14-1** | `src/4ndr0tools - Prompt Master.user.js` (`v29.0.9`), `src/4ndr0tools - Maximize_Any_Media.user.js` (`v2.0.6`), `src/4ndr0tools - Media Player Controller.user.js` (`v8.1.8`) | Critical (live regression) | Round 13 H-2 added an editable-context guard to `matchesEvent()` by default, breaking three intentional in-editable shortcuts on the bus path: Prompt Master's `isShortcutPressed()` (attached directly to `<textarea>` prompt boxes), Maximize_Any_Media's `Alt+Shift+M` (documented to fire inside inputs), and Media Player Controller's `Alt+M` HUD toggle (above its typing guard). Fix: pass `{ allowInEditable: true }` on those three intentional bus-path calls while keeping all focus-scoped media keys guarded. | `tests/hotkeys-broker.test.mjs` delivered-bytes assertions + unit tests (67/67). |
+| **R14-2** | `kernel/hotkeys.js` (`v2.2`) | Critical (idempotency leak) | `register()` overwrote `registry.get(key)` without detaching the prior entry from `bindings` or `ledger`; because `installListener()` dispatches `list[0]`, re-registering `(script, id)` orphaned the stale handler at index 0 permanently. Fix: detach and remove `registry.get(key)` before registering the replacement entry. | `tests/hotkeys-broker.test.mjs` §6 idempotency test (`sameCombo.length === 1`, `firstFired === 0`, `secondFired === 1`). |
+| **R14-3** | `kernel/hotkeys.js` (`v2.2`) | High | `reset(script, id)` checked `registry` and `catalog` for the restored default combo but ignored `announced`, returning `''` for live-announced-only bindings. Fix: fall back to `announced.get(key)?.defaultCombo`. | `tests/hotkeys-broker.test.mjs` §7 (`restored === "Alt+Shift+Q"`). |
+| **R14-4** | `kernel/hotkeys.js` (`v2.2`) | Medium | Both `matchesEvent()` and `installListener()` checked `e.target`, missing focused editables inside open Shadow DOM roots (e.g., PageCraft's own shadow-DOM HUD inputs). Fix: resolve `eventOrigin(e)` via `e.composedPath()[0] || e.target` on both paths. | `tests/hotkeys-broker.test.mjs` §8 Shadow-DOM `composedPath()[0]` block & `allowInEditable` opt-in. |
+| **R14-5** | `kernel/hotkeys.js` (`v2.2`) | Medium | Added IME composition guard (`if (e.isComposing) return`) to both `matchesEvent()` and `installListener()`; hardened `importOverrides()` to reject `__proto__`/`constructor`/`prototype` keys and non-string values. | `tests/hotkeys-broker.test.mjs` §8 IME + prototype-pollution assertions. |
+| **R14-6** | `src/4ndr0tools - Bunkr++.user.js` (`v7.8.2`) | Low | Pruned unused dead local variable `let _bkAction = null;` left over from Wave B. | `tests/hotkeys-broker.test.mjs` §9 delivered-bytes assertion (`!bkDist.includes("_bkAction")`). |
+
+### Verification summary (Round 14)
+
+- `npm run check`: **VALIDATION: CERTIFIED (9/9 gates PASS, 38/38 scripts, Gate 8 8/8, 67 hotkey registrations / 0 collisions)**
+- `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (10/10, 67/67 broker assertions)** · **DELIVERY VERIFICATION: PASS (38/38)**
+- `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED** (stdout parity + paired wall-time within budget)
+- `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).

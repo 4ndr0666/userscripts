@@ -1117,7 +1117,7 @@
 })();
     /* ══ kernel/hotkeys.js ══ */
 /* ═══════════════════════════════════════════════════════════════════════════
- * kernel/hotkeys.js — v2.1 collision-aware suite keybind broker & realm bus
+ * kernel/hotkeys.js — v2.2 collision-aware suite keybind broker & realm bus
  * ----------------------------------------------------------------------------
  * Audit finding (real-world interference): Maximize_Any_Media's console and
  * ModelSearchBETA's overlay BOTH bind Alt+S — co-installed, both fire. This
@@ -1180,6 +1180,18 @@
         if (!target) return false;
         if (EDITABLE_TAGS.has(target.tagName)) return true;
         return !!(target.isContentEditable);
+    };
+
+    /** Resolve the real event origin through open Shadow DOM roots (composedPath()[0] fallback to e.target). */
+    const eventOrigin = (e) => {
+        if (!e) return null;
+        if (typeof e.composedPath === 'function') {
+            try {
+                const p = e.composedPath();
+                if (Array.isArray(p) && p.length > 0 && p[0]) return p[0];
+            } catch (_) { /* synthetic or restricted event */ }
+        }
+        return e.target || null;
     };
 
     const entryKey = (script, id) => `${String(script || 'unknown')}::${String(id || 'anonymous')}`;
@@ -1385,11 +1397,11 @@
     }
 
     function matchesEvent(e, script, id, defaultCombo, opts = {}) {
-        if (!e || e.repeat) return false;
-        /* v2.1 (Round 13 H-2): typing never triggers — the bus path now enforces
-         * the same editable-context guard as the register()/dispatch path, with
-         * an explicit allowInEditable opt-in for bindings that fire inside inputs. */
-        if (!opts.allowInEditable && isEditable(e.target)) return false;
+        if (!e || e.repeat || e.isComposing) return false;
+        /* v2.1/v2.2 (R13 H-2 + R14-4): typing never triggers — both bus and dispatch
+         * paths inspect eventOrigin(e) (open Shadow DOM composedPath()[0] -> e.target)
+         * unless the caller explicitly opts in with { allowInEditable: true }. */
+        if (!opts.allowInEditable && isEditable(eventOrigin(e))) return false;
         const eff = getEffectiveCombo(script, id, defaultCombo);
         if (!eff) return false;
         return comboFromEvent(e) === eff;
@@ -1603,7 +1615,8 @@
         saveOverrides(overrides);
         const entry = registry.get(key);
         const cat = catalog.get(key);
-        const restored = entry ? entry.defaultCombo : (cat ? cat.defaultCombo : '');
+        const ann = announced.get(key);
+        const restored = entry ? entry.defaultCombo : (cat ? cat.defaultCombo : (ann ? ann.defaultCombo : ''));
         if (entry) applyLiveCombo(script, id, entry.defaultCombo);
         notifySubscribers({ type: 'reset', script, id, combo: restored });
         return restored;
@@ -1629,9 +1642,13 @@
         if (!src || typeof src !== 'object' || Array.isArray(src)) {
             throw new Error('hotkeys: invalid overrides payload');
         }
+        const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
         const cleaned = {};
         for (const [k, v] of Object.entries(src)) {
-            if (!k.includes('::')) continue;
+            if (typeof k !== 'string' || !k.includes('::')) continue;
+            const [sPart, idPart] = k.split('::');
+            if (!sPart || !idPart || FORBIDDEN_KEYS.has(k) || FORBIDDEN_KEYS.has(sPart) || FORBIDDEN_KEYS.has(idPart)) continue;
+            if (v !== '' && v !== null && typeof v !== 'string') continue;
             cleaned[k] = (v === '' || v === null) ? '' : normalizeCombo(v);
         }
         saveOverrides(cleaned);
@@ -1654,6 +1671,13 @@
         installListener();
 
         const key = entryKey(script, id);
+        /* v2.2 (R14-2): idempotent re-registration — detach any prior entry for (script, id)
+         * so stale handlers never remain orphaned at bindings.get(combo)[0]. */
+        const prev = registry.get(key);
+        if (prev) {
+            detachBinding(prev.combo, prev);
+            ledgerRemove(prev.combo, prev.script, prev.id);
+        }
         const entry = {
             id,
             script,
@@ -1688,12 +1712,12 @@
         if (listenerInstalled) return;
         listenerInstalled = true;
         document.addEventListener('keydown', (e) => {
-            if (e.repeat) return;
+            if (e.repeat || e.isComposing) return;
             const norm = comboFromEvent(e);
             if (!norm) return;
             const list = bindings.get(norm);
             if (!list || list.length === 0) return;
-            if (!list[0].opts.allowInEditable && isEditable(e.target)) return;
+            if (!list[0].opts.allowInEditable && isEditable(eventOrigin(e))) return;
             try {
                 if (list[0].opts.preventDefault) { e.preventDefault(); e.stopPropagation(); }
                 list[0].handler(e);
