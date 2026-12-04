@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Filester++
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      8.1.0
+// @version      8.1.1
 // @author       4ndr0666
 // @description  Bunkr++-grade sovereign suite for Filester.me: auto-load all directory pages, default largest-first auto-sort, visited tracking (dim/hide/restore/export/import), v2 public ticket resolver, bulk panel, URL ledger, MPV dispatch, and 3lectric-Glass HUD.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -48,7 +48,7 @@
 (function () {
     'use strict';
 
-    const SCRIPT_VERSION = '8.1.0';
+    const SCRIPT_VERSION = '8.1.1';
     console.log(`%c[4NDR0tools] Filester++ v${SCRIPT_VERSION}-Ψ`, 'color:#00E5FF; font-family:monospace; font-weight:bold;');
 
     const API_BASE = 'https://u1.filester.me';
@@ -83,9 +83,16 @@
         return /\/api\/v\d+\/|\/v\d+\/api\//i.test(s) ||
             /^https?:\/\/(?:www\.)?filester\.me\/(?:d|f|file|folder)\//i.test(s);
     };
+    const isThumbnailUrl = (url) => {
+        const s = String(url || '').trim();
+        if (!s) return false;
+        return /\/thumb_[A-Za-z0-9._-]+(?:[?#]|$)/i.test(s) ||
+            /\/thumbnails?\//i.test(s) ||
+            /[?&](?:thumb|thumbnail)=/i.test(s);
+    };
     const isDirectMediaUrl = (url) => {
         const s = String(url || '').trim();
-        if (!s || !/^https?:\/\//i.test(s) || isApiEndpointUrl(s)) return false;
+        if (!s || !/^https?:\/\//i.test(s) || isApiEndpointUrl(s) || isThumbnailUrl(s)) return false;
         return isMediaPlaylist(s) ||
             /\.(?:mp4|webm|mkv|mov|avi|m4v|mp3|flac|zip|rar|7z|jpg|jpeg|png|webp|gif)(\?|#|$)/i.test(s) ||
             /cdn\.cr\/v\d+\//i.test(s);
@@ -1663,6 +1670,7 @@
                     exportVisitedRegistry,
                     importVisitedRegistry,
                     isMediaPlaylist,
+                    isThumbnailUrl,
                     isApiEndpointUrl,
                     isDirectMediaUrl,
                     sniffResponseBodyText,

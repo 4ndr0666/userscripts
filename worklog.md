@@ -485,3 +485,14 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
   - Added `extractDirectFileLink()` (`directLink` → `directLinks` → `link` → `serverSelected` synthesis) in `collectFolderItems()` and `resolveStreamUrlForItem()`, plus `video.currentSrc`, ledger CDN hits, and `/contents/{folderId}` hydration fallback.
   - Fixed `processStreamQueue()` to emit a `'warning'` toast when `0` URLs resolve instead of `'success'`.
 - **Verification:** `tests/filester.test.mjs` expanded to **45 assertions**; `tests/gofile.test.mjs` expanded to **50 assertions**; `npm run check` **9/9 gates PASS** (Gate 8 **10/10**); `tests/behavior.test.mjs` **12/12 PASS**; `0 MISSING` units via `4ndr0_hash.py`; `perf.contract.json` VERIFIED; Tier T3 certified.
+
+### Round 21 — Gofile++ v3.3.0 Live-Site Fix (Thumbnail Rejection + Sniffed/API Folder Hydration + DOM Row Discovery) & Filester++ v8.1.1 (2026-12-04)
+
+- **Trigger:** Operator live diagnostic on `gofile.io/d/P4mIqs9P` exposed two real-world traps: (1) `lastStreamUrl` and `ledgerFiles: 48` were polluted by Gofile `/download/web/<uuid>/thumb_<hash>` thumbnail URLs; (2) `items: 0` because modern Gofile omits `unsafeWindow.appdata.fileManager.mainContent.data.children` and uses updated DOM card attributes.
+- **Gofile++ (`v3.2.0` → `v3.3.0`):**
+  - Added strict `isThumbnailUrl()` rejecting `/thumb_*`, `/thumbnails/`, and `[?&](thumb|thumbnail)=` inside `isGofileMediaUrl()`, blocking thumbnail pollution from `urlLedger`, `_lastStreamUrl`, `sniffResponseBodyText()`, and `armNetSniffer()`.
+  - Added structured `/contents/{id}` JSON ingestion (`ingestContentsPayload()` + `_sniffedFolders`) inside `sniffResponseBodyText()`, populating real file items and direct CDN links automatically whenever the page fetches `/contents/{id}` even when `unsafeWindow.appdata` is `null`.
+  - Added active page-1 API hydration (`hydrateCurrentFolder()`) with `X-Website-Token` header (capturing live `X-Website-Token` / `wt` from `armNetSniffer()` with fallback `'4fd6sg89d7s6'`) triggered automatically in `syncFolderView()` and `patchSpaNavigation()` when `getMainChildrenMap()` is empty.
+  - Widened `findDomRowForId()` to also match file cards via embedded thumbnail/link UUID (`img[src*="/${id}/"]`, `a[href*="/${id}/"]`).
+- **Filester++ (`v8.1.0` → `v8.1.1`):** Added matching `isThumbnailUrl()` guard inside `isDirectMediaUrl()`.
+- **Verification:** `tests/gofile.test.mjs` expanded to **59 assertions** (live `thumb_e335...` rejection + `appdata = null` `/d/P4mIqs9P` hydration); `tests/filester.test.mjs` expanded to **47 assertions**; `npm run check` **9/9 PASS**; `tests/behavior.test.mjs` **12/12 PASS**; `0 MISSING` units; `perf.contract.json` VERIFIED; Tier T3 certified.

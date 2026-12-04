@@ -2,7 +2,7 @@
 // @name        4ndr0tools - GoFile++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     3.2.0
+// @version     3.3.0
 // @description Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.
 // @match       *://*.gofile.io/*
 // @icon        data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -50,7 +50,7 @@
 // panel's liveness keeper (11a-F08), and the dead classList remnant is
 // gone (11a-F09).
 // 2.1.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.3.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 
 ; (function () {
@@ -382,17 +382,18 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
      *  auth era is dead (guest context lives in the account token, not the
      *  page jar). The website token still rides the query string when the
      *  page exposes one. */
+    let _capturedWebsiteToken = '';
     async function getContent(contentId, page = null, pageSize = null) {
-        const wt = (pageApp() && pageApp().wt) ? pageApp().wt : '';
+        const wt = (pageApp() && pageApp().wt) ? pageApp().wt : _capturedWebsiteToken;
         const token = await getGuestToken();
         const params = [];
         if (wt) params.push(`wt=${encodeURIComponent(wt)}`);
         if (page != null) params.push(`page=${encodeURIComponent(page)}`);
         if (pageSize != null) params.push(`pageSize=${encodeURIComponent(pageSize)}`);
         const qs = params.length ? `?${params.join('&')}` : '';
-        const res = await utils.gmFetch(`https://api.gofile.io/contents/${contentId}${qs}`, {
-            headers: token ? { Authorization: `Bearer ${token}` } : {},
-        });
+        const headers = { 'X-Website-Token': wt || '4fd6sg89d7s6' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await utils.gmFetch(`https://api.gofile.io/contents/${contentId}${qs}`, { headers });
         return res.json();
     }
 
@@ -1255,7 +1256,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
      * - Collision-free `__4NDR0_HOTKEY_BUS__` wiring (V/B/S/U/L/R)
      * ═════════════════════════════════════════════════════════════════════════ */
     const gfSovereign = (() => {
-        const SCRIPT_VERSION = '3.2.0'
+        const SCRIPT_VERSION = '3.3.0'
         const KEYS = Object.freeze({
             visited: 'gf::visited',
             visitedMode: 'gf::visitedMode',
@@ -1372,6 +1373,16 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
 
         const _MEDIA_URL_RE = /(?:https?:\/\/)[^\s"'<>\\]+?(?:\.(?:m3u8|mp4|webm|mkv|mov|avi|m4v|zip|rar|7z)(?:\?[^\s"'<>\\]*)?|\.gofile\.io\/download\/[^\s"'<>\\]+)/gi
         const isMediaPlaylist = (url) => /\.m3u8(\?|#|$)/i.test(String(url || ''))
+        const _sniffedFolders = new Map()
+        const _hydratingFolders = new Set()
+
+        const isThumbnailUrl = (url) => {
+            const s = String(url || '').trim()
+            if (!s) return false
+            return /\/thumb_[A-Za-z0-9._-]+(?:[?#]|$)/i.test(s) ||
+                /\/thumbnails?\//i.test(s) ||
+                /[?&](?:thumb|thumbnail)=/i.test(s)
+        }
         const isApiEndpointUrl = (url) => {
             const s = String(url || '').trim()
             if (!s || /^blob:|^data:/i.test(s)) return true
@@ -1381,7 +1392,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
         }
         const isGofileMediaUrl = (url) => {
             const s = String(url || '').trim()
-            if (!s || !/^https?:\/\//i.test(s) || isApiEndpointUrl(s)) return false
+            if (!s || !/^https?:\/\//i.test(s) || isApiEndpointUrl(s) || isThumbnailUrl(s)) return false
             return /^https?:\/\/[^/]*\.gofile\.io\/download\//i.test(s) ||
                 isMediaPlaylist(s) ||
                 /\.(?:mp4|webm|mkv|mov|avi|m4v|mp3|flac|zip|rar|7z)(\?|#|$)/i.test(s)
@@ -1422,20 +1433,89 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
             return true
         }
 
-        function sniffResponseBodyText(text) {
+        function getCurrentFolderCode() {
+            const mainData = pageApp()?.fileManager?.mainContent?.data
+            if (mainData && (mainData.code || mainData.id)) return String(mainData.code || mainData.id)
+            const m = (window.location?.pathname || '').match(/^\/d\/([^/?#]+)/)
+            return m ? m[1] : ''
+        }
+
+        function ingestContentsPayload(payload, folderHint = '') {
+            if (!payload || typeof payload !== 'object') return 0
+            const data = (payload.data && typeof payload.data === 'object') ? payload.data : payload
+            if (!data.children || typeof data.children !== 'object') return 0
+            const keys = new Set()
+            if (data.id) keys.add(String(data.id))
+            if (data.code) keys.add(String(data.code))
+            if (folderHint) keys.add(String(folderHint))
+            const curCode = getCurrentFolderCode()
+            if (curCode) keys.add(curCode)
+            if (keys.size === 0) return 0
+
+            let primaryRec = null
+            for (const k of keys) {
+                if (_sniffedFolders.has(k)) { primaryRec = _sniffedFolders.get(k); break }
+            }
+            if (!primaryRec) {
+                primaryRec = {
+                    id: String(data.id || folderHint || curCode || ''),
+                    code: String(data.code || folderHint || curCode || ''),
+                    children: {},
+                    totalPages: Number(data.totalPages) || 1,
+                    hasNextPage: data.hasNextPage === true,
+                }
+            }
+            if (Number(data.totalPages) > primaryRec.totalPages) primaryRec.totalPages = Number(data.totalPages)
+            if (typeof data.hasNextPage === 'boolean') primaryRec.hasNextPage = data.hasNextPage
+
+            let added = 0
+            for (const [ck, child] of Object.entries(data.children)) {
+                if (!child || typeof child !== 'object') continue
+                const cid = String(child.id || ck)
+                if (!Object.prototype.hasOwnProperty.call(primaryRec.children, cid)) added++
+                primaryRec.children[cid] = child
+                if (child.type === 'file') {
+                    const direct = extractDirectFileLink(child)
+                    if (direct) {
+                        recordLedger(direct, {
+                            id: cid,
+                            name: String(child.name || cid),
+                            sizeBytes: parseSizeToBytes(child.size),
+                            kind: isMediaPlaylist(direct) ? 'm3u8' : 'file',
+                            source: 'contents-api',
+                        })
+                    }
+                }
+            }
+            for (const k of keys) _sniffedFolders.set(k, primaryRec)
+            return added
+        }
+
+        function sniffResponseBodyText(text, urlHint = '') {
             if (!text || typeof text !== 'string') return 0
-            let found = 0
+            const seen = new Set()
+            const trimmed = text.trim()
+            if (trimmed.startsWith('{') && trimmed.endsWith('}') && trimmed.includes('"children"')) {
+                try {
+                    const parsed = JSON.parse(trimmed)
+                    const folderMatch = String(urlHint || '').match(/\/contents\/([^/?#]+)/)
+                    const ingested = ingestContentsPayload(parsed, folderMatch ? folderMatch[1] : '')
+                    if (ingested > 0 && _booted) {
+                        setTimeout(() => { try { syncFolderView() } catch (_) {} }, 50)
+                    }
+                } catch (_) { /* non-JSON or unrelated JSON */ }
+            }
             // Unescape JSON slashes BEFORE matching so https:\/\/store-*.gofile.io\/... is captured
             const normalized = text.replace(/\\u002F/gi, '/').replace(/\\\//g, '/')
             _MEDIA_URL_RE.lastIndex = 0
             let m
             while ((m = _MEDIA_URL_RE.exec(normalized)) !== null) {
                 const u = m[0]
-                if (isGofileMediaUrl(u)) {
-                    if (recordLedger(u, { kind: isMediaPlaylist(u) ? 'm3u8' : 'file', source: 'net-sniff' })) found++
+                if (isGofileMediaUrl(u) && !seen.has(u)) {
+                    if (recordLedger(u, { kind: isMediaPlaylist(u) ? 'm3u8' : 'file', source: 'net-sniff' })) seen.add(u)
                 }
             }
-            return found
+            return seen.size
         }
 
         function latestPlaylistFromLedger(sinceTs = 0) {
@@ -1451,14 +1531,24 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
             if (typeof __4NDR0_NET_API__ === 'undefined' || typeof __4NDR0_NET_API__.onTraffic !== 'function') return
             __4NDR0_NET_API__.onTraffic((ev) => {
                 if (!ev) return
-                if (ev.phase === 'request' && ev.url && isGofileMediaUrl(ev.url)) {
-                    recordLedger(ev.url, { kind: isMediaPlaylist(ev.url) ? 'm3u8' : 'file', source: 'net-req' })
+                if (ev.phase === 'request') {
+                    if (ev.headers && typeof ev.headers === 'object') {
+                        const wtHdr = ev.headers['x-website-token'] || ev.headers['X-Website-Token']
+                        if (wtHdr) _capturedWebsiteToken = String(wtHdr)
+                    }
+                    if (ev.url) {
+                        const wtMatch = String(ev.url).match(/[?&]wt=([^&]+)/)
+                        if (wtMatch) _capturedWebsiteToken = decodeURIComponent(wtMatch[1])
+                        if (isGofileMediaUrl(ev.url)) {
+                            recordLedger(ev.url, { kind: isMediaPlaylist(ev.url) ? 'm3u8' : 'file', source: 'net-req' })
+                        }
+                    }
                 } else if (ev.phase === 'response') {
                     if (ev.responseURL && isGofileMediaUrl(ev.responseURL)) {
                         recordLedger(ev.responseURL, { kind: isMediaPlaylist(ev.responseURL) ? 'm3u8' : 'file', source: 'net-res' })
                     }
                     if (typeof ev.body === 'string' && ev.body) {
-                        sniffResponseBodyText(ev.body)
+                        sniffResponseBodyText(ev.body, ev.url || ev.responseURL || '')
                     }
                 }
             })
@@ -1711,14 +1801,53 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
         /* ── Folder Items & DOM Row Resolution (Gofile SPA native) ───────── */
         function getMainChildrenMap() {
             const data = pageApp()?.fileManager?.mainContent?.data
+            if (data && data.children && typeof data.children === 'object' && Object.keys(data.children).length > 0) {
+                return data.children
+            }
+            const folderKey = getCurrentFolderCode()
+            if (folderKey && _sniffedFolders.has(folderKey)) {
+                return _sniffedFolders.get(folderKey).children || {}
+            }
             return (data && data.children && typeof data.children === 'object') ? data.children : {}
+        }
+
+        async function hydrateCurrentFolder(force = false) {
+            const folderCode = getCurrentFolderCode()
+            if (!folderCode) return 0
+            if (!force && Object.keys(getMainChildrenMap()).length > 0) return Object.keys(getMainChildrenMap()).length
+            if (_hydratingFolders.has(folderCode)) return 0
+            _hydratingFolders.add(folderCode)
+            try {
+                const res = await getContent(folderCode, 1, PAGE_SIZE)
+                if (res && res.status === 'ok' && res.data && res.data.children) {
+                    const added = ingestContentsPayload(res, folderCode)
+                    if (added > 0) {
+                        sortDirectoryItems(currentSortMode)
+                        applyVisitedVisuals()
+                        updateHudCounters()
+                        refreshBulkListIfOpen()
+                    }
+                    return added
+                }
+            } catch (e) {
+                console.debug('[Ψ-Gofile] Page-1 folder hydration skipped:', e && e.message)
+            } finally {
+                _hydratingFolders.delete(folderCode)
+            }
+            return 0
         }
 
         function findDomRowForId(id) {
             const list = document.getElementById('filemanager_itemslist') || document
-            return list.querySelector(`[data-item-id="${id}"]`) ||
+            const direct = list.querySelector(`[data-item-id="${id}"]`) ||
                 list.querySelector(`[data-id="${id}"]`) ||
-                list.querySelector(`#item_${id}`) || null
+                list.querySelector(`#item_${id}`)
+            if (direct) return direct
+            const mediaHint = list.querySelector(`img[src*="/${id}/"], a[href*="/${id}/"]`)
+            if (mediaHint && typeof mediaHint.closest === 'function') {
+                return mediaHint.closest('[data-item-id], [data-id], .item, [class*="item"], [class*="content"], li, tr, article, div') || mediaHint.parentElement
+            }
+            return null
         }
 
         function collectFolderItems() {
@@ -2285,10 +2414,13 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
         function syncFolderView() {
             initHud()
             const mainData = pageApp()?.fileManager?.mainContent?.data
-            const folderId = (mainData && mainData.id) || window.location.pathname
+            const folderId = (mainData && mainData.id) || getCurrentFolderCode() || window.location.pathname
             const isNewFolder = folderId !== _lastFolderId
             if (isNewFolder) {
                 _lastFolderId = folderId
+                if (Object.keys(getMainChildrenMap()).length === 0 && getCurrentFolderCode()) {
+                    hydrateCurrentFolder(false)
+                }
                 sortDirectoryItems(currentSortMode)
                 if (autoLoadPagesEnabled) autoLoadAllPages(false)
             }
@@ -2306,14 +2438,14 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
                         const orig = hist[m].bind(hist)
                         hist[m] = function (...args) {
                             const r = orig(...args)
-                            setTimeout(() => { if (pageApp()?.fileManager?.mainContent?.data) syncFolderView() }, 200)
+                            setTimeout(() => { if (pageApp()?.fileManager?.mainContent?.data || getCurrentFolderCode()) syncFolderView() }, 200)
                             return r
                         }
                     }
                 }
                 if (typeof window.addEventListener === 'function') {
                     window.addEventListener('popstate', () => {
-                        setTimeout(() => { if (pageApp()?.fileManager?.mainContent?.data) syncFolderView() }, 200)
+                        setTimeout(() => { if (pageApp()?.fileManager?.mainContent?.data || getCurrentFolderCode()) syncFolderView() }, 200)
                     })
                 }
             } catch (_) { /* restricted history */ }
@@ -2355,9 +2487,13 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.2.0 —
                         parseSizeToBytes,
                         formatBytes,
                         isMediaPlaylist,
+                        isThumbnailUrl,
                         isApiEndpointUrl,
                         isGofileMediaUrl,
                         extractDirectFileLink,
+                        ingestContentsPayload,
+                        hydrateCurrentFolder,
+                        getUrlLedger: () => Array.from(urlLedger.keys()),
                         sniffResponseBodyText,
                         latestPlaylistFromLedger,
                         collectFolderItems,

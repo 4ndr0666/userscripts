@@ -481,12 +481,12 @@
   {
    "file": "4ndr0tools - Filester++.user.js",
    "name": "4ndr0tools - Filester++",
-   "version": "8.1.0",
+   "version": "8.1.1",
    "description": "Bunkr++-grade sovereign suite for Filester.me: auto-load all directory pages, default largest-first auto-sort, visited tracking (dim/hide/restore/export/import), v2 public ticket resolver, bulk panel, URL ledger, MPV dispatch, and 3lectric-Glass HUD.",
    "family": "media & links",
-   "sha256": "2b02dcbcce611e9947768d99805c3fcfef39ae62b149a9a1d25b136f3ec5f542",
-   "lines": 2859,
-   "bytes": 147961,
+   "sha256": "569fa911870366f0b283e5f323609918ce466dbf8b54840872406887b6ea3317",
+   "lines": 2867,
+   "bytes": 148291,
    "matches": [],
    "includes": [
     "/^[^:]*?://filester\\.me/.*?$/",
@@ -723,12 +723,12 @@
   {
    "file": "4ndr0tools - Gofile++.user.js",
    "name": "4ndr0tools - GoFile++",
-   "version": "3.2.0",
+   "version": "3.3.0",
    "description": "Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.",
    "family": "media & links",
-   "sha256": "ef5f1518ad4cb0d1d9c0c67a4983bfa466e0cc6410d355dbdf3773895ebaeb28",
-   "lines": 3569,
-   "bytes": 194750,
+   "sha256": "c77997e2d2053a3ce7636e92f4fb36578f9cf7562b8fd0405ea7308b4f464163",
+   "lines": 3705,
+   "bytes": 201744,
    "matches": [
     "*://*.gofile.io/*"
    ],
@@ -1691,5 +1691,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "fbd3f3786128cdf098da2b8d85b8669ed3a2436f037a0c6f9a4378b7be6d7746"
+ "digest": "fe9f1595e424ce8cadfaf9f38ce78898920a59adce688101617ceb5e4410fe62"
 }

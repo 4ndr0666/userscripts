@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * tests/filester.test.mjs — Isolated Unit & Behavioral Verification for Filester++ v8.1.0
+ * tests/filester.test.mjs — Isolated Unit & Behavioral Verification for Filester++ v8.1.1
  * Verifies: size parsing, v2 public ticket builder/resolver, default largest-first
  * auto-sort, lossless original sort restore, auto-load all directory pages with
  * deduplication, visited dim/hide/show/unmark/restore/export/import, URL ledger,
@@ -16,7 +16,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - Filester++.user.js");
 const distCode = fs.readFileSync(DIST_FILE, "utf8");
 
-assert.ok(distCode.includes("@version      8.1.0"), "dist Filester++ must be v8.1.0");
+assert.ok(distCode.includes("@version      8.1.1"), "dist Filester++ must be v8.1.1");
 assert.ok(!/\.innerHTML\s*=/.test(distCode), "dist Filester++ must contain zero innerHTML sink assignments");
 assert.ok(distCode.includes("__4NDR0_HOTKEY_BUS__"), "dist Filester++ must wire __4NDR0_HOTKEY_BUS__");
 assert.ok(distCode.includes("https://filester.me/v2/api/public"), "dist Filester++ must target Filester v2 public API");
@@ -309,7 +309,7 @@ const sandbox = {
 
 vm.runInNewContext(distCode, sandbox, { filename: "Filester++.user.js" });
 const fsApi = fakeWindow.__4NDR0_FILESTER__;
-assert.ok(fsApi && fsApi.version === "8.1.0", "__4NDR0_FILESTER__ v8.1.0 diagnostic surface must be exposed");
+assert.ok(fsApi && fsApi.version === "8.1.1", "__4NDR0_FILESTER__ v8.1.1 diagnostic surface must be exposed");
 
 // Wait for boot autoLoadAllPages (pages 2 & 3) to settle
 await new Promise((r) => setTimeout(r, 80));
@@ -437,4 +437,8 @@ await fsApi.copyUrlLedger();
 assert.ok(lastCopied.startsWith("https://fsc2.cdn.cr/v2/stream_01/master.m3u8?token=hls123"), "copyUrlLedger must sort m3u8 playlists BEFORE CDN file URLs");
 assert.ok(!lastCopied.includes("/api/v1/file/"), "copyUrlLedger must never contain API endpoint URLs");
 
-console.log("FILESTER++ TEST: ALL PASS (45 assertions)");
+// 8. R21 Regression: thumbnail rejection
+assert.equal(fsApi.isThumbnailUrl("https://fsc2.cdn.cr/v2/thumb_abc123.jpg"), true, "isThumbnailUrl must detect /thumb_* URLs");
+assert.equal(fsApi.isDirectMediaUrl("https://fsc2.cdn.cr/v2/thumb_abc123.jpg"), false, "isDirectMediaUrl must reject /thumb_* thumbnail URLs");
+
+console.log("FILESTER++ TEST: ALL PASS (47 assertions)");

@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - Gofile++.user.js");
 const distCode = fs.readFileSync(DIST_FILE, "utf8");
 
-assert.ok(distCode.includes("@version     3.2.0"), "dist Gofile++ must be v3.2.0");
+assert.ok(distCode.includes("@version     3.3.0"), "dist Gofile++ must be v3.3.0");
 assert.ok(!/\.innerHTML\s*=/.test(distCode), "dist Gofile++ must contain zero innerHTML sink assignments");
 assert.ok(distCode.includes("__4NDR0_HOTKEY_BUS__"), "dist Gofile++ must wire __4NDR0_HOTKEY_BUS__");
 assert.ok(distCode.includes("gfKernelLessGmFetch"), "dist Gofile++ must retain gfKernelLessGmFetch kernel-less fallback");
@@ -279,7 +279,7 @@ const sandbox = {
 
 vm.runInNewContext(distCode, sandbox, { filename: "Gofile++.user.js" });
 const gfApi = fakeWindow.__4NDR0_GOFILE__;
-assert.ok(gfApi && gfApi.version === "3.2.0", "__4NDR0_GOFILE__ v3.2.0 diagnostic surface must be exposed");
+assert.ok(gfApi && gfApi.version === "3.3.0", "__4NDR0_GOFILE__ v3.3.0 diagnostic surface must be exposed");
 
 // Wait for boot autoLoadAllPages (page 2) to settle
 await new Promise((r) => setTimeout(r, 90));
@@ -378,7 +378,7 @@ const mpvOk = await gfApi.streamToLocalMpv("https://cdn.gofile.io/hls/f_huge/mas
 assert.equal(mpvOk, true, "streamToLocalMpv must dispatch to local MPV bridge");
 assert.equal(mpvBridgeHits.length, 1, "MPV bridge at 127.0.0.1:19999 must receive POST payload");
 const probe = gfApi.executeDiagnosticProbe();
-assert.equal(probe.version, "3.2.0", "executeDiagnosticProbe must report v3.2.0");
+assert.equal(probe.version, "3.3.0", "executeDiagnosticProbe must report v3.3.0");
 assert.ok(probe.ledgerM3u8 >= 1 && probe.ledgerFiles >= 4, "diagnostic probe must report ledger m3u8 and CDN counts");
 
 // 9. Full Bunkr++ Hotkey bus announcement parity (V/B/S/U/M/K/L/R)
@@ -430,4 +430,45 @@ assert.equal(
 const resolvedBad = await gfApi.resolveStreamUrlForItem({ id: "nonexistent_99", name: "x.mp4", link: "https://api.gofile.io/contents/bad" });
 assert.equal(resolvedBad, "", "resolveStreamUrlForItem must never return api.gofile.io URL");
 
-console.log("GOFILE++ TEST: ALL PASS (50 assertions)");
+// 11. R21 Live-Site Regression: thumbnail rejection (/thumb_*), structured /contents/ JSON ingestion without appdata & page-1 hydration
+const LIVE_THUMB = "https://store-na-phx-5.gofile.io/download/web/2bf06f64-f942-4797-a5ff-60ef3c5c92fc/thumb_e335b98427cabdef228d8a0c0142fde1";
+assert.equal(gfApi.isThumbnailUrl(LIVE_THUMB), true, "isThumbnailUrl must detect Gofile /thumb_* URLs");
+assert.equal(gfApi.isGofileMediaUrl(LIVE_THUMB), false, "isGofileMediaUrl must reject Gofile /thumb_* URLs");
+assert.equal(gfApi.recordLedger(LIVE_THUMB), false, "recordLedger must refuse to store /thumb_* thumbnail URLs");
+assert.equal(
+  gfApi.sniffResponseBodyText(`{"thumb":"${LIVE_THUMB}","real":"https://store-na-phx-5.gofile.io/download/web/2bf06f64-f942-4797-a5ff-60ef3c5c92fc/full_video.mp4"}`),
+  1,
+  "sniffResponseBodyText must ignore /thumb_* URL and capture only the real video URL"
+);
+assert.ok(!gfApi.getUrlLedger().includes(LIVE_THUMB), "urlLedger must never contain /thumb_* thumbnail URLs");
+
+// Simulate modern Gofile where unsafeWindow.appdata is completely absent, hydrated via sniffed /contents/ JSON
+const savedAppdata = fakeWindow.appdata;
+fakeWindow.appdata = null;
+sandbox.appdata = null;
+fakeWindow.location.pathname = "/d/P4mIqs9P";
+const ingested = gfApi.ingestContentsPayload({
+  status: "ok",
+  data: {
+    id: "uuid-folder-p4m",
+    code: "P4mIqs9P",
+    children: {
+      "2bf06f64-f942-4797-a5ff-60ef3c5c92fc": {
+        id: "2bf06f64-f942-4797-a5ff-60ef3c5c92fc",
+        type: "file",
+        name: "real_clip_4k.mp4",
+        size: 524288000,
+        link: "https://store-na-phx-5.gofile.io/download/web/2bf06f64-f942-4797-a5ff-60ef3c5c92fc/real_clip_4k.mp4"
+      }
+    }
+  }
+}, "P4mIqs9P");
+assert.equal(ingested, 1, "ingestContentsPayload must ingest file children from /contents/ JSON");
+const sniffedItems = gfApi.collectFolderItems();
+assert.equal(sniffedItems.length, 1, "collectFolderItems must return hydrated items even when appdata is null");
+assert.equal(sniffedItems[0].name, "real_clip_4k.mp4", "hydrated item must preserve filename");
+assert.equal(sniffedItems[0].link, "https://store-na-phx-5.gofile.io/download/web/2bf06f64-f942-4797-a5ff-60ef3c5c92fc/real_clip_4k.mp4", "hydrated item must carry direct CDN link");
+fakeWindow.appdata = savedAppdata;
+sandbox.appdata = savedAppdata;
+
+console.log("GOFILE++ TEST: ALL PASS (59 assertions)");
