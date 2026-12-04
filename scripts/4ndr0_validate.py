@@ -500,7 +500,7 @@ def main() -> int:
                     cmd = c.get("command", "")
                     log_rel = c.get("log_file", "")
                     if args.execute_checks and nonempty(cmd):
-                        proc = subprocess.run(cmd, shell=True, cwd=str(root), env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, capture_output=True, text=True, timeout=120)
+                        proc = subprocess.run(cmd, shell=False, cwd=str(root), env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"}, capture_output=True, text=True, timeout=120)
                         if proc.returncode != 0:
                             defects.append(f"criterion {cid} command failed (exit {proc.returncode}): {cmd}")
                         else:
