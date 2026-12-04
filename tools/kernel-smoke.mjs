@@ -1388,6 +1388,32 @@ function runNet(sb, label) {
         assert(calls1 === 1 && calls2 === 1, "R15-2: hosts.on re-registration with explicit id replaces prior handler and clears executed latch");
     }
 
+    /* ── Round 16: glass toast stacking/injectStyles, HUD viewport clamping, Esc-to-close & destroy cleanup ── */
+    {
+        // R16-1: toast injects styles and stacks vertically bottom-right (14px, 62px)
+        const die1 = Ψ.glass.toast("R16 toast 1", { duration: 0 });
+        const die2 = Ψ.glass.toast("R16 toast 2", { duration: 0 });
+        const toasts = documentMock.body.children.filter((c) => c.attrs && String(c.attrs.class || "").includes("a4-toast"));
+        const [t1, t2] = toasts.slice(-2);
+        assert(t1 && t2 && parseInt(t2.style.bottom, 10) - parseInt(t1.style.bottom, 10) === 48,
+            "R16-1: glass.toast auto-stacks bottom-right with 48px vertical spacing");
+        const beforeBottom = parseInt(t2.style.bottom, 10);
+        die1();
+        assert(parseInt(t2.style.bottom, 10) === beforeBottom - 48,
+            "R16-1: dismissing earlier toast repositions remaining toast down by 48px");
+        die2();
+
+        // R16-2: off-screen persisted HUD position is clamped into the live viewport
+        const offHud = Ψ.glass.hud({ id: "r16-offscreen", title: "OFF", position: { x: 99999, y: 99999 }, tabs: [] });
+        const leftNum = parseFloat(offHud.frame.style.left);
+        const topNum = parseFloat(offHud.frame.style.top);
+        const maxW = (Number(ctx.window.innerWidth) || 1024) - 60;
+        const maxH = (Number(ctx.window.innerHeight) || 768) - 24;
+        assert(Number.isFinite(leftNum) && leftNum <= maxW && Number.isFinite(topNum) && topNum <= maxH,
+            "R16-2: glass.hud clamps off-screen coordinates into the live viewport");
+        offHud.destroy();
+    }
+
     console.log(failures === 0 ? "\nKERNEL SMOKE: ALL PASS" : `\nKERNEL SMOKE: ${failures} FAILURE(S)`);
     process.exit(failures === 0 ? 0 : 1);
 })();

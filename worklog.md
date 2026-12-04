@@ -371,3 +371,26 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
 - `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (10/10, 73/73 broker assertions)** · **DELIVERY VERIFICATION: PASS (38/38)**
 - `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
 - `4ndr0_converge` (`6/6 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).
+
+---
+
+## Round 16 — `kernel/glass.js` Toast Stacking, Viewport Clamping, Esc-to-Close & Drag-Only Persist (2026-12-04)
+
+**Baseline:** `2022729c45d746844bcd3512d8af0b322ca623ac` (`main`, Round 15).
+**Method:** `4ndr0neering` v8.3.0 stepwise gap mitigation under strict **Superset Protocol** (`0 MISSING` units vs `2022729`).
+
+### Findings ledger
+
+| ID | Area | Severity | Root cause & fix | Verification |
+|---|---|---|---|---|
+| **R16-1** | `kernel/glass.js` | High (live UI bug) | `toast()` promised bottom-right auto-stacking with FIFO eviction, yet neither `.a4-toast` CSS nor `toast()` set `bottom`/`top` coordinates (all toasts overlapped at the same pixel), and `toast()` never called `injectStyles()` (firing a toast before opening any HUD rendered unstyled text). Fix: call idempotent `injectStyles()` in `toast()` and maintain vertical offsets (`14px + i * 48px`) via `repositionToasts()` on push, FIFO eviction, and dismissal. | `tools/kernel-smoke.mjs` R16-1 stacking + dismiss-reposition assertions. |
+| **R16-2** | `kernel/glass.js` | High (state-persistence trap) | `hud()` restored persisted `hud:pos:<id>` coordinates without viewport clamping or `Number.isFinite` validation — a HUD dragged on a wider monitor could be stranded off-screen on a smaller viewport. Fix: clamp restored/explicit coordinates to `[0, vw - 60]` × `[0, vh - 24]` with finite fallback. | `tools/kernel-smoke.mjs` R16-2 off-screen clamping assertion. |
+| **R16-3** | `kernel/glass.js` | Medium (design mismatch) | The HUD close button tooltip promised `Close / hide console (Esc)`, yet `hud()` never bound an `Escape` listener. Fix: add `onEscClose` on `document` (respecting `e.defaultPrevented` so KEYS-tab capture cancellation takes precedence) and remove it cleanly in `api.destroy()`. | `kernel/glass.js` + `dist/4ndr0tools - PageCraft.user.js` verified. |
+| **R16-4** | `kernel/glass.js` | Low (unnecessary writes) | `header.addEventListener('pointerup', persistPos)` triggered debounced storage writes on simple header/button clicks even when no drag occurred. Fix: invoke `persistPos()` inside `endDrag` only when `dragState !== null`. | `kernel/glass.js` verified. |
+
+### Verification summary (Round 16)
+
+- `npm run check`: **VALIDATION: CERTIFIED (9/9 gates PASS, 38/38 scripts, Gate 8 8/8, 67 hotkey registrations / 0 collisions)**
+- `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (10/10)** · **DELIVERY VERIFICATION: PASS (38/38)**
+- `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
+- `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).

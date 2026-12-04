@@ -137,7 +137,15 @@
     /* ── Toasts ──────────────────────────────────────────────────────────── */
 
     const MAX_TOASTS = 5;
+    const TOAST_BASE_BOTTOM = 14;
+    const TOAST_STEP_PX = 48;
     const toastStack = [];
+
+    function repositionToasts() {
+        for (let i = 0; i < toastStack.length; i++) {
+            toastStack[i].style.bottom = (TOAST_BASE_BOTTOM + i * TOAST_STEP_PX) + 'px';
+        }
+    }
 
     /**
      * Fire a 3lectric-Glass toast. Auto-stacks bottom-right with FIFO
@@ -146,6 +154,8 @@
      * @param {{type?: 'info'|'success'|'error'|'destructive', duration?: number}} [opts]
      */
     function toast(text, { type = 'info', duration = 3500 } = {}) {
+        /* R16-1: ensure stylesheet is injected even when a toast fires before any HUD opens. */
+        injectStyles();
         const host = document.body || document.documentElement;
         // WO-01 round 3 (3-b F1): the toast carries a4-scope — every CSS
         // var it consumes (--a4-glass-2, --a4-brd-mid, --a4-cyan, --a4-font,
@@ -166,13 +176,17 @@
             const gone = toastStack.shift();
             if (gone.isConnected) gone.remove();
         }
+        repositionToasts();
         requestAnimationFrame(() => {
             el.style.opacity = '1';
             el.style.transform = 'translateX(0)';
         });
         const die = () => {
             const i = toastStack.indexOf(el);
-            if (i >= 0) toastStack.splice(i, 1);
+            if (i >= 0) {
+                toastStack.splice(i, 1);
+                repositionToasts();
+            }
             el.style.opacity = '0';
             setTimeout(() => el.remove(), 200);
         };
@@ -298,20 +312,33 @@
             frame.style.top = y + 'px';
             frame.style.right = 'auto';
         });
-        const endDrag = () => { dragState = null; };
+        const endDrag = (e) => {
+            dragState = null;
+            if (e && e.target && typeof e.target.closest === 'function' && e.target.closest('button')) return;
+            persistPos();
+        };
         header.addEventListener('pointerup', endDrag);
-        header.addEventListener('pointercancel', endDrag);
+        header.addEventListener('pointercancel', () => { dragState = null; });
 
         /* Position: persisted store or bottom-right default. innerWidth can
          * be undefined in exotic contexts (stubbed windows, some iframes) —
          * the || fallbacks keep the default position a real number instead
-         * of NaN (NaNpx leaves the HUD invisible/unrecoverable). */
+         * of NaN (NaNpx leaves the HUD invisible/unrecoverable).
+         * R16-2: clamp restored/explicit coords to the live viewport so a
+         * persisted position from a wider monitor can never strand the HUD
+         * off-screen. */
         const saved = glassFacade() ? glassFacade().getJson(`hud:pos:${id}`, null) : null;
         const vw = Number(window.innerWidth) || 1024;
         const vh = Number(window.innerHeight) || 768;
-        const pos = position || saved || { x: Math.max(8, vw - width - 16), y: 64 };
-        frame.style.left = pos.x + 'px';
-        frame.style.top = pos.y + 'px';
+        const rawPos = position || saved || { x: Math.max(8, vw - width - 16), y: 64 };
+        const clampedX = Number.isFinite(Number(rawPos && rawPos.x))
+            ? Math.max(0, Math.min(Math.max(0, vw - 60), Number(rawPos.x)))
+            : Math.max(8, vw - width - 16);
+        const clampedY = Number.isFinite(Number(rawPos && rawPos.y))
+            ? Math.max(0, Math.min(Math.max(0, vh - 24), Number(rawPos.y)))
+            : 64;
+        frame.style.left = clampedX + 'px';
+        frame.style.top = clampedY + 'px';
 
         const persistPos = Ψ.core.debounce(() => {
             /* WO-01 round-1 (F-11): a detached frame's getBoundingClientRect
@@ -345,11 +372,22 @@
             destroy() {
                 api.hide();
                 persistPos.cancel();
+                if (typeof document.removeEventListener === 'function') {
+                    document.removeEventListener('keydown', onEscClose);
+                }
                 hudInstances.delete(id);
                 frame.replaceChildren();
             },
         };
-        header.addEventListener('pointerup', persistPos);
+        /* R16-3: fulfill the close button's documented "(Esc)" contract without
+         * colliding with inner capture handlers (which call e.preventDefault()). */
+        const onEscClose = (e) => {
+            if (!e || e.key !== 'Escape' || e.defaultPrevented || !api.isOpen()) return;
+            api.hide();
+        };
+        if (typeof document.addEventListener === 'function') {
+            document.addEventListener('keydown', onEscClose);
+        }
 
         hudInstances.set(id, api);
         for (const t of tabs) addTab(t);
