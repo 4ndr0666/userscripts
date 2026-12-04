@@ -129,7 +129,7 @@
 
     class FIFOCache {
         constructor(max = 512) {
-            this.max = max;
+            this.max = Math.max(1, Math.floor(Number(max) || 512));
             this.map = new Map();
         }
         get(key) {

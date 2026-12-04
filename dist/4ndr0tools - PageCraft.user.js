@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - PageCraft
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      2.2.1
+// @version      2.2.2
 // @description  Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
 // @author       4ndr0666
 // @license      MIT
@@ -18,7 +18,7 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20PageCraft.user.js
 // ==/UserScript==
 
-/* 4ndr0tools - PageCraft v2.2.1 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys, hosts}
+/* 4ndr0tools - PageCraft v2.2.2 — built from src/pagecraft + kernel {brand, core, glass, store, hotkeys, hosts}
  * Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.
  * This is a generated file; edit src/ and run `npm run build`.
  */
@@ -311,7 +311,7 @@
 
     class FIFOCache {
         constructor(max = 512) {
-            this.max = max;
+            this.max = Math.max(1, Math.floor(Number(max) || 512));
             this.map = new Map();
         }
         get(key) {
@@ -576,6 +576,31 @@
                 }
             });
         };
+        /* R15-1: cross-tab localStorage fallback sync (mirrors GM_addValueChangeListener). */
+        const bindStorageSync = () => {
+            if (gmListenerKeys.has('__storage_sync__') || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+            gmListenerKeys.add('__storage_sync__');
+            const nsPrefix = 'a4:' + prefix + '::';
+            try {
+                window.addEventListener('storage', (ev) => {
+                    if (!ev || typeof ev.key !== 'string' || !ev.key.startsWith(nsPrefix)) return;
+                    const fullK = ev.key.slice(3);
+                    const key = fullK.slice(prefix.length + 2);
+                    const oldV = memory.has(fullK) ? memory.get(fullK) : null;
+                    let newV = null;
+                    if (ev.newValue !== null && ev.newValue !== undefined) {
+                        try { newV = JSON.parse(ev.newValue); } catch (_) { newV = ev.newValue; }
+                    }
+                    memory.set(fullK, newV);
+                    for (const w of watchers) {
+                        if (w.key === key) {
+                            try { w.cb(newV, oldV, true); }
+                            catch (e) { console.debug('[a4/store] storage watcher failed:', key, e.message); }
+                        }
+                    }
+                });
+            } catch (_) { /* non-DOM host */ }
+        };
 
         return {
             /** Get with default. */
@@ -636,6 +661,7 @@
                 const entry = { key, cb };
                 watchers.push(entry);
                 bindValueListener(fullKey(prefix, key));
+                bindStorageSync();
                 return () => {
                     const i = watchers.indexOf(entry);
                     if (i >= 0) watchers.splice(i, 1);
@@ -666,7 +692,18 @@
             import(json) {
                 let obj;
                 try { obj = JSON.parse(json); } catch (e) { throw new Error('store.import: invalid JSON payload'); }
-                for (const k of Object.keys(obj)) this.set(k, obj[k]);
+                if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+                    throw new Error('store.import: expected JSON object payload');
+                }
+                const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
+                const skipped = [];
+                for (const k of Object.keys(obj)) {
+                    if (FORBIDDEN.has(k) || k.includes('::')) { skipped.push(k); continue; }
+                    this.set(k, obj[k]);
+                }
+                if (skipped.length) {
+                    console.warn('[a4/store] import skipped invalid/namespaced key(s):', skipped.join(', '));
+                }
                 return true;
             },
         };
@@ -1117,7 +1154,7 @@
 })();
     /* ══ kernel/hotkeys.js ══ */
 /* ═══════════════════════════════════════════════════════════════════════════
- * kernel/hotkeys.js — v2.2 collision-aware suite keybind broker & realm bus
+ * kernel/hotkeys.js — v2.3 collision-aware suite keybind broker & realm bus
  * ----------------------------------------------------------------------------
  * Audit finding (real-world interference): Maximize_Any_Media's console and
  * ModelSearchBETA's overlay BOTH bind Alt+S — co-installed, both fire. This
@@ -1643,13 +1680,21 @@
             throw new Error('hotkeys: invalid overrides payload');
         }
         const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+        const rawEntries = Object.entries(src);
         const cleaned = {};
-        for (const [k, v] of Object.entries(src)) {
-            if (typeof k !== 'string' || !k.includes('::')) continue;
+        const skipped = [];
+        for (const [k, v] of rawEntries) {
+            if (typeof k !== 'string' || !k.includes('::')) { skipped.push(String(k)); continue; }
             const [sPart, idPart] = k.split('::');
-            if (!sPart || !idPart || FORBIDDEN_KEYS.has(k) || FORBIDDEN_KEYS.has(sPart) || FORBIDDEN_KEYS.has(idPart)) continue;
-            if (v !== '' && v !== null && typeof v !== 'string') continue;
+            if (!sPart || !idPart || FORBIDDEN_KEYS.has(k) || FORBIDDEN_KEYS.has(sPart) || FORBIDDEN_KEYS.has(idPart)) { skipped.push(k); continue; }
+            if (v !== '' && v !== null && typeof v !== 'string') { skipped.push(k); continue; }
             cleaned[k] = (v === '' || v === null) ? '' : normalizeCombo(v);
+        }
+        if (skipped.length) {
+            console.warn('[a4/hotkeys] importOverrides skipped invalid entry/entries:', skipped.join(', '));
+        }
+        if (rawEntries.length > 0 && Object.keys(cleaned).length === 0) {
+            throw new Error('hotkeys: no valid script::id overrides found in payload');
         }
         saveOverrides(cleaned);
         for (const [k, entry] of registry) {
@@ -1717,12 +1762,15 @@
             if (!norm) return;
             const list = bindings.get(norm);
             if (!list || list.length === 0) return;
-            if (!list[0].opts.allowInEditable && isEditable(eventOrigin(e))) return;
-            try {
-                if (list[0].opts.preventDefault) { e.preventDefault(); e.stopPropagation(); }
-                list[0].handler(e);
-            } catch (err) {
-                console.debug('[a4/hotkeys] handler failed:', (err && err.message) || err);
+            const editable = isEditable(eventOrigin(e));
+            for (const entry of [...list]) {
+                if (!entry.opts.allowInEditable && editable) continue;
+                try {
+                    if (entry.opts.preventDefault) { e.preventDefault(); e.stopPropagation(); }
+                    entry.handler(e);
+                } catch (err) {
+                    console.debug('[a4/hotkeys] handler failed:', (err && err.message) || err);
+                }
             }
         }, true);
     }
@@ -1802,15 +1850,28 @@
      * @returns {function()} unregister
      */
     function on(domains, handler, opts = {}) {
+        const hasExplicitId = Boolean(opts.id);
         const id = opts.id || Ψ.core.uid('host');
         const list = Array.isArray(domains) ? domains : [domains];
-        const entries = list.map((d) => {
-            const key = String(d).toLowerCase().replace(/^www\./, '').replace(/^\.+|\.+$/g, '');
+        if (hasExplicitId) executed.delete(id);
+        const entries = [];
+        for (const d of list) {
+            const key = String(d || '').trim().toLowerCase().replace(/^www\./, '').replace(/^\.+|\.+$/g, '');
+            if (!key) {
+                console.warn('[a4/hosts] ignoring empty domain key for handler:', id);
+                continue;
+            }
             const entry = { id, handler, script: opts.script || 'unknown' };
             if (!handlers.has(key)) handlers.set(key, []);
-            handlers.get(key).push(entry);
-            return [key, entry];
-        });
+            const arr = handlers.get(key);
+            if (hasExplicitId) {
+                for (let i = arr.length - 1; i >= 0; i--) {
+                    if (arr[i].id === id) arr.splice(i, 1);
+                }
+            }
+            arr.push(entry);
+            entries.push([key, entry]);
+        }
         return () => {
             for (const [key, entry] of entries) {
                 const arr = handlers.get(key);
@@ -3160,8 +3221,9 @@ function buildSettingsHud() {
                         const raw = typeof prompt === 'function' ? prompt('Paste exported PageCraft keymap JSON:') : null;
                         if (!raw) return;
                         try {
-                            Ψ.hotkeys.importOverrides(raw);
-                            Ψ.glass.toast('Suite keymap overrides imported', { type: 'success' });
+                            const imported = Ψ.hotkeys.importOverrides(raw);
+                            const count = imported ? Object.keys(imported).length : 0;
+                            Ψ.glass.toast(`Imported ${count} keybind override(s)`, { type: 'success' });
                             renderList();
                         } catch (err) {
                             Ψ.glass.toast(`Import failed: ${err && err.message ? err.message : err}`, { type: 'error' });
@@ -3178,6 +3240,12 @@ function buildSettingsHud() {
                     const footer = $new('div', { style: { display: 'flex', gap: '6px', marginTop: '8px', justifyContent: 'flex-end' } }, exportBtn, importBtn, resetAllBtn);
 
                     contentEl.append(topBar, summaryEl, listWrap, footer);
+                    if (typeof Ψ.hotkeys.subscribe === 'function') {
+                        const unsubKeys = Ψ.hotkeys.subscribe(() => {
+                            if (!listWrap.isConnected) { unsubKeys(); return; }
+                            renderList();
+                        });
+                    }
                     renderList();
                 },
             },
@@ -3186,7 +3254,7 @@ function buildSettingsHud() {
                 render: (contentEl) => {
                     contentEl.append($new('div', { class: 'a4-panel' },
                         $new('p', { style: { fontSize: '11px', lineHeight: '1.6' } },
-                            'PageCraft v2.2.1 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
+                            'PageCraft v2.2.2 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
                             'Active host rules on this page: ' + (Ψ.hosts.resolve()
                                 ? 'matched — ' + Ψ.hosts.listDomains().filter((d) => location.hostname === d || location.hostname.endsWith('.' + d)).join(', ')
                                 : 'none') +

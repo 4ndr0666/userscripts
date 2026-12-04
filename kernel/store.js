@@ -98,6 +98,31 @@
                 }
             });
         };
+        /* R15-1: cross-tab localStorage fallback sync (mirrors GM_addValueChangeListener). */
+        const bindStorageSync = () => {
+            if (gmListenerKeys.has('__storage_sync__') || typeof window === 'undefined' || typeof window.addEventListener !== 'function') return;
+            gmListenerKeys.add('__storage_sync__');
+            const nsPrefix = 'a4:' + prefix + '::';
+            try {
+                window.addEventListener('storage', (ev) => {
+                    if (!ev || typeof ev.key !== 'string' || !ev.key.startsWith(nsPrefix)) return;
+                    const fullK = ev.key.slice(3);
+                    const key = fullK.slice(prefix.length + 2);
+                    const oldV = memory.has(fullK) ? memory.get(fullK) : null;
+                    let newV = null;
+                    if (ev.newValue !== null && ev.newValue !== undefined) {
+                        try { newV = JSON.parse(ev.newValue); } catch (_) { newV = ev.newValue; }
+                    }
+                    memory.set(fullK, newV);
+                    for (const w of watchers) {
+                        if (w.key === key) {
+                            try { w.cb(newV, oldV, true); }
+                            catch (e) { console.debug('[a4/store] storage watcher failed:', key, e.message); }
+                        }
+                    }
+                });
+            } catch (_) { /* non-DOM host */ }
+        };
 
         return {
             /** Get with default. */
@@ -158,6 +183,7 @@
                 const entry = { key, cb };
                 watchers.push(entry);
                 bindValueListener(fullKey(prefix, key));
+                bindStorageSync();
                 return () => {
                     const i = watchers.indexOf(entry);
                     if (i >= 0) watchers.splice(i, 1);
@@ -188,7 +214,18 @@
             import(json) {
                 let obj;
                 try { obj = JSON.parse(json); } catch (e) { throw new Error('store.import: invalid JSON payload'); }
-                for (const k of Object.keys(obj)) this.set(k, obj[k]);
+                if (!obj || typeof obj !== 'object' || Array.isArray(obj)) {
+                    throw new Error('store.import: expected JSON object payload');
+                }
+                const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype']);
+                const skipped = [];
+                for (const k of Object.keys(obj)) {
+                    if (FORBIDDEN.has(k) || k.includes('::')) { skipped.push(k); continue; }
+                    this.set(k, obj[k]);
+                }
+                if (skipped.length) {
+                    console.warn('[a4/store] import skipped invalid/namespaced key(s):', skipped.join(', '));
+                }
                 return true;
             },
         };

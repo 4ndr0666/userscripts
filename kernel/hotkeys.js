@@ -1,5 +1,5 @@
 /* ═══════════════════════════════════════════════════════════════════════════
- * kernel/hotkeys.js — v2.2 collision-aware suite keybind broker & realm bus
+ * kernel/hotkeys.js — v2.3 collision-aware suite keybind broker & realm bus
  * ----------------------------------------------------------------------------
  * Audit finding (real-world interference): Maximize_Any_Media's console and
  * ModelSearchBETA's overlay BOTH bind Alt+S — co-installed, both fire. This
@@ -525,13 +525,21 @@
             throw new Error('hotkeys: invalid overrides payload');
         }
         const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+        const rawEntries = Object.entries(src);
         const cleaned = {};
-        for (const [k, v] of Object.entries(src)) {
-            if (typeof k !== 'string' || !k.includes('::')) continue;
+        const skipped = [];
+        for (const [k, v] of rawEntries) {
+            if (typeof k !== 'string' || !k.includes('::')) { skipped.push(String(k)); continue; }
             const [sPart, idPart] = k.split('::');
-            if (!sPart || !idPart || FORBIDDEN_KEYS.has(k) || FORBIDDEN_KEYS.has(sPart) || FORBIDDEN_KEYS.has(idPart)) continue;
-            if (v !== '' && v !== null && typeof v !== 'string') continue;
+            if (!sPart || !idPart || FORBIDDEN_KEYS.has(k) || FORBIDDEN_KEYS.has(sPart) || FORBIDDEN_KEYS.has(idPart)) { skipped.push(k); continue; }
+            if (v !== '' && v !== null && typeof v !== 'string') { skipped.push(k); continue; }
             cleaned[k] = (v === '' || v === null) ? '' : normalizeCombo(v);
+        }
+        if (skipped.length) {
+            console.warn('[a4/hotkeys] importOverrides skipped invalid entry/entries:', skipped.join(', '));
+        }
+        if (rawEntries.length > 0 && Object.keys(cleaned).length === 0) {
+            throw new Error('hotkeys: no valid script::id overrides found in payload');
         }
         saveOverrides(cleaned);
         for (const [k, entry] of registry) {
@@ -599,12 +607,15 @@
             if (!norm) return;
             const list = bindings.get(norm);
             if (!list || list.length === 0) return;
-            if (!list[0].opts.allowInEditable && isEditable(eventOrigin(e))) return;
-            try {
-                if (list[0].opts.preventDefault) { e.preventDefault(); e.stopPropagation(); }
-                list[0].handler(e);
-            } catch (err) {
-                console.debug('[a4/hotkeys] handler failed:', (err && err.message) || err);
+            const editable = isEditable(eventOrigin(e));
+            for (const entry of [...list]) {
+                if (!entry.opts.allowInEditable && editable) continue;
+                try {
+                    if (entry.opts.preventDefault) { e.preventDefault(); e.stopPropagation(); }
+                    entry.handler(e);
+                } catch (err) {
+                    console.debug('[a4/hotkeys] handler failed:', (err && err.message) || err);
+                }
             }
         }, true);
     }

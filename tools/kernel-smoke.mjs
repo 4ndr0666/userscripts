@@ -1340,6 +1340,54 @@ function runNet(sb, label) {
             "net v6: onNode arming installs zero network wraps (the two lazy-arm contracts are independent)");
     }
 
+    /* ── Round 15: store.import / hosts.on idempotency / FIFOCache clamp ── */
+    {
+        const sb15 = {
+            Ψ: {},
+            console: { debug: () => {}, warn: () => {}, log: () => {}, error: () => {} },
+            localStorage: (() => {
+                const m = new Map();
+                return {
+                    getItem: (k) => (m.has(k) ? m.get(k) : null),
+                    setItem: (k, v) => m.set(k, String(v)),
+                    removeItem: (k) => m.delete(k),
+                };
+            })(),
+            location: { hostname: "example.com" },
+            window: { _l: [], addEventListener(t, fn) { if (t === "storage") this._l.push(fn); } },
+        };
+        vm.runInNewContext(fs.readFileSync(path.join(ROOT, "kernel/core.js"), "utf8"), sb15);
+        vm.runInNewContext(fs.readFileSync(path.join(ROOT, "kernel/store.js"), "utf8"), sb15);
+        vm.runInNewContext(fs.readFileSync(path.join(ROOT, "kernel/hosts.js"), "utf8"), sb15);
+
+        // R15-5: FIFOCache positive max clamp
+        const fc = new sb15.Ψ.core.FIFOCache(0);
+        assert(fc.max >= 1, "R15-5: FIFOCache clamps non-positive max to >= 1");
+
+        // R15-1: store.import rejects null/array + skips forbidden/namespaced keys + cross-tab storage event sync
+        const st15 = sb15.Ψ.store.ns("r15");
+        let threwNull = false, threwArr = false;
+        try { st15.import("null"); } catch (_) { threwNull = true; }
+        try { st15.import("[1,2]"); } catch (_) { threwArr = true; }
+        assert(threwNull && threwArr, "R15-1: store.import rejects non-object JSON payloads");
+        st15.import(JSON.stringify({ ok: 42, "bad::key": 1, constructor: 2 }));
+        assert(st15.get("ok") === 42 && st15.get("bad::key") === null, "R15-1: store.import keeps valid keys and skips forbidden/namespaced keys");
+        let remoteSeen = null;
+        st15.watch("ok", (nv, _ov, remote) => { if (remote) remoteSeen = nv; });
+        for (const fn of sb15.window._l) fn({ key: "a4:r15::ok", newValue: "99" });
+        assert(remoteSeen === 99 && st15.get("ok") === 99, "R15-1: localStorage storage event syncs memory and notifies remote watchers");
+
+        // R15-2: hosts.on ignores empty domain keys + idempotent re-registration with explicit opts.id
+        let calls1 = 0, calls2 = 0;
+        sb15.Ψ.hosts.on(["", "www."], () => { calls1++; }, { id: "empty-dom" });
+        assert(!sb15.Ψ.hosts.listDomains().includes(""), "R15-2: hosts.on rejects empty normalized domain keys");
+        sb15.Ψ.hosts.on("example.com", () => { calls1++; }, { id: "idem-host" });
+        sb15.Ψ.hosts.run();
+        sb15.Ψ.hosts.on("example.com", () => { calls2++; }, { id: "idem-host" });
+        sb15.Ψ.hosts.run();
+        assert(calls1 === 1 && calls2 === 1, "R15-2: hosts.on re-registration with explicit id replaces prior handler and clears executed latch");
+    }
+
     console.log(failures === 0 ? "\nKERNEL SMOKE: ALL PASS" : `\nKERNEL SMOKE: ${failures} FAILURE(S)`);
     process.exit(failures === 0 ? 0 : 1);
 })();

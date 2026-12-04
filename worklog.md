@@ -347,3 +347,27 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
 - `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (10/10, 67/67 broker assertions)** · **DELIVERY VERIFICATION: PASS (38/38)**
 - `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED** (stdout parity + paired wall-time within budget)
 - `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).
+
+---
+
+## Round 15 — Silent-Trap, Idempotency & No-Silent-Drop Audit Mitigation (2026-12-04)
+
+**Baseline:** `0fd2d34dc0b6ef2b4a45d4f1532be6567b42550a` (`main`, Round 14).
+**Method:** `4ndr0neering` v8.3.0 stepwise gap mitigation under strict **Superset Protocol** (`0 MISSING` units vs `0fd2d34`).
+
+### Findings ledger
+
+| ID | Area | Severity | Root cause & fix | Verification |
+|---|---|---|---|---|
+| **R15-1** | `kernel/store.js` | High (silent trap + state persistence) | `import(json)` threw an untyped `TypeError` on `null`, accepted JSON arrays (`[1,2]` → keys `"0","1"`), and silently persisted `__proto__`/`constructor`/`prototype` or `::`-delimited keys (breaking `export()` isolation); additionally, `localStorage` fallback lacked cross-tab `storage` event sync. Fix: validate plain-object payload, skip forbidden/namespaced keys with explicit `console.warn` (no silent drops), and bind idempotent `window` `storage` sync in `watch()`. | `tools/kernel-smoke.mjs` R15-1 assertions (null/array rejection, key filtering, cross-tab `storage` watcher delivery). |
+| **R15-2** | `kernel/hosts.js` | High (idempotency + silent trap) | `on(domains, handler, opts)` accepted empty normalized domain keys (`""`/`"www."`) and appended duplicate entries when re-registering an explicit `opts.id` while leaving `executed.has(id)` latched (so replacement handlers silently never ran). Fix: warn and skip empty domain keys; on explicit `opts.id` re-registration, remove prior entries for `(domain, id)` and clear `executed.delete(id)`. | `tools/kernel-smoke.mjs` R15-2 assertions (empty-domain rejection + idempotent re-run). |
+| **R15-3** | `kernel/hotkeys.js` (`v2.3`), `src/pagecraft/body.js` (`v2.2.2`) | Critical (silent wipe / no silent drops) | `importOverrides()` silently skipped invalid entries and, when handed a non-empty unrelated JSON object (e.g. `{ foo: "bar" }`), wrote `{}` and wiped all existing user keybind overrides while PageCraft showed a green success toast. Fix: emit explicit `console.warn` for skipped entries, throw a typed error when a non-empty payload yields 0 valid `script::id` overrides (preserving existing overrides), and display the imported count in PageCraft's toast. | `tests/hotkeys-broker.test.mjs` §10 non-wipe assertion + delivered-bytes toast check. |
+| **R15-4** | `kernel/hotkeys.js` (`v2.3`), `src/pagecraft/body.js` (`v2.2.2`) | Medium (design mismatch / live UI sync) | `register()` documented that colliding handlers on the same combo BOTH fire, yet `installListener()` only invoked `list[0]` and silently dropped `list[1..N]`; PageCraft's KEYS tab also didn't refresh on live `Ψ.hotkeys.subscribe` updates. Fix: iterate `[...list]` with per-entry `allowInEditable`/`preventDefault`/error isolation; subscribe KEYS tab to `Ψ.hotkeys.subscribe` with auto-unsubscribe on detach. | `tests/hotkeys-broker.test.mjs` §10 multi-handler collision test + KEYS subscribe delivered-bytes check (73/73). |
+| **R15-5** | `kernel/core.js` | Low (edge guard) | `new FIFOCache(0)` or negative `max` allowed non-positive capacities. Fix: clamp `this.max = Math.max(1, Math.floor(Number(max) || 512))`. | `tools/kernel-smoke.mjs` R15-5 clamp assertion. |
+
+### Verification summary (Round 15)
+
+- `npm run check`: **VALIDATION: CERTIFIED (9/9 gates PASS, 38/38 scripts, Gate 8 8/8, 67 hotkey registrations / 0 collisions)**
+- `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (10/10, 73/73 broker assertions)** · **DELIVERY VERIFICATION: PASS (38/38)**
+- `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
+- `4ndr0_converge` (`6/6 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).

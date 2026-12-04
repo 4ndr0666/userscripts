@@ -1261,8 +1261,9 @@ function buildSettingsHud() {
                         const raw = typeof prompt === 'function' ? prompt('Paste exported PageCraft keymap JSON:') : null;
                         if (!raw) return;
                         try {
-                            Ψ.hotkeys.importOverrides(raw);
-                            Ψ.glass.toast('Suite keymap overrides imported', { type: 'success' });
+                            const imported = Ψ.hotkeys.importOverrides(raw);
+                            const count = imported ? Object.keys(imported).length : 0;
+                            Ψ.glass.toast(`Imported ${count} keybind override(s)`, { type: 'success' });
                             renderList();
                         } catch (err) {
                             Ψ.glass.toast(`Import failed: ${err && err.message ? err.message : err}`, { type: 'error' });
@@ -1279,6 +1280,12 @@ function buildSettingsHud() {
                     const footer = $new('div', { style: { display: 'flex', gap: '6px', marginTop: '8px', justifyContent: 'flex-end' } }, exportBtn, importBtn, resetAllBtn);
 
                     contentEl.append(topBar, summaryEl, listWrap, footer);
+                    if (typeof Ψ.hotkeys.subscribe === 'function') {
+                        const unsubKeys = Ψ.hotkeys.subscribe(() => {
+                            if (!listWrap.isConnected) { unsubKeys(); return; }
+                            renderList();
+                        });
+                    }
                     renderList();
                 },
             },
@@ -1287,7 +1294,7 @@ function buildSettingsHud() {
                 render: (contentEl) => {
                     contentEl.append($new('div', { class: 'a4-panel' },
                         $new('p', { style: { fontSize: '11px', lineHeight: '1.6' } },
-                            'PageCraft v2.2.1 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
+                            'PageCraft v2.2.2 unifies PageCraft + HostWarp (10 modules + Suite Keybind Broker). ' +
                             'Active host rules on this page: ' + (Ψ.hosts.resolve()
                                 ? 'matched — ' + Ψ.hosts.listDomains().filter((d) => location.hostname === d || location.hostname.endsWith('.' + d)).join(', ')
                                 : 'none') +

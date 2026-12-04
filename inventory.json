@@ -1088,12 +1088,12 @@
   {
    "file": "4ndr0tools - PageCraft.user.js",
    "name": "4ndr0tools - PageCraft",
-   "version": "2.2.1",
+   "version": "2.2.2",
    "description": "Unified all-sites page utility belt + per-host warp drive: bulk checkbox control, broken-image auto-repair, hover-collapse image I/O governor, Brave infinite scroll, image-host interstitial bypasses, MEGA embed redirect + autoplay, PlanetSuzy mobile skin, t.me Web button, SearXNG sticky preferences, and Gemini Answer Now — one engine, toggleable glass settings console, zero runtime dependencies.",
    "family": "ux utilities",
-   "sha256": "b1f3932c092614a870183b1fe06a070748937e84f48fa18fb423da517b5542f6",
-   "lines": 3240,
-   "bytes": 169251,
+   "sha256": "244c67f020f4e18d8871d7631e256f1dd0c54ae91b2cb93a4a85c6b30c1bb303",
+   "lines": 3308,
+   "bytes": 172852,
    "matches": [
     "*://*/*"
    ],
@@ -1682,5 +1682,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "be582a0fbc1a6b46ee28ca1180f4c8bab7f19789ce951bf70712f59c6f9f1169"
+ "digest": "503244ab30350883388cca4e42528cfa9b1d7756dce9d4f5e2821e74a9daf394"
 }

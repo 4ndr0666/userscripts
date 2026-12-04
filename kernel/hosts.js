@@ -25,15 +25,28 @@
      * @returns {function()} unregister
      */
     function on(domains, handler, opts = {}) {
+        const hasExplicitId = Boolean(opts.id);
         const id = opts.id || Ψ.core.uid('host');
         const list = Array.isArray(domains) ? domains : [domains];
-        const entries = list.map((d) => {
-            const key = String(d).toLowerCase().replace(/^www\./, '').replace(/^\.+|\.+$/g, '');
+        if (hasExplicitId) executed.delete(id);
+        const entries = [];
+        for (const d of list) {
+            const key = String(d || '').trim().toLowerCase().replace(/^www\./, '').replace(/^\.+|\.+$/g, '');
+            if (!key) {
+                console.warn('[a4/hosts] ignoring empty domain key for handler:', id);
+                continue;
+            }
             const entry = { id, handler, script: opts.script || 'unknown' };
             if (!handlers.has(key)) handlers.set(key, []);
-            handlers.get(key).push(entry);
-            return [key, entry];
-        });
+            const arr = handlers.get(key);
+            if (hasExplicitId) {
+                for (let i = arr.length - 1; i >= 0; i--) {
+                    if (arr[i].id === id) arr.splice(i, 1);
+                }
+            }
+            arr.push(entry);
+            entries.push([key, entry]);
+        }
         return () => {
             for (const [key, entry] of entries) {
                 const arr = handlers.get(key);

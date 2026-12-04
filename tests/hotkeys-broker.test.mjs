@@ -421,4 +421,33 @@ assert.equal(
   assert.ok(!bkDist.includes("_bkAction"), "Bunkr++ dead variable _bkAction must not ship in dist");
 }
 
-console.log("HOTKEYS BROKER TEST: ALL PASS (67 assertions)");
+// 10. Round 15 R15-3 & R15-4: importOverrides non-wipe guard + multi-handler collision dispatch + PageCraft KEYS live subscribe
+{
+  // Non-empty payload with zero valid script::id entries must throw instead of wiping existing overrides
+  hk.rebind("LinkMasterΨ", "Alt+L", "Alt+Shift+L");
+  assert.throws(
+    () => hk.importOverrides({ unrelated: "foo", "__proto__::x": "Alt+X" }),
+    /no valid script::id overrides/,
+    "importOverrides must reject non-empty payloads with 0 valid script::id keys instead of wiping overrides"
+  );
+  assert.equal(hk.getEffectiveCombo("LinkMasterΨ", "Alt+L", "Alt+L"), "Alt+Shift+L", "existing overrides must remain intact after rejected import");
+  hk.resetAll();
+
+  // Multi-handler collision dispatch: both colliding handlers on the same combo must fire (matching register() warning contract)
+  let hA = 0, hB = 0;
+  const uA = hk.register("Alt+Shift+F10", () => { hA++; }, { script: "CollideA", id: "act-a" });
+  const uB = hk.register("Alt+Shift+F10", () => { hB++; }, { script: "CollideB", id: "act-b" });
+  for (const fn of (hkDocListeners.get("keydown") || [])) {
+    fn(new FakeEvent("keydown", { key: "F10", altKey: true, shiftKey: true }));
+  }
+  assert.equal(hA, 1, "first colliding handler must fire");
+  assert.equal(hB, 1, "second colliding handler must also fire (no silent drop)");
+  uA(); uB();
+
+  // PageCraft KEYS tab live-subscribe + imported count toast
+  const pcDistLatest = fs.readFileSync(DIST_FILE, "utf8");
+  assert.ok(pcDistLatest.includes("Imported ${count} keybind override(s)"), "PageCraft KEYS import toast must report imported count");
+  assert.ok(pcDistLatest.includes("const unsubKeys = Ψ.hotkeys.subscribe("), "PageCraft KEYS tab must subscribe to live hotkey updates");
+}
+
+console.log("HOTKEYS BROKER TEST: ALL PASS (73 assertions)");
