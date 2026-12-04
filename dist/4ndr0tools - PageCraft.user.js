@@ -1117,7 +1117,7 @@
 })();
     /* ══ kernel/hotkeys.js ══ */
 /* ═══════════════════════════════════════════════════════════════════════════
- * kernel/hotkeys.js — v2.0 collision-aware suite keybind broker & realm bus
+ * kernel/hotkeys.js — v2.1 collision-aware suite keybind broker & realm bus
  * ----------------------------------------------------------------------------
  * Audit finding (real-world interference): Maximize_Any_Media's console and
  * ModelSearchBETA's overlay BOTH bind Alt+S — co-installed, both fire. This
@@ -1133,6 +1133,27 @@
  *     hot-reload rebinds without violating GM sandbox isolation;
  *   - build-time suite keymap catalog integration (`setCatalog` /
  *     `listSuiteBindings`) so PageCraft's KEYS tab manages all suite scripts.
+ *
+ * v2.1 (Round 13) — SINGLE-EMBEDDER AUTHORITY CONTRACT: the realm bus is
+ * first-installer-wins and the override table persists in the EMBEDDING
+ * script's per-script GM namespace, so the broker must ship in exactly ONE
+ * installable: the catalog holder that owns the KEYS tab (the sole writer).
+ * `tools/build.mjs` enforces this fail-closed (modular-only, authority must
+ * call `Ψ.hotkeys.setCatalog`, never inlined into single-file scripts) — a
+ * second embedder would silently strand KEYS-tab rebinds on any page where
+ * it wins the bus. Same round: dead-export census — `getCatalog` removed
+ * (zero consumers across src/, kernel/, tests/, tools/).
+ *
+ * v2.1 (Round 13, H-2) — EDITABLE-CONTEXT GUARANTEE ON THE BUS PATH:
+ * `matchesEvent` now applies the same "typing never triggers" guard the
+ * register()/dispatch path always had (`isEditable(e.target)`), with an
+ * optional 5th `{ allowInEditable: true }` opt-in for bindings that
+ * deliberately fire inside INPUT/TEXTAREA/SELECT/contentEditable. Without
+ * this, the Alt+code fallback (070c466) made typing composed glyphs via
+ * Option/Alt (e.g. 'µ' on macOS) synthesize matching combos inside text
+ * fields — hotkeys fired while typing. Shadow-DOM note: the guard inspects
+ * `e.target` exactly like the dispatch path (a focused input inside an open
+ * shadow root retargets to its host; known limitation of both paths).
  * ═══════════════════════════════════════════════════════════════════════ */
 
 Ψ.hotkeys = (() => {
@@ -1363,8 +1384,12 @@
         return defaultCombo ? normalizeCombo(defaultCombo) : '';
     }
 
-    function matchesEvent(e, script, id, defaultCombo) {
+    function matchesEvent(e, script, id, defaultCombo, opts = {}) {
         if (!e || e.repeat) return false;
+        /* v2.1 (Round 13 H-2): typing never triggers — the bus path now enforces
+         * the same editable-context guard as the register()/dispatch path, with
+         * an explicit allowInEditable opt-in for bindings that fire inside inputs. */
+        if (!opts.allowInEditable && isEditable(e.target)) return false;
         const eff = getEffectiveCombo(script, id, defaultCombo);
         if (!eff) return false;
         return comboFromEvent(e) === eff;
@@ -1478,9 +1503,9 @@
         }
     }
 
-    function getCatalog() {
-        return [...catalog.values()].map((e) => ({ ...e }));
-    }
+    /* Round 13 dead-export census: getCatalog removed — zero consumers across
+     * src/, kernel/, tests/, and tools/ (listSuiteBindings is the live merged
+     * view the KEYS tab reads; setCatalog is the write side). */
 
     function listSuiteBindings() {
         const overrides = getOverrides();
@@ -1717,7 +1742,6 @@
         getEffectiveCombo,
         matchesEvent,
         setCatalog,
-        getCatalog,
         listSuiteBindings,
         findConflicts,
         exportOverrides,

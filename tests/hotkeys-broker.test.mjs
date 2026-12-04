@@ -294,4 +294,55 @@ assert.equal(
   "Alt+S Dead key with code KeyS must match Alt+S"
 );
 
-console.log("HOTKEYS BROKER TEST: ALL PASS (45 assertions)");
+// 4. Round 13 single-embedder authority invariant (H-1): the broker module must
+//    ship in exactly ONE dist installable — the KEYS-tab catalog holder. The realm
+//    bus is first-installer-wins and the override table persists in the embedding
+//    script's per-script GM namespace, so a second embedder would silently strand
+//    KEYS-tab rebinds. tools/build.mjs guards this fail-closed at build time; this
+//    block asserts the invariant holds on the delivered bytes.
+{
+  const distDir = path.join(ROOT, "dist");
+  const embedders = [];
+  for (const f of fs.readdirSync(distDir)) {
+    if (!f.endsWith(".user.js")) continue;
+    const txt = fs.readFileSync(path.join(distDir, f), "utf8");
+    if (txt.includes("collision-aware suite keybind broker")) embedders.push(f);
+  }
+  assert.equal(embedders.length, 1, `kernel/hotkeys.js must ship in exactly one installable (found: ${embedders.join(", ") || "none"}) — single-embedder authority contract (Round 13 H-1)`);
+  assert.ok(embedders[0].includes("PageCraft"), `the hotkeys broker embedder must be the KEYS-tab catalog holder (found: ${embedders[0]})`);
+  const embedderSrc = fs.readFileSync(path.join(distDir, embedders[0]), "utf8");
+  assert.ok(!/\bfunction\s+getCatalog\s*\(|\bgetCatalog\s*[,:]/.test(embedderSrc), "dead export getCatalog (zero consumers, Round 13 census) must not ship as code in dist (prose references in the v2.1 header comment are documentation, not surface)");
+}
+
+// 5. Round 13 H-2 editable-context guarantee on the bus path: typing never
+//    triggers — matchesEvent must refuse events targeted at INPUT/TEXTAREA/
+//    SELECT/contentEditable unless the caller opts in with allowInEditable.
+//    (The 070c466 Alt+code fallback made Option/Alt-composed glyphs like 'µ'
+//    synthesize matching combos — before this guard those fired while typing.)
+assert.equal(
+  bus.matchesEvent(new FakeEvent("keydown", { key: "µ", code: "KeyM", altKey: true, target: { tagName: "INPUT" } }), "Media Player Controller", "Alt+M", "Alt+M"),
+  false,
+  "Alt+M composed glyph typed inside an INPUT must NOT fire (typing never triggers)"
+);
+assert.equal(
+  bus.matchesEvent(new FakeEvent("keydown", { key: "m", altKey: true, target: { tagName: "TEXTAREA" } }), "Media Player Controller", "Alt+M", "Alt+M"),
+  false,
+  "plain Alt+M inside a TEXTAREA must NOT fire via the bus path"
+);
+assert.equal(
+  bus.matchesEvent(new FakeEvent("keydown", { key: "m", altKey: true, target: { tagName: "TEXTAREA" } }), "Media Player Controller", "Alt+M", "Alt+M", { allowInEditable: true }),
+  true,
+  "allowInEditable opt-in must re-enable matching inside editables"
+);
+assert.equal(
+  bus.matchesEvent(new FakeEvent("keydown", { key: "m", altKey: true, target: { isContentEditable: true } }), "Media Player Controller", "Alt+M", "Alt+M"),
+  false,
+  "contentEditable targets are guarded too"
+);
+assert.equal(
+  bus.matchesEvent(new FakeEvent("keydown", { key: "m", altKey: true }), "Media Player Controller", "Alt+M", "Alt+M"),
+  true,
+  "non-editable targets keep matching (regression guard)"
+);
+
+console.log("HOTKEYS BROKER TEST: ALL PASS (53 assertions)");

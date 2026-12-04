@@ -267,3 +267,58 @@ All engineer-owned verification planes (functional, static/structural, live brow
 - Completed `createTextNode` stub in `tests/pagecraft-checkboxes.test.mjs` so `Ψ.glass.toast(...)` executes cleanly with zero console noise.
 - Reconciled `perf.contract.json` workload metadata (`39` -> `38` installables) to match `contract.json` and `dist/`.
 - Verified all 38 installables, 7 kernel modules, 26 `.mjs` tools/tests, and 9 `.py` scripts across `npm run check` (9/9), `npm test` (8/8 + static + delivery), `npm run smoke`, `npm run decision`, and `npm run perf`.
+
+---
+
+## Round 13 — Hotkeys v2.0 Wave Documentation Debt, Single-Embedder Authority Guard, Bus-Path Editable-Context Guarantee & Dead-Export Census (2026-12-04)
+
+**Baseline:** `070c466a9cfa582af204564f485b339b8a6a8d3a` (`main`, hotkeys v2.0 PF-05 close).
+**Method:** `4ndr0neering` silent stepwise gap mitigation under strict **Superset Protocol** (`0 MISSING` units vs `070c466` except the authorized `getCatalog` removal).
+
+### Retroactive documentation (W-1)
+
+The five commits between the 2026-12-03 audit entry and this round shipped with zero worklog coverage — recorded here for the append-only record:
+
+- `423a3b7` — hotkeys v2.0 suite keybind broker, realm bus (`__4NDR0_HOTKEY_BUS__`), build-time `SUITE_HOTKEY_CATALOG`, interactive KEYS tab (PageCraft v2.2.0; kernel/hotkeys.js rewrite, `tools/build.mjs` catalog generation, `tests/hotkeys-broker.test.mjs` born).
+- `7683cfe` — Wave A: bus wiring across 10 scripts (LinkMasterΨ, Recon, Website Control Panel, Maximize_Any_Media, ModelSearch, Instagram++, Blob2URL, Hailuo++, Akasha Silence, YouTubeEmbedRedirectButton) + PageCraft v2.2.1.
+- `652d71f` — Wave B: Prompt Master, YouTube Playlist Master, GooglePhotosandDrive++, Bunkr++, YandexImageSearch++.
+- `a6e8c8f` — Wave C: Media Player Controller v8.1.7 (suite-wide bus migration complete; hotkey census `67 registrations, 0 collisions`).
+- `070c466` — PF-05 hot-path override cache (`_readOverridesCached` + `GM_addValueChangeListener`/`storage` invalidation), `Alt+code` cross-layout fallback (`keyFromCode`), Gate 8 widened to `pagecraft`/`hotkeys`/`decision` sub-gates.
+
+### Findings ledger
+
+| ID | Area | Severity | Root cause & fix | Verification |
+|---|---|---|---|---|
+| **R13-1 (W-1)** | `worklog.md` | Medium | Rounds 12→13 shipped five undocumented commits (the entire hotkeys v2.0 rollout above). This entry closes the gap; the repo's every-round-documented discipline is restored. | This entry (append-only). |
+| **R13-2 (H-1)** | `kernel/hotkeys.js`, `tools/build.mjs`, `tests/hotkeys-broker.test.mjs` | Medium (latent) | The realm bus is first-installer-wins and the override table persists in the EMBEDDING script's per-script GM namespace, so the broker is coherent only when it ships in exactly ONE installable — the KEYS-tab catalog holder. The invariant held by accident (only PageCraft's meta lists `hotkeys`) but was enforced nowhere; a future `SRC_KERNEL`/meta.kernel addition would silently strand KEYS-tab rebinds on pages where the second embedder wins the bus. Fix: kernel header v2.1 SINGLE-EMBEDDER AUTHORITY CONTRACT + three fail-closed build guards (SRC_KERNEL path forbids `hotkeys`; modular embedder must call `Ψ.hotkeys.setCatalog(`; `hotkeysEmbedders.length > 1` halts) + delivered-bytes test invariant. | 3/3 throwaway-repo red controls (second SRC_KERNEL embedder, call-stripped embedder, second modular embedder each fail the build with the H-1 message; clean path green). `tests/hotkeys-broker.test.mjs` includes the delivered-bytes single-embedder invariant. |
+| **R13-3 (D-1)** | `kernel/hotkeys.js` | Low | Dead-export census: `getCatalog` had zero consumers across `src/`, `kernel/`, `tests/`, `tools/` (the KEYS tab reads the merged `listSuiteBindings` view). Removed (function + export) under the standing zero-dead-code mandate — AUTHORIZED REMOVAL, the only unit not carried 1:1 into this round's superset. | Census (dot + bare-name + destructuring patterns); `tests/hotkeys-broker.test.mjs` asserts it ships as code nowhere in dist. |
+| **R13-4 (H-2)** | `kernel/hotkeys.js`, `tests/hotkeys-broker.test.mjs` | Medium (live) | `matchesEvent` — the bus path all 15 Wave A/B/C consumers ride — had no editable-context guard, while the kernel header promises "typing never triggers"; 070c466's `Alt+code` fallback then made Option/Alt-composed glyphs (e.g. 'µ' via Option+M on macOS, AltGr glyphs) synthesize matching combos, so hotkeys could fire while typing in INPUT/TEXTAREA/contentEditable. Fix: `matchesEvent` now applies the same `isEditable(e.target)` guard as the register()/dispatch path, plus a 5th optional `{ allowInEditable: true }` opt-in; shadow-DOM limitation documented (guard inspects `e.target`, identical to the dispatch path). | `tests/hotkeys-broker.test.mjs` 53/53 (composed-glyph-in-INPUT refused · TEXTAREA refused · contentEditable refused · opt-in re-enables · non-editable regression guard); Gate 8 `hotkeys` sub-gate PASS. |
+
+### Reviewed non-issues (no change)
+
+- **PF-05 cache coherency:** write-through on `saveOverrides` (same-closure), `GM_addValueChangeListener` (cross-tab, Tampermonkey/Violentmonkey), `storage` event (localStorage fallback hosts). Single-embedder configuration makes the bus closure the writer's closure — coherent at load and at live rebind.
+- **`Alt+code` fallback vs AltGr:** the fallback fires for composed/dead glyphs under `altKey`; Windows AltGr reports `ctrlKey+altKey`, so it can only synthesize `Ctrl+Alt+<letter>` matches. The suite's sole `Ctrl+Alt+<letter>` binding is Prompt Master's `Alt+Ctrl+P` and no common layout composes a glyph on AltGr+P — collision class documented, not live. Revisit if a `Ctrl+Alt+<letter>` binding is ever added for a key that AltGr composes on mainstream layouts.
+- **Census false positives resolved as live:** `brand.FONTS`/`brand.TRANSITION` (destructured by `kernel/glass.js:22`), `core.$$`/`core.$new`/`core.waitFor` (destructured by `src/pagecraft/body.js:27`). Dot-pattern-only censuses miss destructuring — bare-name passes are mandatory before any pruning (WO-01 method note).
+- **CI:** `.github/workflows/validate.yml` branch filters byte-verified (`[main, "refactor/**"]` / `[main]`); all five steps wired including the R10-1 browser smoke and the freshness gate.
+- **Plugins:** `plugins/bridge.py` compiles; `plugins/autopage.json` valid (10 site rules); both doc-wired.
+- **Tool wiring:** all 23 `tools/*.mjs` referenced from `package.json`/`contract.json`/CI/tests/peers — zero orphans (incl. `tt-smoke.mjs` via `tt-browser-smoke.mjs`, `pr-triage-questions.mjs` via `decision.contract.json`, `kernel-order.mjs` via `build.mjs`/`kernel-smoke.mjs`).
+- **Placeholders/stubs:** suite-wide scan clean (hits are the scanner's own definitions and CSS `::placeholder` only).
+- **Grant coverage:** manual census across all 38 dist installables — every called GM API is granted, zero true excess. First-pass automated scans produced only false positives (comment-prose grants already pruned by WO-01 rounds 2/4, destructured `GM.*` calls, typeof-guarded `unsafeWindow`, and script-local helpers shadowing GM method names such as `addStyle`/`waitFor`) — a naive automated grant gate would be false-positive-prone, so this ships as a documented manual census rather than a brittle gate.
+- **Version surface:** src↔dist↔inventory↔README catalog parity enforced by Gate 3 (`inventoryParity=true`), `tests/verify_delivery.sh`, and the CI freshness gate — green this round.
+
+### Verification summary (Round 13)
+
+| Check | Outcome |
+|---|---|
+| `npm run check` | `VALIDATION: CERTIFIED (9/9 gates PASS, 38/38 scripts)` |
+| `BASH_ENV= npm test` | `STATIC CHECKS: PASS` · `BEHAVIOR SUITE: ALL PASS (10/10)` · `DELIVERY VERIFICATION: PASS (38/38)` |
+| `npm run smoke` | ALL PASS (kernel · boundary `37 canon/0 bare sites` · family `71/71` · watermark `15/15` · norm `63/63` · TT `8/8 mode=live`) |
+| `npm run decision` | `ALL PASS (contract=VERIFIED, 4/4 truth-table fixtures)` |
+| `npm run perf` | `VERIFIED` (ratio `1.0025`, CI95 `[0.938, 1.081]`, stdout parity) |
+| `scripts/4ndr0_validate.py --execute-checks --require-full-certification` | `4NDR0NEERING VALIDATE: CERTIFIED (10/10 criteria verified)` |
+| Build-guard red controls | `3/3` (each violation halts the build fail-closed; clean path green) |
+| `git status --porcelain` (freshness) | Only the intended surface: `kernel/hotkeys.js`, `tools/build.mjs`, `tests/hotkeys-broker.test.mjs`, `dist/4ndr0tools - PageCraft.user.js`, `inventory.json` |
+
+### Convergence status
+
+All engineer-owned planes green with the hotkeys v2.0 rollout now documented and its architectural invariant enforced at build time. Operator-side live authenticated testing (Tampermonkey/Violentmonkey keybind rebinds on live pages) remains outside automated reach, as in Rounds 6–12.

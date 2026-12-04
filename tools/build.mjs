@@ -133,6 +133,14 @@ function buildModule(dir) {
         if (directRefs.has(mod) || isDepOfIncluded(mod)) continue;
         throw new Error(`${meta.name}: kernel "${mod}" included but never used (dead code)`);
     }
+    /* Round 13 H-1 single-embedder authority guard (kernel/hotkeys.js v2.1):
+     * the realm bus is first-installer-wins and the override table persists in
+     * the EMBEDDING script's per-script GM namespace, so the broker is only
+     * coherent when it ships in the one installable that owns the KEYS tab —
+     * the catalog holder (the sole overrides writer). */
+    if (kernelMods.includes("hotkeys") && !/Ψ\.hotkeys\.setCatalog\s*\(/.test(body)) {
+        throw new Error(`${meta.name}: embeds kernel/hotkeys.js but its body never calls Ψ.hotkeys.setCatalog — the suite broker must ship in the KEYS-tab catalog holder (single-embedder authority contract, Round 13 H-1)`);
+    }
     const kernelChunks = [];
     for (const mod of KERNEL_ORDER) {
         if (!kernelMods.includes(mod)) continue;
@@ -184,7 +192,7 @@ function buildModule(dir) {
         "",
     ].join("\n");
 
-    return { filename, out, meta };
+    return { filename, out, meta, kernelMods };
 }
 
 /* ── Main ────────────────────────────────────────────────────────────────── */
@@ -201,6 +209,7 @@ function main() {
     const built = [];
     const outputs = new Set();
     const staged = [];
+    const hotkeysEmbedders = [];
     let carried = 0;
     let kernelCarried = 0;
 
@@ -222,7 +231,7 @@ function main() {
             const modDir = path.join(SRC_DIR, entry.name);
             if (!fs.existsSync(path.join(modDir, "meta.json"))) continue;
             try {
-                const { filename, out } = buildModule(modDir);
+                const { filename, out, kernelMods } = buildModule(modDir);
                 const fileFailures = [];
                 const balanceErr = checkLexicalBalance(out, filename);
                 if (balanceErr) fileFailures.push(balanceErr);
@@ -231,6 +240,7 @@ function main() {
                     staged.push({ dest: path.join(DIST_DIR, filename), data: out });
                     built.push(filename);
                     outputs.add(filename);
+                    if (kernelMods.includes("hotkeys")) hotkeysEmbedders.push(filename);
                 } else {
                     failures.push(...fileFailures);
                 }
@@ -245,6 +255,14 @@ function main() {
             const f = entry.name;
             const fullSrcPath = path.join(SRC_DIR, f);
             const kernelList = SRC_KERNEL[f];
+
+            /* Round 13 H-1: the broker is modular-only — it needs the build-time
+             * SUITE_HOTKEY_CATALOG (generated solely on the buildModule path) and
+             * must remain the single embedder. */
+            if (kernelList && kernelList.includes("hotkeys")) {
+                failures.push(`src ${f}: kernel/hotkeys.js cannot ride the SRC_KERNEL single-file path — the suite broker needs the build-time SUITE_HOTKEY_CATALOG and must ship in exactly one modular installable (single-embedder authority contract, Round 13 H-1)`);
+                continue;
+            }
 
             if (!kernelList) {
                 let carrySrc;
@@ -319,6 +337,10 @@ function main() {
                 failures.push(...fileFailures);
             }
         }
+    }
+
+    if (hotkeysEmbedders.length > 1) {
+        failures.push(`kernel/hotkeys.js embedded by ${hotkeysEmbedders.length} installables (${hotkeysEmbedders.join(", ")}) — the suite keybind broker must ship in exactly ONE installable: the realm bus is first-installer-wins and the override table persists in the embedding script's per-script GM namespace, so a second embedder would silently strand KEYS-tab rebinds (single-embedder authority contract, Round 13 H-1)`);
     }
 
     if (built.length + carried + kernelCarried !== outputs.size) {
