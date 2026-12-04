@@ -158,11 +158,12 @@ async function main() {
     const hk = runNodeScript("tests/hotkeys-broker.test.mjs");
     const dt = runNodeScript("tools/decision-triage-smoke.mjs");
     const fsT = runNodeScript("tests/filester.test.mjs");
-    const smokeOk = ks.ok && kb.ok && ff.ok && wb.ok && ns.ok && pc.ok && hk.ok && dt.ok && fsT.ok;
+    const gfT = runNodeScript("tests/gofile.test.mjs");
+    const smokeOk = ks.ok && kb.ok && ff.ok && wb.ok && ns.ok && pc.ok && hk.ok && dt.ok && fsT.ok && gfT.ok;
     record(
         "Gate 8 (Kernel & Behavioral Smoke)",
         smokeOk,
-        `kernel=${ks.ok ? "PASS" : "FAIL"}, boundary=${kb.ok ? "PASS" : "FAIL"}, family=${ff.ok ? "PASS" : "FAIL"}, watermark=${wb.ok ? "PASS" : "FAIL"}, norm=${ns.ok ? "PASS" : "FAIL"}, pagecraft=${pc.ok ? "PASS" : "FAIL"}, hotkeys=${hk.ok ? "PASS" : "FAIL"}, decision=${dt.ok ? "PASS" : "FAIL"}, filester=${fsT.ok ? "PASS" : "FAIL"}`
+        `kernel=${ks.ok ? "PASS" : "FAIL"}, boundary=${kb.ok ? "PASS" : "FAIL"}, family=${ff.ok ? "PASS" : "FAIL"}, watermark=${wb.ok ? "PASS" : "FAIL"}, norm=${ns.ok ? "PASS" : "FAIL"}, pagecraft=${pc.ok ? "PASS" : "FAIL"}, hotkeys=${hk.ok ? "PASS" : "FAIL"}, decision=${dt.ok ? "PASS" : "FAIL"}, filester=${fsT.ok ? "PASS" : "FAIL"}, gofile=${gfT.ok ? "PASS" : "FAIL"}`
     );
 
     // Gate 9: Trusted Types Browser Smoke

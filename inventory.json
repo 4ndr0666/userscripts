@@ -722,12 +722,12 @@
   {
    "file": "4ndr0tools - Gofile++.user.js",
    "name": "4ndr0tools - GoFile++",
-   "version": "2.4.0",
-   "description": "Directly batch-download GoFiles with a robust UI. Supports recursive folder scans, direct links, and download managers (Aria2, IDM). Fixing SPA persistence and Sandbox access.",
+   "version": "3.0.0",
+   "description": "Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.",
    "family": "media & links",
-   "sha256": "1c06274728433dda97b1883e3e345d36cdcd4372d94b96e52973f186aee95f98",
-   "lines": 2397,
-   "bytes": 127652,
+   "sha256": "6f236d817083e02e85c0bbb28c8d11a9c81ee70494253b1b4a671d38ab2b0101",
+   "lines": 3168,
+   "bytes": 171792,
    "matches": [
     "*://*.gofile.io/*"
    ],
@@ -736,6 +736,9 @@
    "grants": [
     "GM_getValue",
     "GM_setValue",
+    "GM_deleteValue",
+    "GM_setClipboard",
+    "GM_registerMenuCommand",
     "GM_xmlhttpRequest"
    ],
    "requires": [],
@@ -1686,5 +1689,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "35d5728ed0bd3caad072c3a512533d5190603b79a8abf28f688aa2989f39477a"
+ "digest": "1a49d9cc1b8cc9bbb8d4b62a6c7e6f2b49b9ba61f6e0086ca538f1901d64d3cc"
 }

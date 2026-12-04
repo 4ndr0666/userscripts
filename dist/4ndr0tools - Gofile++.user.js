@@ -2,8 +2,8 @@
 // @name        4ndr0tools - GoFile++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     2.4.0
-// @description Directly batch-download GoFiles with a robust UI. Supports recursive folder scans, direct links, and download managers (Aria2, IDM). Fixing SPA persistence and Sandbox access.
+// @version     3.0.0
+// @description Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.
 // @match       *://*.gofile.io/*
 // @icon        data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @connect     api.gofile.io
@@ -11,6 +11,9 @@
 // @connect     *
 // @grant       GM_getValue
 // @grant       GM_setValue
+// @grant       GM_deleteValue
+// @grant       GM_setClipboard
+// @grant       GM_registerMenuCommand
 // @grant       GM_xmlhttpRequest
 // @license     MIT
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gofile++.user.js
@@ -1214,7 +1217,7 @@ const __4NDR0_NET_API__ = (function () {
 // panel's liveness keeper (11a-F08), and the dead classList remnant is
 // gone (11a-F09).
 // 2.1.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 
 ; (function () {
@@ -1522,12 +1525,18 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
         backdrop.appendChild(modal);
         backdrop.addEventListener('click', (e) => { if (e.target === backdrop) closePopup(); });
         document.getElementById('GofileEnhanced_Layer').appendChild(backdrop);
-        const onKey = (e) => { if (e.key === 'Escape') { closePopup(); document.removeEventListener('keydown', onKey); } };
+        const onKey = (e) => { if (e.key === 'Escape') { closePopup(); } };
+        _activePopupEsc = onKey;
         document.addEventListener('keydown', onKey);
         return modal;
     }
 
+    let _activePopupEsc = null;
     function closePopup() {
+        if (_activePopupEsc) {
+            document.removeEventListener('keydown', _activePopupEsc);
+            _activePopupEsc = null;
+        }
         const layer = document.getElementById('GofileEnhanced_Layer');
         if (!layer) return;
         layer.querySelectorAll('.ge-modal-backdrop').forEach((el) => el.remove());
@@ -1540,10 +1549,15 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
      *  auth era is dead (guest context lives in the account token, not the
      *  page jar). The website token still rides the query string when the
      *  page exposes one. */
-    async function getContent(contentId) {
+    async function getContent(contentId, page = null, pageSize = null) {
         const wt = (pageApp() && pageApp().wt) ? pageApp().wt : '';
         const token = await getGuestToken();
-        const res = await utils.gmFetch(`https://api.gofile.io/contents/${contentId}${wt ? `?wt=${wt}` : ''}`, {
+        const params = [];
+        if (wt) params.push(`wt=${encodeURIComponent(wt)}`);
+        if (page != null) params.push(`page=${encodeURIComponent(page)}`);
+        if (pageSize != null) params.push(`pageSize=${encodeURIComponent(pageSize)}`);
+        const qs = params.length ? `?${params.join('&')}` : '';
+        const res = await utils.gmFetch(`https://api.gofile.io/contents/${contentId}${qs}`, {
             headers: token ? { Authorization: `Bearer ${token}` } : {},
         });
         return res.json();
@@ -1631,7 +1645,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
     /* Page-state accessor: `appdata` is gofile.io's Nuxt payload and may
      * not exist yet when our observer first fires — bare references throw
      * ReferenceError, so every read goes through this guard. */
-    const pageApp = () => (typeof appdata !== 'undefined' && appdata) ? appdata : null
+    const pageApp = () => ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.appdata) || (typeof window !== 'undefined' && window.appdata) || (typeof appdata !== 'undefined' && appdata) || null)
 
     const utils = {
         getValue: (name) => GM_getValue(name),
@@ -1751,7 +1765,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
             const tbdItems = []
 
             const collectItems = async (contentData, parentPath = '') => {
-                if (contentData.childrenCount > 0) {
+                if (contentData && contentData.childrenCount > 0 && contentData.children && typeof contentData.children === 'object') {
                     for (const key of Object.keys(contentData.children)) {
                         const childItem = contentData.children[key]
 
@@ -2049,6 +2063,13 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
 
             let exportAllText, exportSelectedText, exportAllIcon, exportSelectedIcon
 
+            for (const it of tbdItems) {
+                if (it && it.id) gfSovereign.addVisited(it.id, false)
+                if (it && it.link) gfSovereign.recordLedger(it.link, { id: it.id, name: it.name, sizeBytes: Number(it.size) || 0 })
+            }
+            gfSovereign.applyVisitedVisuals()
+            gfSovereign.updateHudCounters()
+
             switch (format) {
                 case 'ABDM':
                 case 'Aria2':
@@ -2281,7 +2302,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
                 // all file keys or selected file keys
                 const fileKeys = Object.keys(selectMode ? selectedKeys : allFiles)
                 // to be downloaded keys
-                const tbdKeys = fileKeys.filter((key) => allFiles[key].type === 'file')
+                const tbdKeys = fileKeys.filter((key) => allFiles && allFiles[key] && allFiles[key].type === 'file')
 
                 tbdItems = tbdKeys.map((key) => allFiles[key])
             }
@@ -2365,6 +2386,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
                     if (pageApp()?.fileManager?.mainContent?.data) {
                         // Add buttons to sidebar
                         !container && operations.addContainerToSidebar()
+                        gfSovereign.syncFolderView()
                         // v2.3.0 (11a-F08) truth note: NEVER disconnect —
                         // this observer is the panel's liveness keeper
                         // (idempotent add/remove as the SPA swaps content).
@@ -2388,8 +2410,757 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v2.4.0 —
                  * anyone debugging a redesigned page. */
                 console.debug('[Gofile Enhanced] #index_main not found — observing document root.')
             }
+            gfSovereign.boot()
         },
     }
+
+    /* ═══ v3.0.0 SOVEREIGN MODULE (Bunkr++ / Filester++ Parity for Gofile.io) ═══
+     * - Auto-load all folder pages via Gofile /contents/{id}?page=N&pageSize=1000
+     * - Default largest-file-first auto-sort (`size-desc`) on DOM & Bulk Panel
+     * - Persistent visited tracking (dim / hide / show / unmark / restore / export / import)
+     * - 3lectric-Glass floating HUD, Bulk Panel, Session URL Ledger, MPV launch
+     * - Collision-free `__4NDR0_HOTKEY_BUS__` wiring (V/B/S/U/L/R)
+     * ═════════════════════════════════════════════════════════════════════════ */
+    const gfSovereign = (() => {
+        const SCRIPT_VERSION = '3.0.0'
+        const KEYS = Object.freeze({
+            visited: 'gf::visited',
+            visitedMode: 'gf::visitedMode',
+            sortMode: 'gf::sortMode',
+            autoLoadPages: 'gf::autoLoadPages',
+        })
+        const MAX_AUTO_PAGES = 50
+        const PAGE_SIZE = 1000
+        const VISITED_MODES = ['dim', 'hide', 'show']
+        const SORT_MODES = ['size-desc', 'size-asc', 'name-asc', 'name-desc', 'original']
+        const SORT_LABELS = Object.freeze({
+            'size-desc': 'Largest ↓',
+            'size-asc': 'Smallest ↑',
+            'name-asc': 'Name A→Z',
+            'name-desc': 'Name Z→A',
+            'original': 'Original',
+        })
+        const SIZE_UNITS = Object.freeze({
+            B: 1, KB: 1000, KIB: 1024, K: 1024,
+            MB: 1000 ** 2, MIB: 1024 ** 2, M: 1024 ** 2,
+            GB: 1000 ** 3, GIB: 1024 ** 3, G: 1024 ** 3,
+            TB: 1000 ** 4, TIB: 1024 ** 4, T: 1024 ** 4,
+        })
+
+        const urlLedger = new Map()
+        let _visitedCache = null
+        let _lastStreamUrl = ''
+        let _origIdx = 0
+        let _lastFolderId = ''
+        let _bulkFilter = ''
+        const _bulkSelected = new Set()
+        let _hotkeysBound = false
+        let _booted = false
+        let pageLoadState = { running: false, loaded: 1, totalDetected: 1, abortCtl: null }
+
+        function sRead(key, dflt) {
+            let v = null
+            try { if (typeof GM_getValue === 'function') v = GM_getValue(key, null) } catch (_) { v = null }
+            if (v === null || v === undefined) {
+                try { v = localStorage.getItem('a4:' + key) } catch (_) { v = null }
+            }
+            return (v === null || v === undefined) ? dflt : v
+        }
+        function sWrite(key, val) {
+            try { if (typeof GM_setValue === 'function') { GM_setValue(key, val); return } } catch (_) { /* fallback */ }
+            try { localStorage.setItem('a4:' + key, String(val)) } catch (_) { /* private */ }
+        }
+        function sDelete(key) {
+            try { if (typeof GM_deleteValue === 'function') GM_deleteValue(key) } catch (_) { /* ignore */ }
+            try { localStorage.removeItem('a4:' + key) } catch (_) { /* ignore */ }
+        }
+
+        let currentVisitedMode = (() => {
+            const s = String(sRead(KEYS.visitedMode, 'dim'))
+            return VISITED_MODES.includes(s) ? s : 'dim'
+        })()
+        let currentSortMode = (() => {
+            const s = String(sRead(KEYS.sortMode, 'size-desc'))
+            return SORT_MODES.includes(s) ? s : 'size-desc'
+        })()
+        let autoLoadPagesEnabled = (() => {
+            const r = sRead(KEYS.autoLoadPages, 'true')
+            return r !== false && r !== 'false' && r !== '0'
+        })()
+
+        function $el(tag, attrs, ...children) {
+            const node = document.createElement(tag)
+            if (attrs && typeof attrs === 'object') {
+                for (const [k, v] of Object.entries(attrs)) {
+                    if (v == null) continue
+                    if (k === 'style' && typeof v === 'object') Object.assign(node.style, v)
+                    else if (k === 'class') node.className = String(v)
+                    else if (k.startsWith('on') && typeof v === 'function') node.addEventListener(k.slice(2), v)
+                    else if (k in node && typeof v !== 'string' && !k.startsWith('data-') && !k.startsWith('aria-')) node[k] = v
+                    else node.setAttribute(k, String(v))
+                }
+            }
+            for (const ch of children.flat()) {
+                if (ch == null) continue
+                node.append(ch instanceof Node ? ch : document.createTextNode(String(ch)))
+            }
+            return node
+        }
+
+        function parseSizeToBytes(raw) {
+            if (typeof raw === 'number' && Number.isFinite(raw) && raw >= 0) return Math.floor(raw)
+            if (raw === null || raw === undefined) return 0
+            const s = String(raw).trim()
+            if (!s) return 0
+            if (/^\d+$/.test(s)) return parseInt(s, 10)
+            const m = s.match(/(\d+(?:[.,]\d+)?)\s*(TIB|GIB|MIB|KIB|TB|GB|MB|KB|B|T|G|M|K)\b/i)
+            if (!m) return 0
+            const num = parseFloat(m[1].replace(',', '.'))
+            const mult = SIZE_UNITS[m[2].toUpperCase()] || 1
+            return Number.isFinite(num) ? Math.round(num * mult) : 0
+        }
+
+        function formatBytes(bytes) {
+            const n = Number(bytes) || 0
+            if (n <= 0) return '0 B'
+            const units = ['B', 'KB', 'MB', 'GB', 'TB']
+            let val = n, idx = 0
+            while (val >= 1024 && idx < units.length - 1) { val /= 1024; idx++ }
+            return `${val >= 100 || idx === 0 ? val.toFixed(0) : val.toFixed(2)} ${units[idx]}`
+        }
+
+        async function copyText(text) {
+            try { if (typeof GM_setClipboard === 'function') { GM_setClipboard(text, 'text'); return true } } catch (_) { /* fallback */ }
+            try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(text); return true } } catch (_) { /* fail */ }
+            return false
+        }
+
+        function recordLedger(url, meta = {}) {
+            if (!url || typeof url !== 'string') return
+            urlLedger.set(url, {
+                id: meta.id || '',
+                name: meta.name || '',
+                sizeBytes: Number.isFinite(meta.sizeBytes) ? meta.sizeBytes : 0,
+                ts: Date.now(),
+            })
+            _lastStreamUrl = url
+        }
+
+        async function copyUrlLedger() {
+            const items = collectFolderItems()
+            for (const it of items) {
+                if (it.link) recordLedger(it.link, { id: it.id, name: it.name, sizeBytes: it.sizeBytes })
+            }
+            if (urlLedger.size === 0) {
+                createNotification('Gofile++', 'URL ledger is empty — open a folder with files first.', 'warning')
+                return false
+            }
+            const lines = [...urlLedger.keys()]
+            const ok = await copyText(lines.join('\n'))
+            createNotification('Gofile++', ok ? `Copied ${lines.length} direct URL(s) from ledger.` : 'Clipboard write failed.', ok ? 'success' : 'error')
+            return ok
+        }
+
+        function launchMpvProtocol(url) {
+            if (!url) return false
+            try {
+                const a = $el('a', { href: 'mpv://' + encodeURIComponent(url), style: { display: 'none' } })
+                ;(document.body || document.documentElement).appendChild(a)
+                a.click()
+                a.remove()
+                return true
+            } catch (_) { return false }
+        }
+
+        /* ── Visited Registry ────────────────────────────────────────────── */
+        function getVisitedCache() {
+            if (_visitedCache !== null) return _visitedCache
+            const raw = sRead(KEYS.visited, '{}')
+            try {
+                const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw
+                _visitedCache = (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? { ...parsed } : {}
+            } catch (_) { _visitedCache = {} }
+            return _visitedCache
+        }
+        function persistVisited() { sWrite(KEYS.visited, JSON.stringify(getVisitedCache())) }
+        function isVisited(id) { return Boolean(id && Object.prototype.hasOwnProperty.call(getVisitedCache(), String(id))) }
+        function addVisited(id, refresh = true) {
+            if (!id) return false
+            getVisitedCache()[String(id)] = Date.now()
+            persistVisited()
+            if (refresh) { applyVisitedVisuals(); updateHudCounters() }
+            return true
+        }
+        function unmarkVisited(id) {
+            if (!id) return false
+            const c = getVisitedCache()
+            if (!Object.prototype.hasOwnProperty.call(c, String(id))) return false
+            delete c[String(id)]
+            persistVisited()
+            applyVisitedVisuals()
+            updateHudCounters()
+            return true
+        }
+        function setVisitedMode(mode, notify = true) {
+            const next = VISITED_MODES.includes(mode) ? mode : 'dim'
+            currentVisitedMode = next
+            sWrite(KEYS.visitedMode, next)
+            applyVisitedVisuals()
+            updateHudCounters()
+            if (notify) createNotification('Gofile++', `Visited mode: ${next.toUpperCase()}`, 'info')
+            return next
+        }
+        function cycleVisitedMode() {
+            return setVisitedMode(VISITED_MODES[(VISITED_MODES.indexOf(currentVisitedMode) + 1) % VISITED_MODES.length], true)
+        }
+        function restoreCurrentFolderVisited() {
+            const items = collectFolderItems()
+            const c = getVisitedCache()
+            let restored = 0
+            for (const it of items) {
+                if (it.id && Object.prototype.hasOwnProperty.call(c, it.id)) { delete c[it.id]; restored++ }
+            }
+            if (restored > 0) persistVisited()
+            setVisitedMode('dim', false)
+            applyVisitedVisuals()
+            updateHudCounters()
+            createNotification('Gofile++', restored > 0 ? `Restored ${restored} visited item(s) in this folder.` : 'No visited items in this folder to restore.', 'success')
+            return restored
+        }
+        function exportVisitedRegistry() {
+            return JSON.stringify({ version: 1, domain: 'gofile.io', visited: getVisitedCache() }, null, 2)
+        }
+        function importVisitedRegistry(raw) {
+            let parsed
+            try { parsed = typeof raw === 'string' ? JSON.parse(raw) : raw }
+            catch (_) { throw new Error('Gofile visited import: invalid JSON') }
+            const src = (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed.visited && typeof parsed.visited === 'object' && !Array.isArray(parsed.visited))
+                ? parsed.visited : parsed
+            if (!src || typeof src !== 'object' || Array.isArray(src)) {
+                throw new Error('Gofile visited import: expected JSON object')
+            }
+            const FORBIDDEN = new Set(['__proto__', 'constructor', 'prototype'])
+            const c = getVisitedCache()
+            let added = 0
+            const skipped = []
+            for (const [k, v] of Object.entries(src)) {
+                if (!k || FORBIDDEN.has(k) || !/^[A-Za-z0-9._-]+$/.test(k)) { skipped.push(k); continue }
+                c[k] = (typeof v === 'number' && Number.isFinite(v)) ? v : Date.now()
+                added++
+            }
+            if (skipped.length) console.warn('[Ψ-Gofile] importVisitedRegistry skipped invalid key(s):', skipped.join(', '))
+            if (Object.keys(src).length > 0 && added === 0) {
+                throw new Error('Gofile visited import: no valid item IDs found in payload')
+            }
+            persistVisited()
+            applyVisitedVisuals()
+            updateHudCounters()
+            return { added, skipped: skipped.length }
+        }
+
+        /* ── Folder Items & DOM Row Resolution (Gofile SPA native) ───────── */
+        function getMainChildrenMap() {
+            const data = pageApp()?.fileManager?.mainContent?.data
+            return (data && data.children && typeof data.children === 'object') ? data.children : {}
+        }
+
+        function findDomRowForId(id) {
+            const list = document.getElementById('filemanager_itemslist') || document
+            return list.querySelector(`[data-item-id="${id}"]`) ||
+                list.querySelector(`[data-id="${id}"]`) ||
+                list.querySelector(`#item_${id}`) || null
+        }
+
+        function collectFolderItems() {
+            const children = getMainChildrenMap()
+            const out = []
+            const seen = new Set()
+            for (const [key, item] of Object.entries(children)) {
+                if (!item || item.type !== 'file') continue
+                const id = String(item.id || key)
+                if (seen.has(id)) continue
+                seen.add(id)
+                const el = findDomRowForId(id)
+                if (el && !el.dataset.gfOrigIdx) el.dataset.gfOrigIdx = String(_origIdx++)
+                out.push({
+                    id,
+                    name: String(item.name || id),
+                    sizeBytes: parseSizeToBytes(item.size),
+                    link: item.link || '',
+                    el,
+                    origIdx: el ? (parseInt(el.dataset.gfOrigIdx, 10) || 0) : out.length,
+                })
+            }
+            // Fallback: DOM-only rows if appdata isn't hydrated yet
+            if (out.length === 0) {
+                const list = document.getElementById('filemanager_itemslist')
+                if (list) {
+                    for (const row of list.querySelectorAll('[data-item-id], [data-id]')) {
+                        const id = row.getAttribute('data-item-id') || row.getAttribute('data-id')
+                        if (!id || seen.has(id)) continue
+                        seen.add(id)
+                        if (!row.dataset.gfOrigIdx) row.dataset.gfOrigIdx = String(_origIdx++)
+                        const name = row.getAttribute('data-name') || row.querySelector('.item_open, .item_name, a')?.textContent?.trim() || id
+                        const sizeBytes = parseSizeToBytes(row.getAttribute('data-size') || row.querySelector('.item_size, [class*="size"]')?.textContent || row.textContent)
+                        out.push({ id, name, sizeBytes, link: '', el: row, origIdx: parseInt(row.dataset.gfOrigIdx, 10) || 0 })
+                    }
+                }
+            }
+            return out
+        }
+
+        /* ── Auto-Sort Largest First by Default ──────────────────────────── */
+        function sortDirectoryItems(mode = currentSortMode) {
+            const validMode = SORT_MODES.includes(mode) ? mode : 'size-desc'
+            currentSortMode = validMode
+            sWrite(KEYS.sortMode, validMode)
+
+            const items = collectFolderItems()
+            items.sort((a, b) => {
+                if (validMode === 'size-desc') return (b.sizeBytes - a.sizeBytes) || a.name.localeCompare(b.name)
+                if (validMode === 'size-asc') return (a.sizeBytes - b.sizeBytes) || a.name.localeCompare(b.name)
+                if (validMode === 'name-asc') return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' })
+                if (validMode === 'name-desc') return b.name.localeCompare(a.name, undefined, { numeric: true, sensitivity: 'base' })
+                return a.origIdx - b.origIdx
+            })
+
+            const list = document.getElementById('filemanager_itemslist')
+            if (list) {
+                const domItems = items.filter((it) => it.el && it.el.parentElement === list)
+                if (domItems.length >= 2) {
+                    const frag = document.createDocumentFragment()
+                    for (const it of domItems) frag.appendChild(it.el)
+                    list.appendChild(frag)
+                }
+            }
+            refreshBulkListIfOpen()
+            return items
+        }
+
+        function cycleSortMode() {
+            const next = SORT_MODES[(SORT_MODES.indexOf(currentSortMode) + 1) % SORT_MODES.length]
+            sortDirectoryItems(next)
+            const sel = document.getElementById('psi-gf-sort-select')
+            if (sel) sel.value = next
+            createNotification('Gofile++', `Sorted: ${SORT_LABELS[next]}`, 'info')
+            return next
+        }
+
+        /* ── Visited Visuals (Dim / Hide / Show + per-row badge & unmark) ── */
+        function applyVisitedVisuals() {
+            const items = collectFolderItems()
+            for (const it of items) {
+                const row = it.el
+                if (!row) continue
+                const vis = isVisited(it.id)
+                row.classList.toggle('psi-gf-visited', vis)
+                row.classList.toggle('psi-gf-mode-dim', vis && currentVisitedMode === 'dim')
+                row.classList.toggle('psi-gf-mode-hide', vis && currentVisitedMode === 'hide')
+
+                if (!row.dataset.gfVisitedBound) {
+                    row.dataset.gfVisitedBound = '1'
+                    row.addEventListener('click', (e) => {
+                        if (e.target && e.target.closest('.psi-gf-unmark')) return
+                        addVisited(it.id)
+                    })
+                    row.addEventListener('auxclick', (e) => { if (e.button === 1) addVisited(it.id) })
+                }
+                if (!row.querySelector('.psi-gf-visited-badge')) {
+                    if (getComputedStyle(row).position === 'static') row.style.position = 'relative'
+                    row.appendChild($el('span', { class: 'psi-gf-visited-badge' }, '✓ VISITED'))
+                }
+                if (!row.querySelector('.psi-gf-unmark')) {
+                    row.appendChild($el('button', {
+                        type: 'button',
+                        class: 'psi-gf-unmark',
+                        title: 'Restore / Unmark visited',
+                        'aria-label': 'Unmark visited',
+                        onclick: (e) => {
+                            e.preventDefault()
+                            e.stopImmediatePropagation()
+                            unmarkVisited(it.id)
+                            createNotification('Gofile++', `Restored: ${it.name}`, 'info')
+                        },
+                    }, '↺'))
+                }
+            }
+        }
+
+        /* ── Auto-Load All Folder Pages via Gofile /contents API ─────────── */
+        async function autoLoadAllPages(manualTrigger = false) {
+            if (pageLoadState.running) {
+                if (manualTrigger && pageLoadState.abortCtl) {
+                    pageLoadState.abortCtl.abort()
+                    createNotification('Gofile++', 'Folder page loading stopped by operator.', 'warning')
+                }
+                return { loaded: pageLoadState.loaded, added: 0, stopped: true }
+            }
+
+            const mainData = pageApp()?.fileManager?.mainContent?.data
+            const pathMatch = window.location.pathname.match(/^\/d\/([^/?#]+)/)
+            const contentId = (mainData && mainData.id) || (pathMatch && pathMatch[1]) || ''
+            if (!contentId) {
+                if (manualTrigger) createNotification('Gofile++', 'No active Gofile folder detected.', 'warning')
+                return { loaded: 1, added: 0, stopped: false }
+            }
+
+            const existingChildren = (mainData && mainData.children && typeof mainData.children === 'object') ? mainData.children : {}
+            const hasMoreInitial = Boolean(
+                (mainData && (mainData.hasNextPage === true || (mainData.totalPages && mainData.totalPages > 1))) ||
+                document.querySelector('#filemanager_pagination [data-page], .pagination a[href*="page="]') ||
+                manualTrigger
+            )
+            if (!hasMoreInitial) return { loaded: 1, added: 0, stopped: false }
+
+            const ctl = new AbortController()
+            pageLoadState = {
+                running: true,
+                loaded: 1,
+                totalDetected: (mainData && Number(mainData.totalPages)) || 2,
+                abortCtl: ctl,
+            }
+            updateHudCounters()
+
+            let page = 2
+            let totalAdded = 0
+            try {
+                while (page <= MAX_AUTO_PAGES && !ctl.signal.aborted) {
+                    let res
+                    try {
+                        res = await getContent(contentId, page, PAGE_SIZE)
+                    } catch (err) {
+                        console.warn(`[Ψ-Gofile] Failed to fetch folder page ${page}:`, err)
+                        createNotification('Gofile++', `Page ${page} fetch failed (${err.message || err}).`, 'error')
+                        break
+                    }
+                    if (!res || res.status !== 'ok' || !res.data || !res.data.children || typeof res.data.children !== 'object') break
+                    const entries = Object.entries(res.data.children)
+                    if (entries.length === 0) break
+
+                    let pageAdded = 0
+                    for (const [k, item] of entries) {
+                        if (!Object.prototype.hasOwnProperty.call(existingChildren, k)) {
+                            existingChildren[k] = item
+                            pageAdded++
+                            totalAdded++
+                        }
+                    }
+                    if (res.data.totalPages && Number(res.data.totalPages) > pageLoadState.totalDetected) {
+                        pageLoadState.totalDetected = Number(res.data.totalPages)
+                    }
+                    pageLoadState.loaded++
+                    updateHudCounters()
+
+                    if (pageAdded === 0 || res.data.hasNextPage === false || (res.data.totalPages && page >= Number(res.data.totalPages))) break
+                    page++
+                }
+
+                if (page > MAX_AUTO_PAGES) {
+                    console.warn(`[Ψ-Gofile] Hit MAX_AUTO_PAGES ceiling (${MAX_AUTO_PAGES}); remaining pages not loaded.`)
+                    createNotification('Gofile++', `Reached ${MAX_AUTO_PAGES}-page safety cap (+${totalAdded} items).`, 'warning')
+                } else if (totalAdded > 0 && !ctl.signal.aborted) {
+                    if (mainData) mainData.childrenCount = Object.keys(existingChildren).length
+                    sortDirectoryItems(currentSortMode)
+                    applyVisitedVisuals()
+                    createNotification('Gofile++', `Loaded ${pageLoadState.loaded} page(s) (+${totalAdded} items) · Sorted ${SORT_LABELS[currentSortMode]}`, 'success')
+                }
+            } finally {
+                pageLoadState.running = false
+                pageLoadState.abortCtl = null
+                updateHudCounters()
+                refreshBulkListIfOpen()
+            }
+            return { loaded: pageLoadState.loaded, added: totalAdded, stopped: ctl.signal.aborted }
+        }
+
+        /* ── 3lectric-Glass HUD & Bulk Panel ─────────────────────────────── */
+        const GF_SOVEREIGN_CSS = `
+            .psi-gf-visited-badge { position: absolute; top: 4px; right: 36px; z-index: 9; background: rgba(10,19,26,0.92); color: #67E8F9; border: 1px solid rgba(103,232,249,0.55); padding: 1px 6px; font: 700 9.5px 'JetBrains Mono', monospace; pointer-events: none; display: none; }
+            .psi-gf-unmark { position: absolute; top: 4px; right: 6px; z-index: 10; width: 22px; height: 22px; background: rgba(10,19,26,0.94); border: 1px solid #67E8F9; color: #67E8F9; font: 700 11px 'JetBrains Mono', monospace; cursor: pointer; display: none; align-items: center; justify-content: center; }
+            .psi-gf-unmark:hover { background: #67E8F9; color: #000; }
+            .psi-gf-visited .psi-gf-visited-badge { display: inline-block; }
+            .psi-gf-visited .psi-gf-unmark { display: flex; }
+            .psi-gf-visited.psi-gf-mode-dim { opacity: 0.42 !important; filter: saturate(0.45); transition: opacity 150ms ease-in-out; }
+            .psi-gf-visited.psi-gf-mode-dim:hover { opacity: 0.92 !important; filter: none; }
+            .psi-gf-visited.psi-gf-mode-hide { display: none !important; }
+            #psi-gf-hud { position: fixed; bottom: 14px; left: 14px; z-index: 2147482900; background: rgba(10,19,26,0.96); border: 1px solid rgba(0,229,255,0.55); box-shadow: 0 0 28px rgba(0,229,255,0.22); color: #00E5FF; font: 11px 'JetBrains Mono', monospace; padding: 8px 10px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: calc(100vw - 28px); }
+            #psi-gf-hud .psi-gf-brand { font-family: 'Orbitron', 'JetBrains Mono', monospace; font-weight: 700; color: #67E8F9; letter-spacing: 0.8px; }
+            #psi-gf-hud .psi-gf-stat { color: #94E2F5; font-size: 10.5px; padding: 2px 6px; border: 1px solid rgba(0,229,255,0.22); background: rgba(5,12,18,0.75); }
+            .psi-gf-btn, .psi-gf-select, .psi-gf-input { background: rgba(10,19,26,0.92); border: 1px solid rgba(0,229,255,0.5); color: #00E5FF; font: 700 10.5px 'JetBrains Mono', monospace; padding: 4px 8px; cursor: pointer; transition: all 150ms ease-in-out; border-radius: 0; outline: none; }
+            .psi-gf-btn:hover, .psi-gf-select:hover { background: rgba(0,229,255,0.18); border-color: #00E5FF; color: #fff; }
+            .psi-gf-btn--danger { border-color: #ff0055; color: #ff0055; }
+            .psi-gf-input { cursor: text; font-weight: 400; min-width: 140px; }
+            #psi-gf-bulk-panel { position: fixed; bottom: 64px; left: 14px; z-index: 2147482901; width: min(580px, calc(100vw - 28px)); max-height: 62vh; background: rgba(10,19,26,0.97); border: 1px solid #00E5FF; box-shadow: 0 0 36px rgba(0,229,255,0.32); color: #00E5FF; font: 11px 'JetBrains Mono', monospace; display: none; flex-direction: column; overflow: hidden; }
+            #psi-gf-bulk-panel.psi-open { display: flex; }
+            .psi-gf-panel-hdr, .psi-gf-panel-bar, .psi-gf-panel-ftr { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; align-items: center; }
+            .psi-gf-panel-hdr { justify-content: space-between; border-bottom: 1px solid rgba(0,229,255,0.4); background: rgba(5,12,18,0.95); }
+            .psi-gf-panel-bar { border-bottom: 1px solid rgba(0,229,255,0.2); }
+            .psi-gf-panel-ftr { border-top: 1px solid rgba(0,229,255,0.3); justify-content: space-between; }
+            .psi-gf-panel-list { overflow: auto; flex: 1; padding: 6px 10px; display: flex; flex-direction: column; gap: 4px; max-height: 36vh; }
+            .psi-gf-row { display: flex; align-items: center; gap: 8px; padding: 4px 6px; border: 1px solid rgba(0,229,255,0.18); background: rgba(6,14,20,0.8); }
+            .psi-gf-row-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #e2f7ff; }
+            .psi-gf-row-size { color: #67E8F9; font-weight: 700; white-space: nowrap; }
+        `
+
+        function injectSovereignStyles() {
+            if (document.getElementById('GofileEnhanced_SovereignCSS')) return
+            const st = document.createElement('style')
+            st.id = 'GofileEnhanced_SovereignCSS'
+            st.textContent = GF_SOVEREIGN_CSS
+            ;(document.head || document.documentElement).appendChild(st)
+        }
+
+        function updateHudCounters() {
+            const statEl = document.getElementById('psi-gf-stats')
+            const visBtn = document.getElementById('psi-gf-visited-btn')
+            const loadBtn = document.getElementById('psi-gf-load-btn')
+            const items = collectFolderItems()
+            let visitedCount = 0, totalBytes = 0
+            for (const it of items) {
+                if (isVisited(it.id)) visitedCount++
+                totalBytes += it.sizeBytes
+            }
+            const hiddenCount = currentVisitedMode === 'hide' ? visitedCount : 0
+            if (statEl) {
+                const pgStr = pageLoadState.totalDetected > 1 ? ` · Pgs ${pageLoadState.loaded}/${pageLoadState.totalDetected}` : ''
+                statEl.textContent = `Files: ${items.length} (${formatBytes(totalBytes)}) · Visited: ${visitedCount}${hiddenCount ? ` (${hiddenCount} hidden)` : ''}${pgStr}`
+            }
+            if (visBtn) visBtn.textContent = `Visited: ${currentVisitedMode.toUpperCase()}`
+            if (loadBtn) loadBtn.textContent = pageLoadState.running ? `⏹ Loading (${pageLoadState.loaded}/${pageLoadState.totalDetected})` : '⬇ Load All Pages'
+        }
+
+        function refreshBulkListIfOpen() {
+            const panel = document.getElementById('psi-gf-bulk-panel')
+            if (panel && panel.classList.contains('psi-open')) renderBulkList()
+        }
+
+        function renderBulkList() {
+            const listEl = document.getElementById('psi-gf-bulk-list')
+            const countEl = document.getElementById('psi-gf-bulk-count')
+            if (!listEl) return
+            listEl.replaceChildren()
+            const q = _bulkFilter.trim().toLowerCase()
+            const items = sortDirectoryItems(currentSortMode).filter((it) => !q || it.name.toLowerCase().includes(q) || it.id.toLowerCase().includes(q))
+            for (const it of items) {
+                const cb = $el('input', {
+                    type: 'checkbox',
+                    checked: _bulkSelected.has(it.id),
+                    onchange: () => {
+                        if (cb.checked) _bulkSelected.add(it.id); else _bulkSelected.delete(it.id)
+                        if (countEl) countEl.textContent = `${_bulkSelected.size} selected / ${items.length} shown`
+                    },
+                })
+                listEl.appendChild($el('div', { class: 'psi-gf-row' },
+                    cb,
+                    $el('span', { class: 'psi-gf-row-name', title: it.name }, (isVisited(it.id) ? '✓ ' : '') + it.name),
+                    $el('span', { class: 'psi-gf-row-size' }, formatBytes(it.sizeBytes)),
+                ))
+            }
+            if (countEl) countEl.textContent = `${_bulkSelected.size} selected / ${items.length} shown`
+        }
+
+        function getBulkTargets() {
+            const items = sortDirectoryItems(currentSortMode)
+            return _bulkSelected.size > 0 ? items.filter((i) => _bulkSelected.has(i.id)) : items.filter((i) => !isVisited(i.id))
+        }
+
+        function toggleBulkPanel(force) {
+            const panel = document.getElementById('psi-gf-bulk-panel')
+            if (!panel) return
+            const open = typeof force === 'boolean' ? force : !panel.classList.contains('psi-open')
+            panel.classList.toggle('psi-open', open)
+            if (open) renderBulkList()
+        }
+
+        function initHud() {
+            if (document.getElementById('psi-gf-hud')) return
+            const host = document.body || document.documentElement
+            if (!host) return
+            injectSovereignStyles()
+
+            const sortSel = $el('select', {
+                id: 'psi-gf-sort-select', class: 'psi-gf-select', title: 'Sort directory files (S)',
+                onchange: (e) => { sortDirectoryItems(e.target.value); createNotification('Gofile++', `Sorted: ${SORT_LABELS[e.target.value]}`, 'info') },
+            }, ...SORT_MODES.map((m) => $el('option', { value: m, selected: m === currentSortMode }, SORT_LABELS[m])))
+
+            const hud = $el('div', { id: 'psi-gf-hud' },
+                $el('span', { class: 'psi-gf-brand' }, `Ψ GOFILE++ v${SCRIPT_VERSION}`),
+                $el('span', { id: 'psi-gf-stats', class: 'psi-gf-stat' }, 'Scanning…'),
+                sortSel,
+                $el('button', { id: 'psi-gf-visited-btn', type: 'button', class: 'psi-gf-btn', title: 'Cycle visited: DIM → HIDE → SHOW (V)', onclick: () => cycleVisitedMode() }, `Visited: ${currentVisitedMode.toUpperCase()}`),
+                $el('button', { id: 'psi-gf-restore-btn', type: 'button', class: 'psi-gf-btn', title: 'Restore visited in folder (R)', onclick: () => restoreCurrentFolderVisited() }, '↺ Restore'),
+                $el('button', { id: 'psi-gf-load-btn', type: 'button', class: 'psi-gf-btn', title: 'Auto-load all folder pages (L)', onclick: () => autoLoadAllPages(true) }, '⬇ Load All Pages'),
+                $el('button', { id: 'psi-gf-bulk-btn', type: 'button', class: 'psi-gf-btn', title: 'Toggle Bulk Panel (B)', onclick: () => toggleBulkPanel() }, '☰ Bulk'),
+                $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Copy direct URL ledger (U)', onclick: () => copyUrlLedger() }, '📋 Ledger'),
+            )
+
+            const panel = $el('div', { id: 'psi-gf-bulk-panel' },
+                $el('div', { class: 'psi-gf-panel-hdr' },
+                    $el('span', { style: { fontWeight: '700', color: '#67E8F9' } }, 'Ψ GOFILE++ BULK & VISITED CONSOLE'),
+                    $el('button', { type: 'button', class: 'psi-gf-btn psi-gf-btn--danger', onclick: () => toggleBulkPanel(false) }, '✕'),
+                ),
+                $el('div', { class: 'psi-gf-panel-bar' },
+                    $el('input', { type: 'text', class: 'psi-gf-input', placeholder: 'Filter files…', oninput: (e) => { _bulkFilter = e.target.value; renderBulkList() } }),
+                    $el('button', { type: 'button', class: 'psi-gf-btn', onclick: () => { collectFolderItems().forEach((i) => _bulkSelected.add(i.id)); renderBulkList() } }, 'All'),
+                    $el('button', { type: 'button', class: 'psi-gf-btn', onclick: () => { _bulkSelected.clear(); collectFolderItems().filter((i) => !isVisited(i.id)).forEach((i) => _bulkSelected.add(i.id)); renderBulkList() } }, 'Unvisited'),
+                    $el('button', { type: 'button', class: 'psi-gf-btn', onclick: () => { _bulkSelected.clear(); renderBulkList() } }, 'None'),
+                    $el('button', {
+                        type: 'button', class: 'psi-gf-btn',
+                        onclick: async () => {
+                            const targets = getBulkTargets().filter((i) => i.link)
+                            if (!targets.length) return createNotification('Gofile++', 'No links available for selection.', 'warning')
+                            targets.forEach((i) => { addVisited(i.id, false); recordLedger(i.link, { id: i.id, name: i.name, sizeBytes: i.sizeBytes }) })
+                            applyVisitedVisuals(); updateHudCounters()
+                            const ok = await copyText(targets.map((i) => i.link).join('\n'))
+                            createNotification('Gofile++', ok ? `Copied ${targets.length} direct URL(s).` : 'Clipboard failed.', ok ? 'success' : 'error')
+                        },
+                    }, 'Copy Links'),
+                    $el('button', {
+                        type: 'button', class: 'psi-gf-btn',
+                        onclick: () => {
+                            const targets = getBulkTargets().filter((i) => i.link)
+                            if (!targets.length) return createNotification('Gofile++', 'No links available for selection.', 'warning')
+                            targets.forEach((i) => addVisited(i.id, false))
+                            applyVisitedVisuals(); updateHudCounters()
+                            utils.goDirectLinks(targets.map((i) => i.link))
+                        },
+                    }, 'Direct DL'),
+                    $el('button', {
+                        type: 'button', class: 'psi-gf-btn',
+                        onclick: () => {
+                            const target = getBulkTargets().find((i) => i.link)
+                            const url = (target && target.link) || _lastStreamUrl
+                            if (url) { launchMpvProtocol(url); if (target) addVisited(target.id); createNotification('Gofile++', 'Dispatched stream to MPV.', 'success') }
+                            else createNotification('Gofile++', 'No stream link available.', 'warning')
+                        },
+                    }, '▶ MPV'),
+                ),
+                $el('div', { id: 'psi-gf-bulk-list', class: 'psi-gf-panel-list' }),
+                $el('div', { class: 'psi-gf-panel-ftr' },
+                    $el('span', { id: 'psi-gf-bulk-count', style: { color: '#94E2F5' } }, '0 selected'),
+                    $el('div', { style: { display: 'flex', gap: '6px' } },
+                        $el('button', { type: 'button', class: 'psi-gf-btn', onclick: async () => { const ok = await copyText(exportVisitedRegistry()); createNotification('Gofile++', ok ? 'Visited JSON copied.' : 'Clipboard failed.', ok ? 'success' : 'error') } }, 'Export Visited'),
+                        $el('button', {
+                            type: 'button', class: 'psi-gf-btn',
+                            onclick: () => {
+                                const raw = typeof prompt === 'function' ? prompt('Paste Gofile++ visited JSON:') : null
+                                if (!raw) return
+                                try {
+                                    const res = importVisitedRegistry(raw)
+                                    createNotification('Gofile++', `Imported ${res.added} visited ID(s)${res.skipped ? ` (${res.skipped} skipped)` : ''}.`, 'success')
+                                    renderBulkList()
+                                } catch (err) { createNotification('Gofile++', `Import failed: ${err.message || err}`, 'error') }
+                            },
+                        }, 'Import Visited'),
+                    ),
+                ),
+            )
+            host.appendChild(hud)
+            host.appendChild(panel)
+            updateHudCounters()
+        }
+
+        /* ── Hotkeys (__4NDR0_HOTKEY_BUS__ integrated) ───────────────────── */
+        const _GF_KEYS = ['V', 'B', 'S', 'U', 'L', 'R']
+        function bindHotkeys() {
+            if (_hotkeysBound) return
+            _hotkeysBound = true
+            const busInit = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__))
+            if (busInit && typeof busInit.announce === 'function') {
+                for (const k of _GF_KEYS) busInit.announce({ script: 'Gofile++', id: k, defaultCombo: k, scope: 'fixed' })
+            }
+            const runAct = (k) => {
+                if (k === 'V') cycleVisitedMode()
+                else if (k === 'B') toggleBulkPanel()
+                else if (k === 'S') cycleSortMode()
+                else if (k === 'U') copyUrlLedger()
+                else if (k === 'L') autoLoadAllPages(true)
+                else if (k === 'R') restoreCurrentFolderVisited()
+            }
+            document.addEventListener('keydown', (e) => {
+                if (e.repeat || e.isComposing) return
+                const t = e.target
+                if (t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable)) return
+                const bus = ((typeof unsafeWindow !== 'undefined' && unsafeWindow && unsafeWindow.__4NDR0_HOTKEY_BUS__) || (typeof window !== 'undefined' && window.__4NDR0_HOTKEY_BUS__))
+                const ov = (bus && typeof bus.getOverrides === 'function') ? bus.getOverrides() : null
+                if (ov && typeof bus.matchesEvent === 'function') {
+                    for (const k of _GF_KEYS) {
+                        if (Object.prototype.hasOwnProperty.call(ov, `Gofile++::${k}`) && bus.matchesEvent(e, 'Gofile++', k, k)) {
+                            e.preventDefault(); runAct(k); return
+                        }
+                    }
+                }
+                if (e.ctrlKey || e.altKey || e.metaKey) return
+                const up = String(e.key || '').toUpperCase()
+                if (!_GF_KEYS.includes(up)) return
+                if (ov && Object.prototype.hasOwnProperty.call(ov, `Gofile++::${up}`)) return
+                e.preventDefault()
+                runAct(up)
+            })
+        }
+
+        function syncFolderView() {
+            initHud()
+            const mainData = pageApp()?.fileManager?.mainContent?.data
+            const folderId = (mainData && mainData.id) || window.location.pathname
+            const isNewFolder = folderId !== _lastFolderId
+            if (isNewFolder) {
+                _lastFolderId = folderId
+                sortDirectoryItems(currentSortMode)
+                if (autoLoadPagesEnabled) autoLoadAllPages(false)
+            }
+            applyVisitedVisuals()
+            updateHudCounters()
+        }
+
+        function boot() {
+            if (_booted) return
+            _booted = true
+            bindHotkeys()
+            if (typeof GM_registerMenuCommand === 'function') {
+                GM_registerMenuCommand('⬇ Load All Gofile Pages', () => autoLoadAllPages(true))
+                GM_registerMenuCommand('↺ Restore Visited in Current Folder', () => restoreCurrentFolderVisited())
+                GM_registerMenuCommand('🗑 Clear ALL Gofile Visited History', () => {
+                    _visitedCache = {}
+                    sDelete(KEYS.visited)
+                    applyVisitedVisuals(); updateHudCounters()
+                    createNotification('Gofile++', 'Cleared all Gofile++ visited history.', 'info')
+                })
+            }
+            if (pageApp()?.fileManager?.mainContent?.data) syncFolderView()
+            try {
+                const target = (typeof unsafeWindow !== 'undefined' && unsafeWindow) ? unsafeWindow : window
+                Object.defineProperty(target, '__4NDR0_GOFILE__', {
+                    value: Object.freeze({
+                        version: SCRIPT_VERSION,
+                        parseSizeToBytes,
+                        formatBytes,
+                        collectFolderItems,
+                        sortDirectoryItems,
+                        autoLoadAllPages,
+                        addVisited,
+                        unmarkVisited,
+                        isVisited,
+                        setVisitedMode,
+                        cycleVisitedMode,
+                        restoreCurrentFolderVisited,
+                        exportVisitedRegistry,
+                        importVisitedRegistry,
+                        recordLedger,
+                        copyUrlLedger,
+                        syncFolderView,
+                    }),
+                    configurable: true,
+                    enumerable: false,
+                    writable: false,
+                })
+            } catch (_) { /* frozen realm */ }
+        }
+
+        return Object.freeze({
+            boot, syncFolderView, addVisited, recordLedger, applyVisitedVisuals, updateHudCounters,
+        })
+    })()
 
     // Script Entry Point
     main.init()

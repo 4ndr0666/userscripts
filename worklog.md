@@ -418,3 +418,29 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
 - `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (11/11, incl. 25/25 `filester.test.mjs`)** · **DELIVERY VERIFICATION: PASS (38/38)**
 - `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
 - `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).
+
+---
+
+## Round 18 — Gofile++ v3.0.0 Bunkr++/Filester++-Parity Sovereign Upgrade & Silent-Trap Mitigation (2026-12-04)
+
+**Baseline:** `5797468889c761b5be6a28718395d6458c5b093e` (`main`, Round 17).
+**Method:** `4ndr0neering` v8.3.0 stepwise gap mitigation under strict **Superset Protocol** (`0 MISSING` units vs `5797468`).
+
+### Silent traps surfaced & mitigated + capabilities shipped (`src/4ndr0tools - Gofile++.user.js` `v2.4.0` → `v3.0.0`)
+
+- **Silent Trap Fixes (v2.4.0):**
+  1. `pageApp()` now resolves `unsafeWindow.appdata || window.appdata || appdata` so sandboxed managers (`@grant`) never miss Gofile's Nuxt `appdata` payload.
+  2. Guarded `collectAllItems()` against null/unloaded `contentData.children` and `handleExport()` against stale `contentsSelected` keys from prior SPA folders.
+  3. Eliminated `createPopup()`'s `Escape` keydown listener leak when modals are closed via `✕` or backdrop click (`_activePopupEsc` removed in `closePopup()`).
+- **Auto-Load All Folder Pages (`autoLoadAllPages`):** Extended `getContent(contentId, page, pageSize)` with pagination params (`pageSize=1000`, Bearer guest token + `wt`), fetching and deduplicating all folder pages up to `MAX_AUTO_PAGES = 50`, abortable and idempotent, with loud error/ceiling notifications (no silent drops).
+- **Default Largest-File-First Auto-Sort (`sortDirectoryItems`):** Defaults to `'size-desc'` across both `#filemanager_itemslist` DOM rows and the Bulk Panel using exact integer `item.size` (with human-readable fallback), plus `'size-asc'`, `'name-asc'`, `'name-desc'`, and lossless `'original'` restore (`data-gf-orig-idx`).
+- **Visited Tracking (Dim / Hide / Show / Unmark / Restore / Export / Import):** Persistent `gf::visited` registry (`GM_getValue`/`GM_setValue` + `localStorage` fallback), auto-marking on row click, middle-click, Direct/ABDM/Aria2/IDM export, Copy Links, or MPV launch; per-row `↺` unmark, folder-scoped **Restore**, and validated JSON Export/Import (rejects invalid payloads without wiping history).
+- **3lectric-Glass HUD, Bulk Panel, Session URL Ledger, MPV & Hotkey Bus:** Zero-`innerHTML` `#psi-gf-hud` + `#psi-gf-bulk-panel`, session URL ledger copy, `mpv://` URI dispatch, and `__4NDR0_HOTKEY_BUS__` wiring (`V`/`B`/`S`/`U`/`L`/`R`, 0 collisions).
+- **Dedicated Test Suite (`tests/gofile.test.mjs`, 24 assertions):** Wired into both `tests/behavior.test.mjs` (`12/12`) and `tools/validate.mjs` Gate 8 (`10/10` sub-gates).
+
+### Verification summary (Round 18)
+
+- `npm run check`: **VALIDATION: CERTIFIED (9/9 gates PASS, 38/38 scripts, Gate 8 10/10, 0 hotkey collisions)**
+- `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (12/12, incl. 24/24 `gofile.test.mjs`)** · **DELIVERY VERIFICATION: PASS (38/38)**
+- `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
+- `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).
