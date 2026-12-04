@@ -444,3 +444,27 @@ All engineer-owned planes green with the hotkeys v2.0 rollout now documented and
 - `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (12/12, incl. 24/24 `gofile.test.mjs`)** · **DELIVERY VERIFICATION: PASS (38/38)**
 - `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
 - `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).
+
+---
+
+## Round 19 — Gofile++ v3.1.0 Full Bunkr++ Parity Completion (m3u8 Sniffer, Direct Download, Per-Item Glyphs, Bulk/Stream Queues, MPV Bridge) (2026-12-04)
+
+**Baseline:** `4a95b5c5962f22da22aaa06ebffce8517b1ef72e` (`main`, Round 18).
+**Method:** `4ndr0neering` v8.3.0 stepwise gap mitigation under strict **Superset Protocol** (`0 MISSING` units vs `4a95b5c`).
+
+### Bunkr++ parity gaps closed (`src/4ndr0tools - Gofile++.user.js` `v3.0.0` → `v3.1.0`)
+
+- **NetHook Page-Realm m3u8 / CDN Sniffer (`armNetSniffer`, `sniffResponseBodyText`, `latestPlaylistFromLedger`):** Wired `__4NDR0_NET_API__.onTraffic` to capture outgoing media requests and sniff `.m3u8` / CDN URLs from response bodies into `urlLedger` with `kind: 'm3u8' | 'file'`.
+- **First-Class m3u8 Copy (`copyM3u8Urls`, HUD `🎬 m3u8`, Bulk Panel `🎬 Copy m3u8`, Menu, Hotkey `M`):** Sweeps live ledger + active `<video>`/`<source>` elements for `.m3u8` playlists; `copyUrlLedger()` now emits m3u8 playlists FIRST, then CDN URLs with exact counts.
+- **Authenticated Direct Download (`nativeDownload`, `@grant GM_download`):** Downloads directly via `GM_download` carrying `Cookie: accountToken=<guestToken>` (with authenticated `gmFetch` Blob fallback — zero popup blocking), exposed on per-item row `⬇` Direct DL glyphs and the `processBulkQueue()` Direct Download Queue.
+- **Per-Item Row Glyphs (`⬇` Direct DL, `▶` Stream/m3u8 Copy, `↺` Unmark Visited):** Injected on every `#filemanager_itemslist` file row alongside visited badges.
+- **Full Bulk & Stream Aggregation Queues (`processBulkQueue`, `processStreamQueue`):** Configurable concurrency (1–6) & inter-item delay (ms) via menu commands, Pause/Resume/Stop controls, and album-wide m3u8/CDN stream aggregation.
+- **Dual MPV Dispatch (`streamToLocalMpv` + `launchMpvProtocol`), Diagnostic Probe & SPA Navigation Hook:** POSTs to `http://127.0.0.1:19999` MPV bridge with automatic `mpv://` URI fallback (Hotkey `K`), adds `executeDiagnosticProbe()`, patches `history.pushState`/`replaceState`/`popstate`, and announces all 8 keys (`V`/`B`/`S`/`U`/`M`/`K`/`L`/`R`) on `__4NDR0_HOTKEY_BUS__` with 0 collisions.
+- **Expanded Verification (`tests/gofile.test.mjs`, 38 assertions):** Covers all 9 Bunkr++ parity planes in isolation and on `dist/`.
+
+### Verification summary (Round 19)
+
+- `npm run check`: **VALIDATION: CERTIFIED (9/9 gates PASS, 38/38 scripts, Gate 8 10/10, 0 hotkey collisions)**
+- `BASH_ENV="" npm test`: **STATIC CHECKS: PASS (38/38)** · **BEHAVIOR SUITE: ALL PASS (12/12, incl. 38/38 `gofile.test.mjs`)** · **DELIVERY VERIFICATION: PASS (38/38)**
+- `perf.contract.json` (`4ndr0_perf.py run`): **VERIFIED**
+- `4ndr0_converge` (`5/5 CERTIFIED`), `4ndr0_validate --require-full-certification` (`CERTIFIED`, `0` defects, `0` unverified across all 9 Tier T3 surfaces, `0 MISSING` units), `4ndr0_kit --run-battery` (**18/18 GREEN**), `4ndr0_report` (`pin_parity_verified: true`).

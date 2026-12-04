@@ -17,7 +17,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const DIST_FILE = path.join(ROOT, "dist", "4ndr0tools - Gofile++.user.js");
 const distCode = fs.readFileSync(DIST_FILE, "utf8");
 
-assert.ok(distCode.includes("@version     3.0.0"), "dist Gofile++ must be v3.0.0");
+assert.ok(distCode.includes("@version     3.1.0"), "dist Gofile++ must be v3.1.0");
 assert.ok(!/\.innerHTML\s*=/.test(distCode), "dist Gofile++ must contain zero innerHTML sink assignments");
 assert.ok(distCode.includes("__4NDR0_HOTKEY_BUS__"), "dist Gofile++ must wire __4NDR0_HOTKEY_BUS__");
 assert.ok(distCode.includes("gfKernelLessGmFetch"), "dist Gofile++ must retain gfKernelLessGmFetch kernel-less fallback");
@@ -206,6 +206,8 @@ const appdata = {
 
 const gmStore = new Map();
 let lastCopied = "";
+const gmDownloads = [];
+const mpvBridgeHits = [];
 const announcedKeys = [];
 const fakeBus = {
   version: 2,
@@ -236,6 +238,9 @@ const fakeGmXhr = (req) => {
           },
         }),
       });
+    } else if (u.includes("127.0.0.1:19999")) {
+      mpvBridgeHits.push(req.data || "");
+      req.onload({ status: 200, statusText: "OK", finalUrl: u, responseText: "OK" });
     } else {
       req.onload({ status: 404, statusText: "Not Found", finalUrl: u, responseText: "{}" });
     }
@@ -268,12 +273,13 @@ const sandbox = {
   GM_deleteValue: (k) => gmStore.delete(k),
   GM_setClipboard: (t) => { lastCopied = String(t); },
   GM_registerMenuCommand: () => {},
+  GM_download: (opts) => { gmDownloads.push(opts); if (opts.onload) opts.onload(); },
   GM_xmlhttpRequest: fakeGmXhr,
 };
 
 vm.runInNewContext(distCode, sandbox, { filename: "Gofile++.user.js" });
 const gfApi = fakeWindow.__4NDR0_GOFILE__;
-assert.ok(gfApi && gfApi.version === "3.0.0", "__4NDR0_GOFILE__ v3.0.0 diagnostic surface must be exposed");
+assert.ok(gfApi && gfApi.version === "3.1.0", "__4NDR0_GOFILE__ v3.1.0 diagnostic surface must be exposed");
 
 // Wait for boot autoLoadAllPages (page 2) to settle
 await new Promise((r) => setTimeout(r, 90));
@@ -345,11 +351,41 @@ assert.equal(gfApi.isVisited("f_huge"), false, "f_huge must be unvisited after f
 await gfApi.copyUrlLedger();
 assert.ok(lastCopied.includes("mega_4k_page2.mp4"), "copyUrlLedger must include page-2 merged direct link");
 
-// 6. Hotkey bus announcement parity
+// 6. NetHook m3u8 sniffing + Copy m3u8 URLs Only + m3u8-first URL ledger ordering
+const sniffed = gfApi.sniffResponseBodyText('{"hls":"https://cdn.gofile.io/hls/f_huge/master.m3u8?token=xyz"}');
+assert.equal(sniffed, 1, "sniffResponseBodyText must extract m3u8 playlist URLs");
+assert.equal(gfApi.latestPlaylistFromLedger(), "https://cdn.gofile.io/hls/f_huge/master.m3u8?token=xyz", "latestPlaylistFromLedger must return captured m3u8");
+await gfApi.copyM3u8Urls();
+assert.equal(lastCopied, "https://cdn.gofile.io/hls/f_huge/master.m3u8?token=xyz", "copyM3u8Urls must copy m3u8 playlists only");
+await gfApi.copyUrlLedger();
+assert.ok(lastCopied.startsWith("https://cdn.gofile.io/hls/f_huge/master.m3u8?token=xyz"), "copyUrlLedger must order m3u8 playlists BEFORE CDN file URLs");
+
+// 7. Authenticated Direct Download (GM_download with Cookie: accountToken=...) + Per-Item Glyphs
+const dlOk = await gfApi.nativeDownload("https://store1.gofile.io/download/web/f_huge/archive_huge.mp4", "archive_huge.mp4");
+assert.equal(dlOk, true, "nativeDownload must succeed via GM_download");
+assert.equal(gmDownloads.length, 1, "nativeDownload must invoke GM_download");
+assert.equal(gmDownloads[0].headers.Cookie, "accountToken=guest_tok_999", "nativeDownload must attach guest accountToken cookie");
+assert.ok(hugeRow.querySelector(".psi-gf-dl-glyph"), "file row must inject per-item Direct DL glyph");
+assert.ok(hugeRow.querySelector(".psi-gf-stream-glyph"), "file row must inject per-item Stream/m3u8 glyph");
+
+// 8. Bulk Direct Download Queue + Stream Aggregation Queue + MPV Bridge + Diagnostic Probe
+const streamRes = await gfApi.processStreamQueue();
+assert.ok(streamRes.count >= 4 && streamRes.playlists >= 1, "processStreamQueue must aggregate m3u8 and CDN streams");
+gfApi.restoreCurrentFolderVisited();
+const bulkRes = await gfApi.processBulkQueue();
+assert.equal(bulkRes.completed, 4, "processBulkQueue must direct-download all 4 unvisited items");
+const mpvOk = await gfApi.streamToLocalMpv("https://cdn.gofile.io/hls/f_huge/master.m3u8?token=xyz");
+assert.equal(mpvOk, true, "streamToLocalMpv must dispatch to local MPV bridge");
+assert.equal(mpvBridgeHits.length, 1, "MPV bridge at 127.0.0.1:19999 must receive POST payload");
+const probe = gfApi.executeDiagnosticProbe();
+assert.equal(probe.version, "3.1.0", "executeDiagnosticProbe must report v3.1.0");
+assert.ok(probe.ledgerM3u8 >= 1 && probe.ledgerFiles >= 4, "diagnostic probe must report ledger m3u8 and CDN counts");
+
+// 9. Full Bunkr++ Hotkey bus announcement parity (V/B/S/U/M/K/L/R)
 assert.deepEqual(
   Array.from(announcedKeys, (a) => a.id),
-  ["V", "B", "S", "U", "L", "R"],
-  "Gofile++ must announce V/B/S/U/L/R on __4NDR0_HOTKEY_BUS__"
+  ["V", "B", "S", "U", "M", "K", "L", "R"],
+  "Gofile++ must announce V/B/S/U/M/K/L/R on __4NDR0_HOTKEY_BUS__"
 );
 
-console.log("GOFILE++ TEST: ALL PASS (24 assertions)");
+console.log("GOFILE++ TEST: ALL PASS (38 assertions)");

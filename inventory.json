@@ -722,12 +722,12 @@
   {
    "file": "4ndr0tools - Gofile++.user.js",
    "name": "4ndr0tools - GoFile++",
-   "version": "3.0.0",
+   "version": "3.1.0",
    "description": "Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.",
    "family": "media & links",
-   "sha256": "6f236d817083e02e85c0bbb28c8d11a9c81ee70494253b1b4a671d38ab2b0101",
-   "lines": 3168,
-   "bytes": 171792,
+   "sha256": "22e899a3b8e50149140aec1427fad95523fa58be47be54f125c28e722ac88371",
+   "lines": 3501,
+   "bytes": 190569,
    "matches": [
     "*://*.gofile.io/*"
    ],
@@ -739,6 +739,7 @@
     "GM_deleteValue",
     "GM_setClipboard",
     "GM_registerMenuCommand",
+    "GM_download",
     "GM_xmlhttpRequest"
    ],
    "requires": [],
@@ -1689,5 +1690,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "1a49d9cc1b8cc9bbb8d4b62a6c7e6f2b49b9ba61f6e0086ca538f1901d64d3cc"
+ "digest": "f32c71d6e4be789f691c2079a9cbcfe093c6b87b2d65bca83e188ac20bc4959b"
 }

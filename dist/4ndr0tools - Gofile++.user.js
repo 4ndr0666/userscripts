@@ -2,7 +2,7 @@
 // @name        4ndr0tools - GoFile++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author      4ndr0666
-// @version     3.0.0
+// @version     3.1.0
 // @description Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.
 // @match       *://*.gofile.io/*
 // @icon        data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -14,6 +14,7 @@
 // @grant       GM_deleteValue
 // @grant       GM_setClipboard
 // @grant       GM_registerMenuCommand
+// @grant       GM_download
 // @grant       GM_xmlhttpRequest
 // @license     MIT
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gofile++.user.js
@@ -1217,7 +1218,7 @@ const __4NDR0_NET_API__ = (function () {
 // panel's liveness keeper (11a-F08), and the dead classList remnant is
 // gone (11a-F09).
 // 2.1.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.1.0 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 
 ; (function () {
@@ -2422,12 +2423,14 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
      * - Collision-free `__4NDR0_HOTKEY_BUS__` wiring (V/B/S/U/L/R)
      * ═════════════════════════════════════════════════════════════════════════ */
     const gfSovereign = (() => {
-        const SCRIPT_VERSION = '3.0.0'
+        const SCRIPT_VERSION = '3.1.0'
         const KEYS = Object.freeze({
             visited: 'gf::visited',
             visitedMode: 'gf::visitedMode',
             sortMode: 'gf::sortMode',
             autoLoadPages: 'gf::autoLoadPages',
+            bulkConcurrency: 'gf::bulkConcurrency',
+            bulkDelayMs: 'gf::bulkDelayMs',
         })
         const MAX_AUTO_PAGES = 50
         const PAGE_SIZE = 1000
@@ -2535,30 +2538,165 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
             return false
         }
 
+        const _MEDIA_URL_RE = /(?:https?:\/\/)[^\s"'<>\\]+?\.(?:m3u8|mp4|webm|mkv|mov|avi|zip|rar|7z)(?:\?[^\s"'<>\\]*)?/gi
+        const isMediaPlaylist = (url) => /\.m3u8(\?|#|$)/i.test(String(url || ''))
+        const isGofileMediaUrl = (url) => /gofile\.io\/download\//i.test(String(url || '')) || /\.(?:m3u8|mp4|webm|mkv|mov|avi|zip|rar|7z)(\?|#|$)/i.test(String(url || ''))
+
         function recordLedger(url, meta = {}) {
             if (!url || typeof url !== 'string') return
+            const kind = meta.kind || (isMediaPlaylist(url) ? 'm3u8' : 'file')
             urlLedger.set(url, {
                 id: meta.id || '',
                 name: meta.name || '',
                 sizeBytes: Number.isFinite(meta.sizeBytes) ? meta.sizeBytes : 0,
+                kind,
+                source: meta.source || 'gofile',
                 ts: Date.now(),
             })
             _lastStreamUrl = url
         }
 
+        function sniffResponseBodyText(text) {
+            if (!text || typeof text !== 'string') return 0
+            let found = 0
+            _MEDIA_URL_RE.lastIndex = 0
+            let m
+            while ((m = _MEDIA_URL_RE.exec(text)) !== null) {
+                const u = m[0].replace(/\\u002F/gi, '/').replace(/\\\//g, '/')
+                if (isGofileMediaUrl(u)) {
+                    recordLedger(u, { kind: isMediaPlaylist(u) ? 'm3u8' : 'file', source: 'net-sniff' })
+                    found++
+                }
+            }
+            return found
+        }
+
+        function latestPlaylistFromLedger(sinceTs = 0) {
+            let bestUrl = ''
+            let bestTs = sinceTs
+            for (const [url, rec] of urlLedger.entries()) {
+                if (rec.kind === 'm3u8' && rec.ts >= bestTs) { bestTs = rec.ts; bestUrl = url }
+            }
+            return bestUrl
+        }
+
+        function armNetSniffer() {
+            if (typeof __4NDR0_NET_API__ === 'undefined' || typeof __4NDR0_NET_API__.onTraffic !== 'function') return
+            __4NDR0_NET_API__.onTraffic((ev) => {
+                if (!ev) return
+                if (ev.phase === 'request' && ev.url && isGofileMediaUrl(ev.url)) {
+                    recordLedger(ev.url, { kind: isMediaPlaylist(ev.url) ? 'm3u8' : 'file', source: 'net-req' })
+                } else if (ev.phase === 'response' && typeof ev.body === 'string' && ev.body) {
+                    sniffResponseBodyText(ev.body)
+                }
+            })
+        }
+
         async function copyUrlLedger() {
             const items = collectFolderItems()
             for (const it of items) {
-                if (it.link) recordLedger(it.link, { id: it.id, name: it.name, sizeBytes: it.sizeBytes })
+                if (it.link) recordLedger(it.link, { id: it.id, name: it.name, sizeBytes: it.sizeBytes, kind: isMediaPlaylist(it.link) ? 'm3u8' : 'file' })
             }
             if (urlLedger.size === 0) {
-                createNotification('Gofile++', 'URL ledger is empty — open a folder with files first.', 'warning')
+                createNotification('Gofile++', 'URL ledger is empty — open a folder or play a video first.', 'warning')
                 return false
             }
-            const lines = [...urlLedger.keys()]
-            const ok = await copyText(lines.join('\n'))
-            createNotification('Gofile++', ok ? `Copied ${lines.length} direct URL(s) from ledger.` : 'Clipboard write failed.', ok ? 'success' : 'error')
+            const playlists = []
+            const files = []
+            for (const [u, rec] of urlLedger.entries()) {
+                if (rec.kind === 'm3u8') playlists.push(u); else files.push(u)
+            }
+            const ordered = [...playlists, ...files]
+            const ok = await copyText(ordered.join('\n'))
+            createNotification('Gofile++', ok ? `Ledger copied: ${playlists.length} m3u8 / ${files.length} CDN URLs.` : 'Clipboard write failed.', ok ? 'success' : 'error')
             return ok
+        }
+
+        async function copyM3u8Urls() {
+            // Also sweep any active <video>/<source> elements in DOM
+            for (const el of document.querySelectorAll('video, source')) {
+                const src = el.getAttribute?.('src') || el.src || ''
+                if (isMediaPlaylist(src)) recordLedger(src, { kind: 'm3u8', source: 'dom' })
+            }
+            const playlists = []
+            for (const [u, rec] of urlLedger.entries()) {
+                if (rec.kind === 'm3u8') playlists.push(u)
+            }
+            if (playlists.length === 0) {
+                createNotification('Gofile++', 'No m3u8 playlists captured yet — play a video or run Aggregate Streams.', 'warning')
+                return false
+            }
+            const ok = await copyText(playlists.join('\n'))
+            createNotification('Gofile++', ok ? `Copied ${playlists.length} m3u8 URL(s).` : 'Clipboard write failed.', ok ? 'success' : 'error')
+            return ok
+        }
+
+        async function resolveStreamUrlForItem(item) {
+            if (!item) return ''
+            // 1. Check live ledger for an m3u8 matching this item id/name
+            for (const [u, rec] of urlLedger.entries()) {
+                if (rec.kind === 'm3u8' && (rec.id === item.id || (item.id && u.includes(item.id)))) return u
+            }
+            // 2. Check DOM <video>/<source> for active m3u8/media
+            for (const el of document.querySelectorAll('video, source')) {
+                const src = el.getAttribute?.('src') || el.src || ''
+                if (src && (isMediaPlaylist(src) || (item.id && src.includes(item.id)))) {
+                    recordLedger(src, { id: item.id, name: item.name, kind: isMediaPlaylist(src) ? 'm3u8' : 'file', source: 'dom' })
+                    return src
+                }
+            }
+            // 3. Fallback to Gofile direct link from appdata
+            if (item.link) {
+                recordLedger(item.link, { id: item.id, name: item.name, sizeBytes: item.sizeBytes, kind: isMediaPlaylist(item.link) ? 'm3u8' : 'file' })
+                return item.link
+            }
+            return ''
+        }
+
+        /* ── Authenticated Direct Download (GM_download + authenticated Blob fallback — Bunkr++ parity) ── */
+        async function nativeDownload(url, filename) {
+            if (!url) return false
+            const safeName = String(filename || url.split('/').pop()?.split('?')[0] || 'gofile-download').replace(/[<>:"/\\|?*]+/g, '_')
+            const token = await getGuestToken()
+            const headers = token ? { Cookie: `accountToken=${token}` } : {}
+
+            if (typeof GM_download === 'function') {
+                const gmOk = await new Promise((resolve) => {
+                    let settled = false
+                    const done = (v) => { if (!settled) { settled = true; resolve(v) } }
+                    try {
+                        GM_download({
+                            url,
+                            name: safeName,
+                            headers,
+                            saveAs: false,
+                            onload: () => done(true),
+                            onerror: () => done(false),
+                            ontimeout: () => done(false),
+                        })
+                    } catch (_) { done(false) }
+                })
+                if (gmOk) return true
+            }
+
+            // Fallback: authenticated gmFetch blob download (zero popup blocking)
+            try {
+                const res = await utils.gmFetch(url, { headers, responseType: 'blob', timeout: 60000 })
+                const blob = res.raw && res.raw.response instanceof Blob
+                    ? res.raw.response
+                    : new Blob([await res.text()], { type: 'application/octet-stream' })
+                const objUrl = URL.createObjectURL(blob)
+                const a = $el('a', { href: objUrl, download: safeName, style: { display: 'none' } })
+                ;(document.body || document.documentElement).appendChild(a)
+                a.click()
+                a.remove()
+                setTimeout(() => URL.revokeObjectURL(objUrl), 5000)
+                return true
+            } catch (err) {
+                console.warn('[Ψ-Gofile] nativeDownload failed:', err)
+                createNotification('Gofile++', `Direct download failed for ${safeName}: ${err.message || err}`, 'error')
+                return false
+            }
         }
 
         function launchMpvProtocol(url) {
@@ -2570,6 +2708,25 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                 a.remove()
                 return true
             } catch (_) { return false }
+        }
+
+        async function streamToLocalMpv(url) {
+            if (!url) return false
+            try {
+                const res = await utils.gmFetch('http://127.0.0.1:19999', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `url=${encodeURIComponent(url)}`,
+                    timeout: 5000,
+                })
+                if (res.ok) {
+                    createNotification('Gofile++', 'Stream dispatched to local MPV bridge (127.0.0.1:19999).', 'success')
+                    return true
+                }
+            } catch (_) { /* bridge not running — fall back to mpv:// */ }
+            const ok = launchMpvProtocol(url)
+            createNotification('Gofile++', ok ? 'MPV bridge offline — dispatched via mpv:// protocol.' : 'MPV dispatch failed.', ok ? 'info' : 'error')
+            return ok
         }
 
         /* ── Visited Registry ────────────────────────────────────────────── */
@@ -2769,6 +2926,37 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                     if (getComputedStyle(row).position === 'static') row.style.position = 'relative'
                     row.appendChild($el('span', { class: 'psi-gf-visited-badge' }, '✓ VISITED'))
                 }
+                if (!row.querySelector('.psi-gf-dl-glyph') && it.link) {
+                    row.appendChild($el('button', {
+                        type: 'button',
+                        class: 'psi-gf-dl-glyph',
+                        title: `Direct Download: ${it.name}`,
+                        'aria-label': `Direct download ${it.name}`,
+                        onclick: async (e) => {
+                            e.preventDefault(); e.stopImmediatePropagation()
+                            addVisited(it.id)
+                            recordLedger(it.link, { id: it.id, name: it.name, sizeBytes: it.sizeBytes })
+                            const ok = await nativeDownload(it.link, it.name)
+                            if (ok) createNotification('Gofile++', `Direct download started: ${it.name}`, 'success')
+                        },
+                    }, '⬇'))
+                }
+                if (!row.querySelector('.psi-gf-stream-glyph')) {
+                    row.appendChild($el('button', {
+                        type: 'button',
+                        class: 'psi-gf-stream-glyph',
+                        title: `Copy m3u8 / Direct Stream URL: ${it.name}`,
+                        'aria-label': `Copy stream URL ${it.name}`,
+                        onclick: async (e) => {
+                            e.preventDefault(); e.stopImmediatePropagation()
+                            const u = await resolveStreamUrlForItem(it)
+                            if (!u) return createNotification('Gofile++', `No stream URL found for ${it.name}.`, 'warning')
+                            addVisited(it.id)
+                            const ok = await copyText(u)
+                            createNotification('Gofile++', ok ? `Copied ${isMediaPlaylist(u) ? 'm3u8' : 'direct'} URL: ${it.name}` : 'Clipboard failed.', ok ? 'success' : 'error')
+                        },
+                    }, '▶'))
+                }
                 if (!row.querySelector('.psi-gf-unmark')) {
                     row.appendChild($el('button', {
                         type: 'button',
@@ -2878,6 +3066,11 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
             .psi-gf-visited-badge { position: absolute; top: 4px; right: 36px; z-index: 9; background: rgba(10,19,26,0.92); color: #67E8F9; border: 1px solid rgba(103,232,249,0.55); padding: 1px 6px; font: 700 9.5px 'JetBrains Mono', monospace; pointer-events: none; display: none; }
             .psi-gf-unmark { position: absolute; top: 4px; right: 6px; z-index: 10; width: 22px; height: 22px; background: rgba(10,19,26,0.94); border: 1px solid #67E8F9; color: #67E8F9; font: 700 11px 'JetBrains Mono', monospace; cursor: pointer; display: none; align-items: center; justify-content: center; }
             .psi-gf-unmark:hover { background: #67E8F9; color: #000; }
+            .psi-gf-dl-glyph, .psi-gf-stream-glyph { position: absolute; bottom: 4px; z-index: 10; width: 24px; height: 24px; background: rgba(10,19,26,0.95); border: 1px solid #00E5FF; color: #00E5FF; font: 700 12px 'JetBrains Mono', monospace; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 150ms ease-in-out; }
+            .psi-gf-dl-glyph { right: 6px; }
+            .psi-gf-stream-glyph { right: 34px; border-color: #67E8F9; color: #67E8F9; }
+            .psi-gf-dl-glyph:hover { background: #00E5FF; color: #000; }
+            .psi-gf-stream-glyph:hover { background: #67E8F9; color: #000; }
             .psi-gf-visited .psi-gf-visited-badge { display: inline-block; }
             .psi-gf-visited .psi-gf-unmark { display: flex; }
             .psi-gf-visited.psi-gf-mode-dim { opacity: 0.42 !important; filter: saturate(0.45); transition: opacity 150ms ease-in-out; }
@@ -2964,6 +3157,97 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
             return _bulkSelected.size > 0 ? items.filter((i) => _bulkSelected.has(i.id)) : items.filter((i) => !isVisited(i.id))
         }
 
+        let bulkQueueState = { running: false, paused: false, stopped: false }
+        const getBulkConcurrency = () => Math.max(1, Math.min(6, parseInt(sRead(KEYS.bulkConcurrency, '2'), 10) || 2))
+        const getBulkDelayMs = () => Math.max(0, Math.min(10000, parseInt(sRead(KEYS.bulkDelayMs, '350'), 10) || 350))
+
+        async function waitWhilePaused() {
+            while (bulkQueueState.paused && !bulkQueueState.stopped) {
+                await new Promise((r) => setTimeout(r, 150))
+            }
+        }
+
+        async function processBulkQueue() {
+            if (bulkQueueState.running) {
+                bulkQueueState.stopped = true
+                bulkQueueState.paused = false
+                createNotification('Gofile++', 'Bulk direct download stopped.', 'warning')
+                return { completed: 0, stopped: true }
+            }
+            const targets = getBulkTargets().filter((i) => i.link)
+            if (!targets.length) {
+                createNotification('Gofile++', 'No downloadable items selected or unvisited.', 'warning')
+                return { completed: 0, stopped: false }
+            }
+            bulkQueueState = { running: true, paused: false, stopped: false }
+            const statusEl = document.getElementById('psi-gf-bulk-status')
+            const conc = getBulkConcurrency()
+            const delayMs = getBulkDelayMs()
+            let cursor = 0, completed = 0
+            try {
+                const worker = async () => {
+                    while (cursor < targets.length && !bulkQueueState.stopped) {
+                        await waitWhilePaused()
+                        if (bulkQueueState.stopped) break
+                        const it = targets[cursor++]
+                        const ok = await nativeDownload(it.link, it.name)
+                        if (ok) { addVisited(it.id, false); recordLedger(it.link, { id: it.id, name: it.name, sizeBytes: it.sizeBytes }); completed++ }
+                        if (statusEl) statusEl.textContent = `Downloaded ${completed}/${targets.length}${bulkQueueState.paused ? ' (PAUSED)' : ''}`
+                        if (delayMs > 0 && cursor < targets.length && !bulkQueueState.stopped) await new Promise((r) => setTimeout(r, delayMs))
+                    }
+                }
+                await Promise.all(Array.from({ length: Math.min(conc, targets.length) }, worker))
+                applyVisitedVisuals(); updateHudCounters()
+                createNotification('Gofile++', `Direct download queue complete: ${completed}/${targets.length} file(s).`, 'success')
+            } finally {
+                bulkQueueState = { running: false, paused: false, stopped: false }
+                if (statusEl) statusEl.textContent = 'Ready'
+                refreshBulkListIfOpen()
+            }
+            return { completed, stopped: false }
+        }
+
+        async function processStreamQueue() {
+            const targets = getBulkTargets()
+            if (!targets.length) {
+                createNotification('Gofile++', 'No items selected or unvisited for stream aggregation.', 'warning')
+                return { count: 0, playlists: 0 }
+            }
+            const playlists = []
+            const files = []
+            for (const it of targets) {
+                const u = await resolveStreamUrlForItem(it)
+                if (!u) continue
+                addVisited(it.id, false)
+                if (isMediaPlaylist(u)) playlists.push(u); else files.push(u)
+            }
+            applyVisitedVisuals(); updateHudCounters()
+            const all = [...new Set([...playlists, ...files])]
+            if (all.length) await copyText(all.join('\n'))
+            createNotification('Gofile++', `Aggregated ${playlists.length} m3u8 / ${files.length} CDN URL(s) and copied to clipboard.`, 'success')
+            return { count: all.length, playlists: playlists.length }
+        }
+
+        function executeDiagnosticProbe() {
+            let m3u8Count = 0, fileCount = 0
+            for (const rec of urlLedger.values()) { if (rec.kind === 'm3u8') m3u8Count++; else fileCount++ }
+            const items = collectFolderItems()
+            const report = {
+                version: SCRIPT_VERSION,
+                folderId: _lastFolderId || window.location.pathname,
+                items: items.length,
+                visited: Object.keys(getVisitedCache()).length,
+                visitedMode: currentVisitedMode,
+                sortMode: currentSortMode,
+                ledgerM3u8: m3u8Count,
+                ledgerFiles: fileCount,
+                lastStreamUrl: _lastStreamUrl || null,
+            }
+            console.log('[Ψ-Gofile] Diagnostic Probe:', report)
+            createNotification('Gofile++ Probe', `Files: ${report.items} · Visited: ${report.visited} (${report.visitedMode}) · Ledger: ${m3u8Count} m3u8 / ${fileCount} CDN`, 'info')
+            return report
+        }
+
         function toggleBulkPanel(force) {
             const panel = document.getElementById('psi-gf-bulk-panel')
             if (!panel) return
@@ -2991,7 +3275,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                 $el('button', { id: 'psi-gf-restore-btn', type: 'button', class: 'psi-gf-btn', title: 'Restore visited in folder (R)', onclick: () => restoreCurrentFolderVisited() }, '↺ Restore'),
                 $el('button', { id: 'psi-gf-load-btn', type: 'button', class: 'psi-gf-btn', title: 'Auto-load all folder pages (L)', onclick: () => autoLoadAllPages(true) }, '⬇ Load All Pages'),
                 $el('button', { id: 'psi-gf-bulk-btn', type: 'button', class: 'psi-gf-btn', title: 'Toggle Bulk Panel (B)', onclick: () => toggleBulkPanel() }, '☰ Bulk'),
-                $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Copy direct URL ledger (U)', onclick: () => copyUrlLedger() }, '📋 Ledger'),
+                $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Copy m3u8 URLs only (M)', onclick: () => copyM3u8Urls() }, '🎬 m3u8'),
+                $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Copy URL ledger: m3u8 + CDN (U)', onclick: () => copyUrlLedger() }, '📋 Ledger'),
             )
 
             const panel = $el('div', { id: 'psi-gf-bulk-panel' },
@@ -3015,22 +3300,16 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                             createNotification('Gofile++', ok ? `Copied ${targets.length} direct URL(s).` : 'Clipboard failed.', ok ? 'success' : 'error')
                         },
                     }, 'Copy Links'),
+                    $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Direct Download Queue (GM_download / Blob)', onclick: () => processBulkQueue() }, '⬇ Direct DL'),
+                    $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Pause / Resume Bulk Queue', onclick: () => { if (bulkQueueState.running) { bulkQueueState.paused = !bulkQueueState.paused; createNotification('Gofile++', bulkQueueState.paused ? 'Queue PAUSED' : 'Queue RESUMED', 'info') } } }, '⏯ Pause'),
+                    $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Aggregate m3u8 / CDN Streams', onclick: () => processStreamQueue() }, '📡 Streams'),
+                    $el('button', { type: 'button', class: 'psi-gf-btn', title: 'Copy m3u8 Playlists Only (M)', onclick: () => copyM3u8Urls() }, '🎬 Copy m3u8'),
                     $el('button', {
-                        type: 'button', class: 'psi-gf-btn',
-                        onclick: () => {
-                            const targets = getBulkTargets().filter((i) => i.link)
-                            if (!targets.length) return createNotification('Gofile++', 'No links available for selection.', 'warning')
-                            targets.forEach((i) => addVisited(i.id, false))
-                            applyVisitedVisuals(); updateHudCounters()
-                            utils.goDirectLinks(targets.map((i) => i.link))
-                        },
-                    }, 'Direct DL'),
-                    $el('button', {
-                        type: 'button', class: 'psi-gf-btn',
-                        onclick: () => {
-                            const target = getBulkTargets().find((i) => i.link)
-                            const url = (target && target.link) || _lastStreamUrl
-                            if (url) { launchMpvProtocol(url); if (target) addVisited(target.id); createNotification('Gofile++', 'Dispatched stream to MPV.', 'success') }
+                        type: 'button', class: 'psi-gf-btn', title: 'Dispatch to Local MPV Bridge / mpv:// (K)',
+                        onclick: async () => {
+                            const target = getBulkTargets()[0]
+                            const url = (target ? await resolveStreamUrlForItem(target) : '') || latestPlaylistFromLedger() || _lastStreamUrl
+                            if (url) { if (target) addVisited(target.id); await streamToLocalMpv(url) }
                             else createNotification('Gofile++', 'No stream link available.', 'warning')
                         },
                     }, '▶ MPV'),
@@ -3038,6 +3317,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                 $el('div', { id: 'psi-gf-bulk-list', class: 'psi-gf-panel-list' }),
                 $el('div', { class: 'psi-gf-panel-ftr' },
                     $el('span', { id: 'psi-gf-bulk-count', style: { color: '#94E2F5' } }, '0 selected'),
+                    $el('span', { id: 'psi-gf-bulk-status', style: { color: '#67E8F9' } }, 'Ready'),
                     $el('div', { style: { display: 'flex', gap: '6px' } },
                         $el('button', { type: 'button', class: 'psi-gf-btn', onclick: async () => { const ok = await copyText(exportVisitedRegistry()); createNotification('Gofile++', ok ? 'Visited JSON copied.' : 'Clipboard failed.', ok ? 'success' : 'error') } }, 'Export Visited'),
                         $el('button', {
@@ -3061,7 +3341,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
         }
 
         /* ── Hotkeys (__4NDR0_HOTKEY_BUS__ integrated) ───────────────────── */
-        const _GF_KEYS = ['V', 'B', 'S', 'U', 'L', 'R']
+        const _GF_KEYS = ['V', 'B', 'S', 'U', 'M', 'K', 'L', 'R']
         function bindHotkeys() {
             if (_hotkeysBound) return
             _hotkeysBound = true
@@ -3074,6 +3354,12 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                 else if (k === 'B') toggleBulkPanel()
                 else if (k === 'S') cycleSortMode()
                 else if (k === 'U') copyUrlLedger()
+                else if (k === 'M') copyM3u8Urls()
+                else if (k === 'K') {
+                    const u = latestPlaylistFromLedger() || _lastStreamUrl
+                    if (u) streamToLocalMpv(u)
+                    else createNotification('Gofile++', 'No stream captured yet — click a stream glyph first.', 'warning')
+                }
                 else if (k === 'L') autoLoadAllPages(true)
                 else if (k === 'R') restoreCurrentFolderVisited()
             }
@@ -3113,12 +3399,48 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
             updateHudCounters()
         }
 
+        function patchSpaNavigation() {
+            try {
+                const hist = window.history
+                if (!hist || hist.__4ndroGfPatched) return
+                hist.__4ndroGfPatched = true
+                for (const m of ['pushState', 'replaceState']) {
+                    if (typeof hist[m] === 'function') {
+                        const orig = hist[m].bind(hist)
+                        hist[m] = function (...args) {
+                            const r = orig(...args)
+                            setTimeout(() => { if (pageApp()?.fileManager?.mainContent?.data) syncFolderView() }, 200)
+                            return r
+                        }
+                    }
+                }
+                if (typeof window.addEventListener === 'function') {
+                    window.addEventListener('popstate', () => {
+                        setTimeout(() => { if (pageApp()?.fileManager?.mainContent?.data) syncFolderView() }, 200)
+                    })
+                }
+            } catch (_) { /* restricted history */ }
+        }
+
         function boot() {
             if (_booted) return
             _booted = true
+            armNetSniffer()
             bindHotkeys()
+            patchSpaNavigation()
             if (typeof GM_registerMenuCommand === 'function') {
+                GM_registerMenuCommand('📋 Copy URL Ledger (m3u8 + CDN)', copyUrlLedger)
+                GM_registerMenuCommand('🎬 Copy m3u8 URLs Only', copyM3u8Urls)
                 GM_registerMenuCommand('⬇ Load All Gofile Pages', () => autoLoadAllPages(true))
+                GM_registerMenuCommand('⚙ Bulk Concurrency (1-6)', () => {
+                    const v = typeof prompt === 'function' ? prompt('Gofile++ Bulk Concurrency (1-6):', String(getBulkConcurrency())) : null
+                    if (v !== null) sWrite(KEYS.bulkConcurrency, String(Math.max(1, Math.min(6, parseInt(v, 10) || 2))))
+                })
+                GM_registerMenuCommand('⏱ Bulk Inter-Item Delay (ms)', () => {
+                    const v = typeof prompt === 'function' ? prompt('Gofile++ Inter-Item Delay (ms):', String(getBulkDelayMs())) : null
+                    if (v !== null) sWrite(KEYS.bulkDelayMs, String(Math.max(0, Math.min(10000, parseInt(v, 10) || 350))))
+                })
+                GM_registerMenuCommand('🔬 Diagnostic Probe', executeDiagnosticProbe)
                 GM_registerMenuCommand('↺ Restore Visited in Current Folder', () => restoreCurrentFolderVisited())
                 GM_registerMenuCommand('🗑 Clear ALL Gofile Visited History', () => {
                     _visitedCache = {}
@@ -3135,6 +3457,9 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                         version: SCRIPT_VERSION,
                         parseSizeToBytes,
                         formatBytes,
+                        isMediaPlaylist,
+                        sniffResponseBodyText,
+                        latestPlaylistFromLedger,
                         collectFolderItems,
                         sortDirectoryItems,
                         autoLoadAllPages,
@@ -3148,6 +3473,14 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gofile++.user v3.0.0 —
                         importVisitedRegistry,
                         recordLedger,
                         copyUrlLedger,
+                        copyM3u8Urls,
+                        resolveStreamUrlForItem,
+                        nativeDownload,
+                        launchMpvProtocol,
+                        streamToLocalMpv,
+                        processBulkQueue,
+                        processStreamQueue,
+                        executeDiagnosticProbe,
                         syncFolderView,
                     }),
                     configurable: true,
