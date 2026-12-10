@@ -418,12 +418,12 @@
   {
    "file": "4ndr0tools - ChatGPT++.user.js",
    "name": "4ndr0tools - ChatGPT++",
-   "version": "1.10.0",
+   "version": "1.11.0",
    "description": "Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.",
    "family": "sovereign platforms",
-   "sha256": "845531d70eb4637f220c8230e2e63c3f4f80e31149087f609a0dcfdd297534eb",
-   "lines": 2454,
-   "bytes": 115975,
+   "sha256": "80fa31bf13d54f39a8847535779678ffc2b40a77927c709abc74faff5ffa7e63",
+   "lines": 2617,
+   "bytes": 124292,
    "matches": [
     "https://chatgpt.com/*"
    ],
@@ -1693,5 +1693,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "673ebdf30d5fc22171f8157a0350740d1a0e3cf4c40d658971f3200b2b6d4f1f"
+ "digest": "86aab360c21e15fb6b3553905888c8e93fb197b7bf958de13bc5ba7593780079"
 }

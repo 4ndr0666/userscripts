@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * tests/chatgpt-plus.test.mjs — Isolated Unit & E2E Integration Suite for 4ndr0tools - ChatGPT++ (v1.10.0)
+ * tests/chatgpt-plus.test.mjs — Isolated Unit & E2E Integration Suite for 4ndr0tools - ChatGPT++ (v1.11.0)
  * Validates 2026 ChatGPT DOM selectors (__composer-pill, menuitemradio, data-composer-input,
  * data-message-model-slug, React Fiber recommit), GPT-5.6 protocol lock (/backend-api/f/conversation,
  * /backend-api/conversation/init, /backend-api/models, /backend-api/settings/user_last_used_model_config),
@@ -66,7 +66,14 @@ function makeEl(tag, attrs = {}, text = "") {
       if (target === this) return true;
       return children.some((c) => c && typeof c.contains === "function" && c.contains(target));
     },
-    closest() { return null; },
+    closest(sel) {
+      let cur = this.parentElement;
+      while (cur) {
+        if (sel === 'form' && cur.tagName === 'FORM') return cur;
+        cur = cur.parentElement;
+      }
+      return null;
+    },
     focus() {},
     click() { this._clicked += 1; },
     addEventListener(ev, fn) {
@@ -90,7 +97,11 @@ function makeEl(tag, attrs = {}, text = "") {
       return {
         innerHTML: "",
         querySelector: (sel) => mkShadowEl(sel),
-        querySelectorAll: () => [],
+        querySelectorAll(sel) {
+      if (sel === 'button') return children.filter((c) => c.tagName === 'BUTTON');
+      if (sel.includes('button[type="submit"]')) return children.filter((c) => c.tagName === 'BUTTON' && (c.type === 'submit' || c.getAttribute('type') === 'submit'));
+      return [];
+    },
         addEventListener: () => {},
       };
     },
@@ -100,12 +111,16 @@ function makeEl(tag, attrs = {}, text = "") {
       }
       return null;
     },
-    querySelectorAll: () => [],
+    querySelectorAll(sel) {
+      if (sel === 'button') return children.filter((c) => c.tagName === 'BUTTON');
+      if (sel.includes('button[type="submit"]')) return children.filter((c) => c.tagName === 'BUTTON' && (c.type === 'submit' || c.getAttribute('type') === 'submit'));
+      return [];
+    },
   };
   return el;
 }
 
-function createHarness({ initialStorage = {}, domRegistry = {}, mockFetchImpl = null } = {}) {
+function createHarness({ initialStorage = {}, domRegistry = {}, mockFetchImpl = null, realTimers = false } = {}) {
   const storage = new Map(Object.entries(initialStorage));
   const localStorage = {
     getItem: (k) => (storage.has(k) ? storage.get(k) : null),
@@ -168,15 +183,18 @@ function createHarness({ initialStorage = {}, domRegistry = {}, mockFetchImpl = 
     document: doc,
     localStorage,
     URL,
+    Request,
     Response,
     Headers,
+    TextDecoder,
+    ReadableStream,
     Option: MockOption,
     MutationObserver: MockMutationObserver,
     CSS: { escape: (s) => String(s) },
     Event: class Event { constructor(type, opts) { this.type = type; Object.assign(this, opts); } },
     InputEvent: class InputEvent { constructor(type, opts) { this.type = type; Object.assign(this, opts); } },
-    setTimeout: (fn, ms) => { const id = timeouts.length + 1; timeouts.push({ id, fn, ms }); return id; },
-    clearTimeout: () => {},
+    setTimeout: (fn, ms) => { if (realTimers) return globalThis.setTimeout(fn, Math.min(ms || 0, 10)); const id = timeouts.length + 1; timeouts.push({ id, fn, ms }); return id; },
+    clearTimeout: (id) => { if (realTimers) globalThis.clearTimeout(id); },
     setInterval: (fn, ms) => { const id = intervals.length + 1; intervals.push({ id, fn, ms }); return id; },
     clearInterval: (id) => { clearedIntervals.push(id); },
     addEventListener: (ev, fn) => { winListeners[ev] = fn; },
@@ -213,11 +231,11 @@ function test(name, fn) {
   );
 }
 
-console.log("── tests/chatgpt-plus.test.mjs (v1.10.0) ──────────────────────────");
+console.log("── tests/chatgpt-plus.test.mjs (v1.11.0) ──────────────────────────");
 
 await test("1. Isolated pure helpers (IDs, escaping, reset ISO, assetExt, effort normalization)", () => {
   const { api } = createHarness();
-  assert.equal(api.VERSION, "1.10.0");
+  assert.equal(api.VERSION, "1.11.0");
   assert.equal(api.projectIdOf("/g/g-p-6af8b01abd548191a09277a2c3a6f0bc-images/c/11111111-2222-3333-4444-555555555555"), "g-p-6af8b01abd548191a09277a2c3a6f0bc-images");
   assert.equal(api.baseProjectIdOf("g-p-6af8b01abd548191a09277a2c3a6f0bc-images"), "g-p-6af8b01abd548191a09277a2c3a6f0bc");
   assert.equal(api.convIdOf("/c/11111111-2222-3333-4444-555555555555"), "11111111-2222-3333-4444-555555555555");
@@ -490,8 +508,221 @@ await test("7. Held attachments, clarification detection, thread traversal, and 
   assert.ok(clearedIntervals.length >= 1);
 });
 
+
+await test("8. Fiber recommit re-locks after React revert (no stale-cache lie) and throttles honestly on stuck no-op", () => {
+  const editor = makeEl("div", { contenteditable: "true", role: "textbox" });
+  const calls = [];
+  const fiberProps = {
+    conversationId: "local-chatgpt:revert-test",
+    selectedModel: { slug: "gpt-6", thinkingEffort: "medium" },
+    onModelChange(next) {
+      calls.push(next);
+      this.selectedModel = next;
+    },
+  };
+  editor.__reactFiber$rev = { memoizedProps: {}, return: { memoizedProps: fiberProps, return: null } };
+  const { api } = createHarness({ domRegistry: { "[data-composer-input]": [editor] } });
+
+  const r1 = api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high");
+  assert.equal(r1.ok, true);
+  assert.equal(r1.via, "fiber-recommit");
+  assert.equal(calls.length, 1);
+
+  // Confirm matched state clears attempt counter
+  const r2 = api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high");
+  assert.equal(r2.via, "fiber-already-matched");
+
+  // Simulate ChatGPT server sync reverting React state back to gpt-6
+  fiberProps.selectedModel = { slug: "gpt-6", thinkingEffort: "medium" };
+  const r3 = api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high");
+  assert.equal(r3.ok, true);
+  assert.equal(r3.via, "fiber-recommit");
+  assert.equal(calls.length, 2);
+  assert.equal(fiberProps.selectedModel.slug, "gpt-5-6-thinking");
+  assert.equal(api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high").via, "fiber-already-matched");
+
+  // Simulate broken/no-op onModelChange: must throttle after 3 attempts with ok:false (never lie ok:true)
+  fiberProps.selectedModel = { slug: "gpt-6", thinkingEffort: "medium" };
+  fiberProps.onModelChange = () => {};
+  assert.equal(api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high").via, "fiber-recommit");
+  assert.equal(api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high").via, "fiber-recommit");
+  assert.equal(api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high").via, "fiber-recommit");
+  const throttled = api.recommitComposerModelViaFiber("gpt-5-6-thinking", "high");
+  assert.equal(throttled.ok, false);
+  assert.equal(throttled.via, "fiber-throttled");
+});
+
+await test("9. patchedFetch rewrites Request-object POSTs and server-side PATCH user_last_used_model_config query", async () => {
+  const seen = [];
+  const { sandbox } = createHarness({
+    initialStorage: {
+      "bulkimg:settings": JSON.stringify({ modelSwitchMode: "pin-5.6", effort: "High" }),
+    },
+    mockFetchImpl: async (input, init) => {
+      const url = typeof input === "string" ? input : input.url;
+      const body = init && typeof init.body === "string" ? JSON.parse(init.body) : null;
+      seen.push({ url, method: (init && init.method) || (input && input.method) || "GET", body });
+      return new Response(JSON.stringify({ ok: true, model: body?.model || null }), { status: 200, headers: { "content-type": "application/json" } });
+    },
+  });
+
+  // A. Request object without init must still have body rewritten to gpt-5-6-thinking
+  const req = new Request("https://chatgpt.com/backend-api/f/conversation", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ model: "gpt-6", thinking_effort: "medium", messages: [] }),
+  });
+  const res = await sandbox.fetch(req);
+  const data = await res.json();
+  assert.equal(data.model, "gpt-5-6-thinking");
+  assert.equal(seen[0].body.requested_default_model, "gpt-6");
+  assert.equal(seen[0].body.one_off_model_override, true);
+  assert.equal(seen[0].body.thinking_effort, "high");
+
+  // B. PATCH user_last_used_model_config rewrites server-bound model_slug & thinking_effort
+  await sandbox.fetch("/backend-api/settings/user_last_used_model_config?model_slug=gpt-6&thinking_effort=medium", { method: "PATCH" });
+  const patchCall = seen[seen.length - 1];
+  assert.ok(patchCall.url.includes("model_slug=gpt-5-6-thinking"), `expected rewritten model_slug, got ${patchCall.url}`);
+  assert.ok(patchCall.url.includes("thinking_effort=high"), `expected rewritten thinking_effort, got ${patchCall.url}`);
+});
+
+await test("10. Passive SSE text/event-stream observer tracks active stream, [DONE], convId, and inline rate limits", async () => {
+  const convUuid = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee";
+  const sseChunks = [
+    `data: {"conversation_id":"${convUuid}","v":"delta1"}\n\n`,
+    `data: {"error":{"type":"rate_limit","model_slug":"gpt-5-6-thinking","message":"Image rate limit reached"}}\n\n`,
+    `data: [DONE]\n\n`,
+  ];
+  const { sandbox, api } = createHarness({
+    mockFetchImpl: async () => {
+      const encoder = new TextEncoder();
+      const stream = new ReadableStream({
+        start(controller) {
+          for (const c of sseChunks) controller.enqueue(encoder.encode(c));
+          controller.close();
+        },
+      });
+      return new Response(stream, { status: 200, headers: { "content-type": "text/event-stream" } });
+    },
+  });
+
+  const res = await sandbox.fetch("/backend-api/f/conversation", {
+    method: "POST",
+    body: JSON.stringify({ model: "gpt-5-6-thinking", messages: [] }),
+  });
+  // Caller can still read its own untouched stream
+  const callerText = await res.text();
+  assert.ok(callerText.includes("[DONE]"));
+  // Wait a microtask tick for passive observer to finish
+  await new Promise((r) => setTimeout(r, 20));
+  assert.equal(api.isStreamActive(), false);
+  assert.equal(api.getLastSseConvId(), convUuid);
+  assert.equal(api.getState().limits.imagesLeft, 0);
+  assert.ok(api.getState().limits.lockedModels.some((m) => m.slug === "gpt-5-6-thinking"));
+});
+
+await test("11. findComposerSendButton localized submit fallback, dismissRateLimitModal, and sendPrompt instant cancel", async () => {
+  const form = makeEl("form");
+  const editor = makeEl("div", { contenteditable: "true", role: "textbox" });
+  const submitBtn = makeEl("button", { type: "submit" }, "送信");
+  form.appendChild(editor);
+  form.appendChild(submitBtn);
+
+  const rlDialog = makeEl("div", { role: "dialog" }, "Too many requests in 1 hour. Try again later.");
+  const gotItBtn = makeEl("button", {}, "Got it");
+  rlDialog.appendChild(gotItBtn);
+
+  const otherDialog = makeEl("div", { role: "dialog" }, "Settings");
+  const closeBtn = makeEl("button", {}, "Close");
+  otherDialog.appendChild(closeBtn);
+
+  const { api } = createHarness({
+    domRegistry: {
+      "[data-composer-input]": [editor],
+      '[role="dialog"]': [otherDialog, rlDialog],
+    },
+  });
+
+  assert.equal(api.findComposerSendButton(), submitBtn);
+  assert.equal(api.dismissRateLimitModal(), true);
+  assert.equal(gotItBtn._clicked, 1);
+  assert.equal(closeBtn._clicked, 0);
+
+  // sendPrompt respects immediate cancellation without hanging
+  const t0 = Date.now();
+  const res = await api.sendPrompt("test prompt", () => true, true, true);
+  assert.equal(res, null);
+  assert.ok(Date.now() - t0 < 1000);
+});
+
+await test("12. api() retries once on 401 token rotation and backs off on transient 503 GETs (never POST)", async () => {
+  let sessionCount = 0;
+  let get401Calls = 0;
+  let get503Calls = 0;
+  let post503Calls = 0;
+  const { api } = createHarness({
+    realTimers: true,
+    mockFetchImpl: async (url, init) => {
+      if (String(url).includes("/api/auth/session")) {
+        sessionCount += 1;
+        return new Response(JSON.stringify({ accessToken: `tok_${sessionCount}` }), { status: 200 });
+      }
+      if (String(url).includes("/backend-api/test-401")) {
+        get401Calls += 1;
+        if (get401Calls === 1) return new Response("Unauthorized", { status: 401 });
+        return new Response(JSON.stringify({ ok: true, auth: init.headers.Authorization }), { status: 200 });
+      }
+      if (String(url).includes("/backend-api/test-503-get")) {
+        get503Calls += 1;
+        if (get503Calls < 2) return new Response("Unavailable", { status: 503 });
+        return new Response(JSON.stringify({ recovered: true }), { status: 200 });
+      }
+      if (String(url).includes("/backend-api/test-503-post")) {
+        post503Calls += 1;
+        return new Response("Unavailable", { status: 503 });
+      }
+      return new Response("{}", { status: 200 });
+    },
+  });
+
+  const r401 = await api.api("/backend-api/test-401");
+  assert.equal(r401.ok, true);
+  assert.equal(r401.auth, "Bearer tok_2");
+  assert.equal(get401Calls, 2);
+
+  const r503 = await api.api("/backend-api/test-503-get");
+  assert.equal(r503.recovered, true);
+  assert.equal(get503Calls, 2);
+
+  let postFailed = false;
+  try {
+    await api.api("/backend-api/test-503-post", { method: "POST", body: "{}" });
+  } catch {
+    postFailed = true;
+  }
+  assert.equal(postFailed, true);
+  assert.equal(post503Calls, 1);
+});
+
+await test("13. extractPointerIdsFromMessage handles sediment://, query params, estuary/content?id=, and image_gen_async", () => {
+  const { api } = createHarness();
+  const msg = {
+    content: {
+      parts: [
+        { content_type: "image_asset_pointer", asset_pointer: "sediment://file_abc123?sig=xyz" },
+        { image_url: { url: "https://chatgpt.com/backend-api/estuary/content?id=file_est456&ts=1" } },
+      ],
+    },
+    metadata: {
+      image_gen_async: { file_id: "file-service://file_async789" },
+    },
+  };
+  const ids = api.extractPointerIdsFromMessage(msg);
+  assert.deepEqual([...ids], ["file_abc123", "file_est456", "file_async789"]);
+});
+
 if (process.exitCode && process.exitCode !== 0) {
   console.error("CHATGPT++ TEST SUITE: FAILED");
   process.exit(1);
 }
-console.log(`CHATGPT++ TEST SUITE: PASS (${passed}/7 suites)`);
+console.log(`CHATGPT++ TEST SUITE: PASS (${passed}/13 suites)`);

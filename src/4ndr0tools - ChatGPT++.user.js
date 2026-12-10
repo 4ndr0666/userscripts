@@ -2,7 +2,7 @@
 // @name         4ndr0tools - ChatGPT++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author       4ndr0666
-// @version      1.10.0
+// @version      1.11.0
 // @description  Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.
 // @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%20128%20128%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ChatGPT++.user.js
@@ -26,7 +26,7 @@
   pageWin.__bulkimgLoaded = true;
 
   const TAG = '[BulkImg]';
-  const VERSION = '1.10.0';
+  const VERSION = '1.11.0';
   const STORE_KEY = 'bulkimg:settings';
   const HELD_ATTACH_KEY = 'bulkimg:held-attachments';
   const HELD_FILES_KEY = 'bulkimg:held-files';
@@ -40,7 +40,7 @@
   // ---------- small helpers ----------
   const SEL = {
     editor: '[data-composer-input] [contenteditable="true"][role="textbox"], div.ProseMirror[contenteditable="true"], #prompt-textarea, textarea[data-id="root"]',
-    send: 'button[data-testid="send-button"], button[aria-label="Send prompt"], button[aria-label="Send"], button[aria-label^="Send"]',
+    send: 'button[data-testid="send-button"], button[aria-label="Send prompt"], button[aria-label="Send"], button[aria-label^="Send"], form button[type="submit"]',
     stop: 'button[data-testid="stop-button"], button[aria-label="Stop streaming"], button[aria-label="Stop generating"], button[aria-label="Stop"], button[aria-label^="Stop"]',
     fileInput: 'form input[type="file"], main input[type="file"], input[type="file"][accept*="image"], input[type="file"]',
     uploading: 'form [role="progressbar"], form [data-testid*="upload"], main [role="progressbar"]',
@@ -64,6 +64,39 @@
   };
   // ChatGPT leaves a hidden Stop button in the DOM after a reply ends, so only a visible one means "generating".
   const generating = () => $$(SEL.stop).some(visible);
+
+  // Passive SSE stream tracker for POST /backend-api/f/conversation text/event-stream responses.
+  let activeSseStreams = 0;
+  let lastSseConv = { id: null, at: 0 };
+  const isStreamActive = () => activeSseStreams > 0;
+  const getLastSseConvId = () => lastSseConv.id;
+  const getRecentSseConvId = (sinceMs) => (lastSseConv.id && lastSseConv.at >= sinceMs ? lastSseConv.id : null);
+
+  function findComposerSendButton() {
+    const primary = $$(SEL.send).find((b) => visible(b) && !b.disabled);
+    if (primary) return primary;
+    const ed = $(SEL.editor);
+    const form = ed && typeof ed.closest === 'function' ? ed.closest('form') : null;
+    if (form && typeof form.querySelectorAll === 'function') {
+      const formBtn = [...form.querySelectorAll('button[type="submit"], button[data-testid="send-button"]')].find((b) => visible(b) && !b.disabled);
+      if (formBtn) return formBtn;
+    }
+    return null;
+  }
+
+  function dismissRateLimitModal() {
+    const dialogs = $$('[role="dialog"], [role="alertdialog"]').filter(visible);
+    for (const dlg of dialogs) {
+      const txt = String(dlg.textContent || '');
+      if (!/too many requests|rate limit|usage cap|try again later/i.test(txt)) continue;
+      const btns = typeof dlg.querySelectorAll === 'function' ? [...dlg.querySelectorAll('button')] : [];
+      const okBtn = btns.find((b) => visible(b) && /^(?:got it|ok|dismiss|close|continue)$/i.test(String(b.textContent || '').trim()));
+      if (okBtn) {
+        try { okBtn.click(); return true; } catch {}
+      }
+    }
+    return false;
+  }
   // ChatGPT project URLs include an optional slug suffix after the 32-hex ID
   // (e.g. /g/g-p-6af8b01abd548191a09277a2c3a6f0bc-images/c/...). Preserve the full
   // segment while also providing baseProjectIdOf() for prefix matching against sidebar links.
@@ -265,7 +298,9 @@
     return synced;
   }
 
-  const committedFiberConvs = new Set();
+  const fiberCommitAttempts = new Map();
+  const FIBER_MAX_ATTEMPTS = 3;
+  const FIBER_COOLDOWN_MS = 5000;
   function recommitComposerModelViaFiber(targetSlug, targetEffort = null) {
     if (!targetSlug) return { ok: false, via: 'none', slug: null };
     const editors = $$(SEL.editor).filter((el) => {
@@ -276,6 +311,7 @@
     const active = editors.find((el) => el === document.activeElement || (typeof el.contains === 'function' && el.contains(document.activeElement)));
     const ordered = active ? [active, ...editors.filter((e) => e !== active)] : editors;
     const effortSlug = normalizeEffortValue(targetEffort);
+    const now = Date.now();
     for (const editor of ordered) {
       let el = editor;
       let fiber = null;
@@ -292,13 +328,19 @@
             const alreadyMatched = p.selectedModel.slug === targetSlug &&
               (!effortSlug || (p.selectedModel.thinkingEffort || p.selectedModel.thinking_effort) === effortSlug);
             if (alreadyMatched) {
-              committedFiberConvs.add(convKey);
+              fiberCommitAttempts.delete(convKey);
               return { ok: true, via: 'fiber-already-matched', slug: targetSlug };
             }
-            if (committedFiberConvs.has(convKey)) {
-              return { ok: true, via: 'fiber-cached', slug: targetSlug };
+            const prev = fiberCommitAttempts.get(convKey);
+            if (prev && now - prev.lastAt < FIBER_COOLDOWN_MS && prev.count >= FIBER_MAX_ATTEMPTS) {
+              return { ok: false, via: 'fiber-throttled', slug: targetSlug };
             }
-            committedFiberConvs.add(convKey);
+            const nextCount = (prev && now - prev.lastAt < FIBER_COOLDOWN_MS) ? prev.count + 1 : 1;
+            if (fiberCommitAttempts.size >= 100 && !fiberCommitAttempts.has(convKey)) {
+              const oldestKey = fiberCommitAttempts.keys().next().value;
+              if (oldestKey !== undefined) fiberCommitAttempts.delete(oldestKey);
+            }
+            fiberCommitAttempts.set(convKey, { count: nextCount, lastAt: now });
             try {
               const nextModel = {
                 ...p.selectedModel,
@@ -826,7 +868,20 @@
         ...(opts.body ? { 'Content-Type': 'application/json' } : {}),
       },
     });
-    if (r.status === 401) tok.t = null;
+    if (r.status === 401) {
+      tok.t = null;
+      if (!opts._retriedAuth) {
+        return api(path, { ...opts, _retriedAuth: true });
+      }
+    }
+    const isIdempotentGet = !opts.method || String(opts.method).toUpperCase() === 'GET';
+    const retryCount = opts._retryCount || 0;
+    if (!r.ok && isIdempotentGet && (r.status === 502 || r.status === 503 || r.status === 504) && retryCount < 2) {
+      const ra = r.headers && typeof r.headers.get === 'function' ? parseInt(r.headers.get('retry-after') || '', 10) : NaN;
+      const delayMs = Number.isFinite(ra) && ra > 0 ? Math.min(2000, ra * 1000) : 350 * (retryCount + 1);
+      await sleep(delayMs);
+      return api(path, { ...opts, _retryCount: retryCount + 1 });
+    }
     if (!r.ok) throw new Error(`${path.split('?')[0]} → ${r.status}`);
     return r.json();
   }
@@ -1237,8 +1292,54 @@
     return rewriteBodyDetailed(b).mutated;
   }
 
+  async function observeConversationStream(clonedRes) {
+    if (!clonedRes || !clonedRes.body || typeof clonedRes.body.getReader !== 'function') return;
+    activeSseStreams += 1;
+    let reader = null;
+    try {
+      reader = clonedRes.body.getReader();
+      const decoder = typeof TextDecoder === 'function' ? new TextDecoder() : null;
+      let buf = '';
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        const chunk = typeof value === 'string'
+          ? value
+          : (decoder ? decoder.decode(value, { stream: true }) : String(value || ''));
+        buf += chunk;
+        let nl;
+        while ((nl = buf.indexOf('\n')) !== -1) {
+          const line = buf.slice(0, nl).trim();
+          buf = buf.slice(nl + 1);
+          if (!line.startsWith('data:')) continue;
+          const payload = line.slice(5).trim();
+          if (!payload) continue;
+          if (payload === '[DONE]') return;
+          if (payload[0] !== '{') continue;
+          try {
+            const frame = JSON.parse(payload);
+            const cid = frame.conversation_id || frame.v?.conversation_id || frame.message?.conversation_id;
+            if (typeof cid === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(cid)) {
+              lastSseConv = { id: cid, at: Date.now() };
+            }
+            if (frame.error || /rate_limit|usage_cap|limit_reached|too many/i.test(String(frame.type || frame.code || frame.detail?.type || ''))) {
+              applyRateLimitErrorToLimits(frame.error && typeof frame.error === 'object' ? frame.error : frame, 429);
+            }
+          } catch {}
+        }
+      }
+    } catch {} finally {
+      activeSseStreams = Math.max(0, activeSseStreams - 1);
+      if (reader && typeof reader.releaseLock === 'function') {
+        try { reader.releaseLock(); } catch {}
+      }
+    }
+  }
+
   const patchedFetch = async function (input, init) {
     harvestHeadersFromInit(init || (typeof input === 'object' ? input : null));
+    const isRequestObj = typeof input === 'object' && input !== null && typeof input.url === 'string' && typeof input.clone === 'function';
+    const originalInput = input;
     const originalInit = init;
     let rewriteInfo = { mutated: false, mutatedModel: false, mutatedAttachments: false, targetSlug: null };
     let path = '';
@@ -1253,29 +1354,58 @@
       const activeOverride = override || permanentOverride;
       const isPin56 = !!(activeOverride && activeOverride.pinnedSlug && PINNED_56_RE.test(String(activeOverride.pinnedSlug)));
 
-      // 1. Keep local picker state synced when ChatGPT attempts PATCH user_last_used_model_config
+      // Extract JSON body text from either init.body or a Request object so Request-based fetches cannot bypass rewriting
+      let rawBodyText = (init && typeof init.body === 'string') ? init.body : null;
+      if (rawBodyText === null && isRequestObj && method === 'POST' && (path.startsWith('/backend-api/f/conversation') || path === '/backend-api/conversation' || path === '/backend-api/conversation/init')) {
+        try { rawBodyText = await input.clone().text(); } catch {}
+      }
+
+      // 1. Keep both local picker state AND server-side PATCH user_last_used_model_config locked to 5.6
       if (method === 'PATCH' && path === '/backend-api/settings/user_last_used_model_config' && isPin56) {
-        syncChatGPTLocalModelState(activeOverride.pinnedSlug, activeOverride.effortSlug || activeOverride.effort || parsedUrl.searchParams.get('thinking_effort'));
+        const effTarget = activeOverride.effortSlug || normalizeEffortValue(activeOverride.effort) || parsedUrl.searchParams.get('thinking_effort');
+        syncChatGPTLocalModelState(activeOverride.pinnedSlug, effTarget);
+        if (parsedUrl.searchParams.has('model_slug') && parsedUrl.searchParams.get('model_slug') !== activeOverride.pinnedSlug) {
+          parsedUrl.searchParams.set('model_slug', activeOverride.pinnedSlug);
+          if (effTarget && parsedUrl.searchParams.has('thinking_effort')) {
+            parsedUrl.searchParams.set('thinking_effort', effTarget);
+          }
+          const rewrittenUrl = typeof input === 'string' && input.startsWith('/')
+            ? `${parsedUrl.pathname}${parsedUrl.search}${parsedUrl.hash}`
+            : parsedUrl.toString();
+          input = isRequestObj && typeof Request === 'function' ? new Request(rewrittenUrl, input) : rewrittenUrl;
+        }
       }
 
       // 2. Ask /backend-api/conversation/init to initialize with the locked 5.6 model
-      if (method === 'POST' && path === '/backend-api/conversation/init' && isPin56 && init && typeof init.body === 'string') {
+      if (method === 'POST' && path === '/backend-api/conversation/init' && isPin56 && typeof rawBodyText === 'string' && rawBodyText) {
         try {
-          const initBody = JSON.parse(init.body);
+          const initBody = JSON.parse(rawBodyText);
           if (initBody && typeof initBody === 'object') {
             initBody.requested_default_model = activeOverride.pinnedSlug;
-            init = { ...init, body: JSON.stringify(initBody) };
+            const nextBody = JSON.stringify(initBody);
+            if (isRequestObj && (!init || init.body === undefined)) {
+              init = { ...(init || {}), method, headers: (init && init.headers) || input.headers, body: nextBody };
+              input = parsedUrl.toString();
+            } else {
+              init = { ...init, body: nextBody };
+            }
           }
         } catch {}
       }
 
       // 3. Rewrite outgoing conversation payload (model lock + held images)
-      if (init && typeof init.body === 'string' && method === 'POST') {
+      if (typeof rawBodyText === 'string' && rawBodyText && method === 'POST') {
         if (path.startsWith('/backend-api/f/conversation') || path === '/backend-api/conversation') {
-          const b = JSON.parse(init.body);
+          const b = JSON.parse(rawBodyText);
           rewriteInfo = rewriteBodyDetailed(b);
           if (rewriteInfo.mutated) {
-            init = { ...init, body: JSON.stringify(b) };
+            const nextBody = JSON.stringify(b);
+            if (isRequestObj && (!init || init.body === undefined)) {
+              init = { ...(init || {}), method, headers: (init && init.headers) || input.headers, body: nextBody };
+              input = parsedUrl.toString();
+            } else {
+              init = { ...init, body: nextBody };
+            }
             console.log(TAG, 'request rewritten →', b.model, b.thinking_effort || '', `held_imgs=${heldAttachments.pointers.length}`);
           }
         }
@@ -1324,6 +1454,13 @@
             });
           }
         } catch {}
+      } else if (res && res.ok && method === 'POST' && (path.startsWith('/backend-api/f/conversation') || path === '/backend-api/conversation')) {
+        try {
+          const ct = res.headers && typeof res.headers.get === 'function' ? String(res.headers.get('content-type') || '') : '';
+          if (ct.includes('text/event-stream') && typeof res.clone === 'function') {
+            observeConversationStream(res.clone());
+          }
+        } catch {}
       } else if (res && !res.ok && res.status === 429 && (path.startsWith('/backend-api/f/conversation') || path === '/backend-api/conversation')) {
         try {
           if (typeof res.clone === 'function') {
@@ -1362,13 +1499,13 @@
             return await pageFetch(input, { ...originalInit, body: JSON.stringify(baseBody) });
           } catch {}
         }
-        return await pageFetch(input, originalInit);
+        return await pageFetch(originalInput, originalInit);
       }
       return res;
     } catch (fetchErr) {
       if (rewriteInfo.mutatedAttachments && !rewriteInfo.mutatedModel) {
         console.warn(TAG, 'masked fetch exception on rewritten POST; retrying statelessly', fetchErr);
-        return await pageFetch(input, originalInit);
+        return await pageFetch(originalInput, originalInit);
       }
       throw fetchErr;
     }
@@ -1409,22 +1546,26 @@
   }
 
   async function sendPrompt(text, isCancelled, waitForFinish, skipHeldAttach = false) {
-    if (!(await waitFor(() => isCancelled() || ($(SEL.editor) && !generating()), 60_000))) throw new Error('composer never became ready');
+    dismissRateLimitModal();
+    if (!(await waitFor(() => isCancelled() || ($(SEL.editor) && !generating() && !isStreamActive()), 60_000))) throw new Error('composer never became ready');
     if (isCancelled()) return null;
     if (!skipHeldAttach && holdEnabled && heldFiles.length > 0) {
       await attachHeldImagesToComposer(isCancelled);
       if (isCancelled()) return null;
     }
     setPrompt(text);
-    const send = await waitFor(() => isCancelled() || $$(SEL.send).find((b) => visible(b) && !b.disabled), 10_000);
+    const send = await waitFor(() => isCancelled() || findComposerSendButton(), 10_000);
     if (isCancelled()) return null;
     if (!send) throw new Error('send button not available');
+    const clickAt = Date.now();
     send.click();
-    await waitFor(generating, 15_000);
-    if (!(await waitFor(() => convIdOf(location.pathname), 30_000))) throw new Error('chat was not created');
-    const convId = convIdOf(location.pathname);
+    await waitFor(() => isCancelled() || generating() || isStreamActive() || dismissRateLimitModal(), 15_000);
+    if (isCancelled()) return null;
+    const convId = await waitFor(() => isCancelled() || convIdOf(location.pathname) || getRecentSseConvId(clickAt), 30_000);
+    if (isCancelled()) return null;
+    if (!convId || typeof convId !== 'string') throw new Error('chat was not created');
     if (waitForFinish) {
-      if (!(await waitFor(() => isCancelled() || !generating(), 10 * 60_000, 1000))) throw new Error('timed out waiting for response');
+      if (!(await waitFor(() => isCancelled() || (!generating() && !isStreamActive()), 10 * 60_000, 1000))) throw new Error('timed out waiting for response');
     } else {
       await sleep(500);
     }
@@ -1514,11 +1655,23 @@
   function extractPointerIdsFromMessage(m) {
     if (!m) return [];
     const out = [];
+    const pushId = (raw) => {
+      if (!raw) return;
+      const cleaned = String(raw).replace(/^[a-z-]+:\/\//i, '').replace(/[?#].*$/, '').trim();
+      if (cleaned) out.push(cleaned);
+    };
+    const pushEstuaryUrl = (u) => {
+      if (typeof u !== 'string') return;
+      const match = u.match(/estuary\/content\?[^#]*\bid=([^&#]+)/i);
+      if (match && match[1]) pushId(decodeURIComponent(match[1]));
+    };
     const collectPart = (p) => {
       if (!p || typeof p !== 'object') return;
       if (p.content_type === 'image_asset_pointer' && p.asset_pointer) {
-        out.push(String(p.asset_pointer).replace(/^[a-z-]+:\/\//i, ''));
+        pushId(p.asset_pointer);
       }
+      if (p.image_url && typeof p.image_url.url === 'string') pushEstuaryUrl(p.image_url.url);
+      if (typeof p.url === 'string') pushEstuaryUrl(p.url);
       if (Array.isArray(p.parts)) {
         for (const sub of p.parts) collectPart(sub);
       }
@@ -1526,8 +1679,11 @@
     for (const p of m.content?.parts || []) collectPart(p);
     for (const att of m.metadata?.attachments || []) {
       if (att?.id && (att.mime_type || att.mimeType || '').startsWith('image/')) {
-        out.push(String(att.id).replace(/^[a-z-]+:\/\//i, ''));
+        pushId(att.id);
       }
+    }
+    if (m.metadata?.image_gen_async?.file_id) {
+      pushId(m.metadata.image_gen_async.file_id);
     }
     return [...new Set(out.filter(Boolean))];
   }
@@ -2425,6 +2581,13 @@
         clearHeldImages,
         extractPointerIdsFromMessage,
         thread,
+        api,
+        findComposerSendButton,
+        dismissRateLimitModal,
+        observeConversationStream,
+        isStreamActive,
+        getLastSseConvId,
+        sendPrompt,
         getState: () => ({
           versions,
           limits,
