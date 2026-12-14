@@ -160,11 +160,12 @@ async function main() {
     const fsT = runNodeScript("tests/filester.test.mjs");
     const gfT = runNodeScript("tests/gofile.test.mjs");
     const cgT = runNodeScript("tests/chatgpt-plus.test.mjs");
-    const smokeOk = ks.ok && kb.ok && ff.ok && wb.ok && ns.ok && pc.ok && hk.ok && dt.ok && fsT.ok && gfT.ok && cgT.ok;
+    const anwT = runNodeScript("tests/always-new-window.test.mjs");
+    const smokeOk = ks.ok && kb.ok && ff.ok && wb.ok && ns.ok && pc.ok && hk.ok && dt.ok && fsT.ok && gfT.ok && cgT.ok && anwT.ok;
     record(
         "Gate 8 (Kernel & Behavioral Smoke)",
         smokeOk,
-        `kernel=${ks.ok ? "PASS" : "FAIL"}, boundary=${kb.ok ? "PASS" : "FAIL"}, family=${ff.ok ? "PASS" : "FAIL"}, watermark=${wb.ok ? "PASS" : "FAIL"}, norm=${ns.ok ? "PASS" : "FAIL"}, pagecraft=${pc.ok ? "PASS" : "FAIL"}, hotkeys=${hk.ok ? "PASS" : "FAIL"}, decision=${dt.ok ? "PASS" : "FAIL"}, filester=${fsT.ok ? "PASS" : "FAIL"}, gofile=${gfT.ok ? "PASS" : "FAIL"}, chatgpt=${cgT.ok ? "PASS" : "FAIL"}`
+        `kernel=${ks.ok ? "PASS" : "FAIL"}, boundary=${kb.ok ? "PASS" : "FAIL"}, family=${ff.ok ? "PASS" : "FAIL"}, watermark=${wb.ok ? "PASS" : "FAIL"}, norm=${ns.ok ? "PASS" : "FAIL"}, pagecraft=${pc.ok ? "PASS" : "FAIL"}, hotkeys=${hk.ok ? "PASS" : "FAIL"}, decision=${dt.ok ? "PASS" : "FAIL"}, filester=${fsT.ok ? "PASS" : "FAIL"}, gofile=${gfT.ok ? "PASS" : "FAIL"}, chatgpt=${cgT.ok ? "PASS" : "FAIL"}, anw=${anwT.ok ? "PASS" : "FAIL"}`
     );
 
     // Gate 9: Trusted Types Browser Smoke

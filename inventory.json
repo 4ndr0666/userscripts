@@ -88,12 +88,12 @@
   {
    "file": "4ndr0tools - AlwaysNewWindow.user.js",
    "name": "4ndr0tools - AlwaysNewWindow",
-   "version": "1.0.3",
+   "version": "1.0.4",
    "description": "Open all links into new windows (optional force mode), auto-expand collapsed content, hide banners and consent overlays, neon-glow overlay scrollbar, and right-click scroll-to-top/bottom.",
    "family": "ux utilities",
-   "sha256": "fa61c1f919700c056751ef21e97fcc5d5c3e28040adf182c0c4aabc5b200ca9d",
-   "lines": 1643,
-   "bytes": 75683,
+   "sha256": "523c1e9080276f35e1f04d6dba865367712c95b71726123c7eba426ecea1217e",
+   "lines": 1695,
+   "bytes": 78770,
    "matches": [
     "*://*/*"
    ],
@@ -1693,5 +1693,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "86aab360c21e15fb6b3553905888c8e93fb197b7bf958de13bc5ba7593780079"
+ "digest": "1df3aa1cd8ca7d19cdbad4ceb4753539e4260b079679c53a75a4ac7f5b02b739"
 }

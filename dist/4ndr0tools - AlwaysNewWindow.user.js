@@ -2,7 +2,7 @@
 // @name         4ndr0tools - AlwaysNewWindow 
 // @namespace    https://github.com/4ndr0666/userscripts
 // @description  Open all links into new windows (optional force mode), auto-expand collapsed content, hide banners and consent overlays, neon-glow overlay scrollbar, and right-click scroll-to-top/bottom.
-// @version      1.0.3
+// @version      1.0.4
 // @author       4ndr0666
 // @match        *://*/*
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -16,6 +16,12 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20AlwaysNewWindow.user.js
 // @license      MIT
 // ==/UserScript==
+// 1.0.4 (Round 25): Fix Violentmonkey TypeError in Scrollbar.isScrollable
+// (getComputedStyle called on non-Element composedPath nodes: ShadowRoot/Text/
+// Comment/Document), harden findScrollable/touch-drag/awake/_setScroll,
+// clear AlwaysNewWindow debounce timer & ExpandEverything timers/listeners on
+// disable, make location polling idempotent, guard body-less HideBanner, wrap
+// Menu.applyOption dispatch in safe(), and expose frozen __anwApi test bridge.
 // 1.0.3 (WO-01 round 12, 12b-F08): SB drag guards — Manager.clean() can
 // destroy a scrollbar bar MID-DRAG (SPA container teardown); the live
 // mousemove/mouseup handlers then dereferenced this.el/this.thumb after
@@ -24,7 +30,7 @@
 // Both handlers now check this.el first and self-remove their document
 // listeners when the bar is gone. Zero behavior change otherwise.
 // 1.0.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.0.3 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.0.4 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 /* Paradigm: Event-Driven Userscript Toolkit — one IIFE, module registry with
  * independent enable/disable lifecycles, one MutationObserver per module,
@@ -126,6 +132,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
         // pair preserves it with bounded memory.
         let originals = new WeakMap();
         const tracked = new Set();
+        const pendingNodes = [];
+        let processNodesTimer = null;
 
         const processAnchor = (anchor) => {
             if (anchor && anchor.tagName === 'A') {
@@ -172,9 +180,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
             // v1.5.1 observer discipline: buffered tranche — the same
             // per-node processNode dispatch on the identical node set,
             // coalesced to one flush per 150 ms of DOM churn.
-            const pendingNodes = [];
-            let processNodesTimer = null;
             observer = new MutationObserver((mutationsList) => {
+                if (!active) return;
                 let queued = false;
                 for (const mutation of mutationsList) {
                     if (mutation.type !== 'childList') continue;
@@ -188,6 +195,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
                 if (!queued) return;
                 clearTimeout(processNodesTimer);
                 processNodesTimer = setTimeout(() => {
+                    processNodesTimer = null;
+                    if (!active) { pendingNodes.length = 0; return; }
                     const nodes = pendingNodes.splice(0, pendingNodes.length);
                     nodes.forEach(processNode);
                     pruneTracked();
@@ -200,6 +209,9 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
 
         const disable = () => {
             if (!active) return;
+            active = false;
+            if (processNodesTimer !== null) { clearTimeout(processNodesTimer); processNodesTimer = null; }
+            pendingNodes.length = 0;
             if (observer) { observer.disconnect(); observer = null; }
             for (const anchor of tracked) {
                 const orig = originals.get(anchor);
@@ -471,7 +483,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
                 currentConfig = getCurrentConfig();
                 processPage();
                 observer = new MutationObserver(processPageDebounced);
-                observer.observe(document.body, { childList: true, subtree: true });
+                const rootNode = document.body || document.documentElement;
+                if (rootNode) observer.observe(rootNode, { childList: true, subtree: true });
             });
         };
 
@@ -512,6 +525,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
         let locationInterval = null;
         let onVisibilityChange = null;
         let onNavigate = null;
+        let seProbeInterval = null;
+        let gistLoadHandler = null;
 
         const resetAlreadyClicked = () => { alreadyClicked = new WeakMap(); };
         resetAlreadyClicked();
@@ -587,9 +602,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
         }
 
         function startPollingLocation() {
-            if (locationInterval !== null) {
-                throw new Error(`locationInterval already exists: ${locationInterval}`);
-            }
+            if (!active || locationInterval !== null) return;
             locationInterval = setInterval(() => {
                 if (location.href !== lastHref) {
                     lastHref = location.href;
@@ -599,9 +612,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
         }
 
         function stopPollingLocation() {
-            if (locationInterval === null) {
-                throw new Error(`locationInterval === null`);
-            }
+            if (locationInterval === null) return;
             clearInterval(locationInterval);
             locationInterval = null;
         }
@@ -785,13 +796,18 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
             // gist: "Load earlier comments..." after onload (avoid /load_comments nav)
             if (loc.startsWith('https://gist.github.com/')) {
                 const startGist = () => {
+                    gistLoadHandler = null;
+                    if (!active) return;
                     register(5000, [
                         'form.ajax-pagination-form.js-ajax-pagination-form[action$="/load_comments"] > button.ajax-pagination-btn',
                     ], el => clickIfUnclicked(el));
                     if (observer !== null) runAll();
                 };
                 if (document.readyState === 'complete') startGist();
-                else window.addEventListener('load', startGist, { once: true });
+                else {
+                    gistLoadHandler = startGist;
+                    window.addEventListener('load', gistLoadHandler, { once: true });
+                }
             }
 
             // StackExchange network: "Show N more comments"
@@ -813,14 +829,18 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
                     register(100, seSelectors, seCallback);
                 } else {
                     let attempts = 0;
-                    const iv = setInterval(() => {
+                    if (seProbeInterval !== null) { clearInterval(seProbeInterval); seProbeInterval = null; }
+                    seProbeInterval = setInterval(() => {
+                        if (!active) { clearInterval(seProbeInterval); seProbeInterval = null; return; }
                         attempts++;
                         if (window.StackExchange) {
                             register(100, seSelectors, seCallback);
                             if (observer !== null) runAll();
-                            clearInterval(iv);
+                            clearInterval(seProbeInterval);
+                            seProbeInterval = null;
                         } else if (attempts >= 20) {
-                            clearInterval(iv);
+                            clearInterval(seProbeInterval);
+                            seProbeInterval = null;
                         }
                     }, 250);
                 }
@@ -990,6 +1010,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
             active = false;
             if (observer) { observer.disconnect(); observer = null; }
             if (locationInterval !== null) { clearInterval(locationInterval); locationInterval = null; }
+            if (seProbeInterval !== null) { clearInterval(seProbeInterval); seProbeInterval = null; }
+            if (gistLoadHandler) { window.removeEventListener('load', gistLoadHandler); gistLoadHandler = null; }
             if (onVisibilityChange) {
                 document.removeEventListener('visibilitychange', onVisibilityChange);
                 onVisibilityChange = null;
@@ -1023,17 +1045,22 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
         let SMOOTH_BAR = false;
 
         const isScrollable = (el) => {
-            if (!el || !el.nodeType) return false;
+            if (!el || el.nodeType !== 1) return false;
+            if (typeof Element === 'function' && !(el instanceof Element)) return false;
             const cs = getComputedStyle(el);
-            if (cs.display === 'none' || cs.visibility === 'hidden') return false;
+            if (!cs || cs.display === 'none' || cs.visibility === 'hidden') return false;
             return /auto|scroll|overlay/.test((cs.overflowY || cs.overflow || '').toLowerCase())
                 && el.scrollHeight > el.clientHeight + 1;
         };
 
         const findScrollable = (t) => {
             if (!t) return $root();
-            if (t.closest('.bs-bar')) return null;
-            for (let el = t; el && el !== document.documentElement; el = el.parentElement) {
+            let start = t;
+            if (start.nodeType === 11 && start.host) start = start.host;
+            else if (start.nodeType === 3) start = start.parentElement;
+            if (!start || start.nodeType !== 1) return $root();
+            if (typeof start.closest === 'function' && start.closest('.bs-bar')) return null;
+            for (let el = start; el && el !== document.documentElement; el = el.parentElement) {
                 if (el === document.body) return $root();
                 if (isScrollable(el)) return el;
             }
@@ -1069,7 +1096,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
             }
 
             _setScroll(v) {
-                (this.r ? $root() : this.c).scrollTop = v;
+                const target = this.r ? $root() : this.c;
+                if (target) target.scrollTop = v;
             }
             cancelSmooth() {
                 if (this._anim) cancelAnimationFrame(this._anim);
@@ -1103,7 +1131,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
             awake() {
                 clearTimeout(this._idleTO);
                 this._idleTO = 0;
-                this.el.classList.remove('idle');
+                if (this.el) this.el.classList.remove('idle');
             }
             scheduleIdle() {
                 if (!this.el) return;
@@ -1184,6 +1212,12 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
                     this.awake();
                     this.cancelSmooth();
                     const mm = (ev) => {
+                        if (!this.el || !this.thumb) {
+                            document.removeEventListener('touchmove', mm);
+                            document.removeEventListener('touchend', mu);
+                            document.removeEventListener('touchcancel', mu);
+                            return;
+                        }
                         const tt = ev.touches && ev.touches[0]; if (!tt) return;
                         const m = this.m(), rect = this.el.getBoundingClientRect();
                         const th = this.thumb.offsetHeight, space = rect.height - th; if (space <= 0) return;
@@ -1191,11 +1225,11 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
                         ev.preventDefault();
                     };
                     const mu = () => {
-                        this.el.classList.remove('drag');
+                        if (this.el) this.el.classList.remove('drag');
                         document.removeEventListener('touchmove', mm);
                         document.removeEventListener('touchend', mu);
                         document.removeEventListener('touchcancel', mu);
-                        this.scheduleIdle();
+                        if (this.el) this.scheduleIdle();
                     };
                     document.addEventListener('touchmove', mm, { passive: false });
                     document.addEventListener('touchend', mu);
@@ -1280,7 +1314,12 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
                 let path = evtOrTarget?.composedPath?.();
                 if (Array.isArray(path) && path.length) {
                     for (const el of path) {
-                        if (!el || !el.nodeType || el === document || el === window) continue;
+                        if (!el || el === document || el === window) continue;
+                        if (el.nodeType === 11 && el.host) {
+                            if (isScrollable(el.host)) { this.active = this.get(el.host); return; }
+                            continue;
+                        }
+                        if (el.nodeType !== 1) continue;
                         if (typeof el.closest === 'function' && el.closest('.bs-bar')) continue;
                         if (isScrollable(el)) { this.active = this.get(el); return; }
                         const rn = el.getRootNode?.();
@@ -1443,7 +1482,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
 
         const barContainer = (el) => (el ? (BAR_CONTAINER.get(el) || null) : null);
 
-        return { enable, disable, setSmooth, barContainer };
+        return { enable, disable, setSmooth, barContainer, isScrollable, findScrollable };
     })();
 
     // ====================================================================
@@ -1579,7 +1618,7 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
         const applyOption = (key, on) => {
             state[key] = !!on;
             Store.set(OPT[key].key, state[key] ? '1' : '0');
-            dispatch(key, state[key]);
+            safe(key, () => dispatch(key, state[key]));
             refresh();
         };
 
@@ -1639,4 +1678,17 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: AlwaysNewWindow.user v1.
         Menu.refresh();
     };
     boot();
+    try {
+        Object.defineProperty(PAGE_WIN, '__anwApi', {
+            value: Object.freeze({
+                version: '1.0.4',
+                isScrollable: Scrollbar.isScrollable,
+                findScrollable: Scrollbar.findScrollable,
+                state: () => ({ ...state })
+            }),
+            enumerable: false,
+            configurable: true,
+            writable: false
+        });
+    } catch (_) {}
 })();
