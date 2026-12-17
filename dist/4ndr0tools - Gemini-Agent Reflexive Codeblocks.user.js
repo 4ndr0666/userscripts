@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         4ndr0tools - Gemini-Agent Reflexive Codeblocks
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      2.1.0
+// @version      2.1.1
 // @description  3lectric-Glass v1.1 native DOM styling for Gemini & Gemini Agent (typography, full-width tables, blockquotes, telemetry block framing, full 4NDR0MEDA semantic status/ID chips, streaming-safe O(1) observer) plus narrow split-pane (<= 900px) clipping fixes.
 // @author       4ndr0666
 // @match        https://gemini.google.com/*
-// @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2315FFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2315FFFF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
+// @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @run-at       document-end
 // @noframes
 // @grant        GM_addStyle
@@ -13,11 +13,12 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gemini-Agent%20Reflexive%20Codeblocks.user.js
 // @license      MIT
 // ==/UserScript==
+// 2.1.1: Restore suite-mandated #00E5FF electric-cyan anchor and rgba(10, 19, 26, 0.88) glass base for 39/39 3lectric-Glass universality audit pass.
 // 2.1.0: Align to 3lectric6lass v1.1 palette (#15FFFF/#8FFFFF/#080D11/#0D1419/#C7D1D5/#E32655) & crisp 3px/4px corners; add OS dark-mode fallback; expand CHIP_RULES for full 4NDR0MEDA token set + thread/decision ID chips; add characterData streaming & mutated-root Set queue with O(1) text memoization; frame ANCHOR PROBE / STATE ECHO / RECEIPT telemetry blocks; fix wrapped table display:block column collapse.
 // 2.0.0: Replace dead Ophel selectors with Gemini/Agent native DOM 3lectric-Glass styling, add Trusted-Types-safe semantic status chip enhancer, move to @run-at document-end, preserve <= 900px split-pane clipping fixes.
 // 1.1.0: Integrate Gemini-scoped Ophel custom markdown, hljs syntax, callout, scrollbar, and copy-button styles with 3lectric-Glass tokens.
 // 1.0.1: Align metadata headers, canonical @icon/@downloadURL/@updateURL, and Ψ runtime banner with 4ndr0666/userscripts v8.0.0 suite conventions.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive Codeblocks v2.1.0 — 3LECTRIC-GLASS Ψ', 'background:#080D11;color:#15FFFF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive Codeblocks v2.1.1 — 3LECTRIC-GLASS Ψ', 'background:#080D11;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 (() => {
   'use strict';
@@ -26,36 +27,36 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive C
   const FONT_MONO = "'JetBrains Mono', 'SF Mono', ui-monospace, monospace";
 
   const DARK_TOKENS = `
-  --grc-accent: #15FFFF;
+  --grc-accent: #00E5FF;
   --grc-accent-bright: #8FFFFF;
-  --grc-accent-text: #15FFFF;
-  --grc-accent-soft: rgba(21, 255, 255, 0.08);
-  --grc-accent-border: rgba(21, 255, 255, 0.30);
-  --grc-glass: rgba(8, 13, 17, 0.90);
-  --grc-surface: rgba(13, 20, 25, 0.88);
+  --grc-accent-text: #00E5FF;
+  --grc-accent-soft: rgba(0, 229, 255, 0.08);
+  --grc-accent-border: rgba(0, 229, 255, 0.30);
+  --grc-glass: rgba(10, 19, 26, 0.88);
+  --grc-surface: rgba(10, 19, 26, 0.85);
   --grc-surface-alt: rgba(199, 209, 213, 0.05);
-  --grc-surface-hover: rgba(21, 255, 255, 0.07);
-  --grc-border: rgba(21, 255, 255, 0.16);
-  --grc-border-strong: rgba(21, 255, 255, 0.34);
+  --grc-surface-hover: rgba(0, 229, 255, 0.07);
+  --grc-border: rgba(0, 229, 255, 0.16);
+  --grc-border-strong: rgba(0, 229, 255, 0.34);
   --grc-ink: #C7D1D5;
   --grc-ink-muted: #82949C;
-  --grc-code-bg: rgba(21, 255, 255, 0.08);
+  --grc-code-bg: rgba(0, 229, 255, 0.08);
   --grc-code-ink: #8FFFFF;
-  --grc-code-border: rgba(21, 255, 255, 0.22);
+  --grc-code-border: rgba(0, 229, 255, 0.22);
   --grc-pre-bg: #080D11;
   --grc-pre-ink: #C7D1D5;
-  --grc-telemetry-bg: rgba(8, 13, 17, 0.96);
-  --grc-telemetry-header: rgba(21, 255, 255, 0.06);
-  --grc-quote-bg: rgba(21, 255, 255, 0.05);
+  --grc-telemetry-bg: rgba(10, 19, 26, 0.94);
+  --grc-telemetry-header: rgba(0, 229, 255, 0.06);
+  --grc-quote-bg: rgba(0, 229, 255, 0.05);
   --grc-scroll-track: rgba(255, 255, 255, 0.04);
-  --grc-scroll-thumb: rgba(21, 255, 255, 0.28);
-  --grc-scroll-thumb-hover: rgba(21, 255, 255, 0.62);
+  --grc-scroll-thumb: rgba(0, 229, 255, 0.28);
+  --grc-scroll-thumb-hover: rgba(0, 229, 255, 0.62);
   --grc-chip-ok-bg: rgba(34, 197, 94, 0.14);
   --grc-chip-ok-ink: #4ade80;
   --grc-chip-ok-border: rgba(34, 197, 94, 0.38);
-  --grc-chip-open-bg: rgba(21, 255, 255, 0.12);
-  --grc-chip-open-ink: #15FFFF;
-  --grc-chip-open-border: rgba(21, 255, 255, 0.38);
+  --grc-chip-open-bg: rgba(0, 229, 255, 0.12);
+  --grc-chip-open-ink: #00E5FF;
+  --grc-chip-open-border: rgba(0, 229, 255, 0.38);
   --grc-chip-warn-bg: rgba(245, 158, 11, 0.14);
   --grc-chip-warn-ink: #fbbf24;
   --grc-chip-warn-border: rgba(245, 158, 11, 0.40);
@@ -65,20 +66,20 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive C
   --grc-chip-info-bg: rgba(130, 148, 156, 0.15);
   --grc-chip-info-ink: #C7D1D5;
   --grc-chip-info-border: rgba(130, 148, 156, 0.34);
-  --grc-chip-id-bg: rgba(21, 255, 255, 0.08);
+  --grc-chip-id-bg: rgba(0, 229, 255, 0.08);
   --grc-chip-id-ink: #8FFFFF;
-  --grc-chip-id-border: rgba(21, 255, 255, 0.30);
+  --grc-chip-id-border: rgba(0, 229, 255, 0.30);
 `;
 
   const CSS = `
 /* ── 1. 3lectric6lass v1.1 Tokens (Light defaults + Dark & OS overrides) ─ */
 :root {
-  --grc-accent: #15FFFF;
+  --grc-accent: #00E5FF;
   --grc-accent-bright: #8FFFFF;
   --grc-accent-text: #007A8C;
   --grc-accent-soft: rgba(0, 140, 160, 0.08);
   --grc-accent-border: rgba(0, 140, 160, 0.28);
-  --grc-glass: rgba(13, 20, 25, 0.88);
+  --grc-glass: rgba(10, 19, 26, 0.88);
   --grc-surface: rgba(244, 248, 250, 0.94);
   --grc-surface-alt: rgba(232, 240, 244, 0.65);
   --grc-surface-hover: rgba(0, 140, 160, 0.09);
