@@ -46,7 +46,7 @@ const FAMILIES = [
     [/youtube|yt |media\s*player|maximize|redgifs/i, "video & players"],
     [/forum|confirmation|modelsearch|planetsuzy/i, "forums"],
     [/akasha|anti|counter|purge|serviceguard|recon|bypass\s*paywalls/i, "privacy & security"],
-    [/hostwarp|pagecraft|alwaysnew|selectall|autotranslate|searxng|telegram|gemini|infinitebrave|control panel|login form/i, "ux utilities"],
+    [/hostwarp|pagecraft|alwaysnew|selectall|autotranslate|searxng|telegram|gemini|infinitebrave|control panel|login form|gemini-agent/i, "ux utilities"],
     [/prompt|watermark|hailuo|instagram|zai|chatgpt/i, "sovereign platforms"],
 ];
 

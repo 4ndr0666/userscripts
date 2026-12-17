@@ -26,7 +26,7 @@ every other installable is fully self-contained and follows the 3lectric-Glass d
 
 ```text
 kernel/       7 shared runtime modules (brand · core · glass · store · hotkeys · hosts · net)
-src/          Flat source tree for all 38 scripts (37 single-file + pagecraft/)
+src/          Flat source tree for all 39 scripts (38 single-file + pagecraft/)
 plugins/      Host companion utilities (bridge.py, autopage.json)
 dist/         Built standalone installables (@updateURL / @downloadURL target)
 scripts/      Unified 4ndr0neering Python toolchain (validate, align, converge, hash, perf, report)
@@ -58,6 +58,7 @@ executes the full declarative 4ndr0neering contract.
 | Filester++ | v8.1.1 | media & links | [4ndr0tools - Filester++.user.js](./dist/4ndr0tools%20-%20Filester++.user.js) | Bunkr++-grade sovereign suite for Filester.me: auto-load all directory pages, default largest-first auto-sort, visited tracking (dim/hide/restore/export/import), v2 public ticket resolver, bulk panel, URL ledger, MPV dispatch, and 3lectric-Glass HUD. |
 | Forum Link Xtractor | v3.2.6 | forums | [4ndr0tools - Forum Link Xtractor.user.js](./dist/4ndr0tools%20-%20Forum%20Link%20Xtractor.user.js) | Link xtractor, Invisitext revealer, and inline post reply viewer. |
 | Forums++ | v1.14.9 | forums | [4ndr0tools - Forums++.user.js](./dist/4ndr0tools%20-%20Forums++.user.js) | Forum utils UI with powerful downloading, indexing, link checking, archiving features and more. |
+| Gemini-Agent Reflexive Codeblocks | v2.0.0 | ux utilities | [4ndr0tools - Gemini-Agent Reflexive Codeblocks.user.js](./dist/4ndr0tools%20-%20Gemini-Agent%20Reflexive%20Codeblocks.user.js) | 3lectric-Glass native DOM styling for Gemini & Gemini Agent (typography, tables, blockquotes, inline code, semantic status chips) plus narrow split-pane (<= 900px) clipping fixes. |
 | GoFile++ | v3.3.2 | media & links | [4ndr0tools - Gofile++.user.js](./dist/4ndr0tools%20-%20Gofile++.user.js) | Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM. |
 | GooglePhotosandDrive++ | v8.1.2 | images | [4ndr0tools - GooglePhotosandDrive++.user.js](./dist/4ndr0tools%20-%20GooglePhotosandDrive++.user.js) | Restores context menus, exposes direct links, adds reverse image search, Drive direct-download resolution, Photos full-res extraction, power-user hotkeys, drag persistence and a settings console. 3lectric-Glass paradigm. |
 | Hailuo++ | v6.2.2 | sovereign platforms | [4ndr0tools - Hailuo++.user.js](./dist/4ndr0tools%20-%20Hailuo++.user.js) | Enterprise-grade, idempotent automation engine for HailuoAI featuring automated queue management, asset fetching with tracked-download deduplication, an in-HUD Asset Bay thumbnail gallery (click-to-new-window, hover-playable previews, blob downloads that never navigate the session window) with cross-reload persistence, completion notifications, failure-card masking, API hard purge, and interactive asset links — hardened for the 2026-09 MiniMax H3 site generation and the hailuoai.video/agent chat surface. v5.4: editable-context (Slate) DOM guards, self-healing HUD watchdog, HUD collapse + Ctrl+Alt+H toggle, frame isolation, webp-aware blob transport with retry, and non-destructive title telemetry. v6.1: document-start interception platform — canvas toDataURL/toBlob commit hooks, URL.createObjectURL blob-clone vault fortification, and an a/img/video DOM stalker feeding the bay. |
@@ -92,8 +93,8 @@ bulk-installing the media family on the same pages:
 
 - `youtube.com` — 4: 4ndr0tools - YT Filter, 4ndr0tools - YouTube Playlist Master, 4ndr0tools - YouTube Embed Redirect Button, 4ndr0tools - Youtube Removed Video Revealer
 - `forums.socialmediagirls.com` — 3: 4ndr0tools - Confirmation Bypass, 4ndr0tools - Forum Link Xtractor, 4ndr0tools - Forums++
+- `gemini.google.com` — 3: 4ndr0tools - Gemini-Agent Reflexive Codeblocks, 4ndr0tools - Prompt Master, 4ndr0tools - Watermark++
 - `simpcity.cr` — 3: 4ndr0tools - Confirmation Bypass, 4ndr0tools - Forum Link Xtractor, 4ndr0tools - Forums++
-- `gemini.google.com` — 2: 4ndr0tools - Prompt Master, 4ndr0tools - Watermark++
 - `gofile.io` — 2: 4ndr0tools - Forums++, 4ndr0tools - GoFile++
 - `instagram.com` — 2: 4ndr0tools - Instagram++, 4ndr0tools - LinkMasterΨ
 

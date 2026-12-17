@@ -721,6 +721,32 @@
    }
   },
   {
+   "file": "4ndr0tools - Gemini-Agent Reflexive Codeblocks.user.js",
+   "name": "4ndr0tools - Gemini-Agent Reflexive Codeblocks",
+   "version": "2.0.0",
+   "description": "3lectric-Glass native DOM styling for Gemini & Gemini Agent (typography, tables, blockquotes, inline code, semantic status chips) plus narrow split-pane (<= 900px) clipping fixes.",
+   "family": "ux utilities",
+   "sha256": "1999d6c93752ffe8b15daf840d334b05f63b66ecdb27e82d7d26d1767de12fe4",
+   "lines": 650,
+   "bytes": 21978,
+   "matches": [
+    "https://gemini.google.com/*"
+   ],
+   "includes": [],
+   "excludes": [],
+   "grants": [
+    "GM_addStyle"
+   ],
+   "requires": [],
+   "connects": [],
+   "runAt": "document-end",
+   "noframes": true,
+   "urls": {
+    "update": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gemini-Agent%20Reflexive%20Codeblocks.user.js",
+    "download": "https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gemini-Agent%20Reflexive%20Codeblocks.user.js"
+   }
+  },
+  {
    "file": "4ndr0tools - Gofile++.user.js",
    "name": "4ndr0tools - GoFile++",
    "version": "3.3.2",
@@ -1640,20 +1666,21 @@
    ]
   },
   {
+   "domain": "gemini.google.com",
+   "count": 3,
+   "scripts": [
+    "4ndr0tools - Gemini-Agent Reflexive Codeblocks",
+    "4ndr0tools - Prompt Master",
+    "4ndr0tools - Watermark++"
+   ]
+  },
+  {
    "domain": "simpcity.cr",
    "count": 3,
    "scripts": [
     "4ndr0tools - Confirmation Bypass",
     "4ndr0tools - Forum Link Xtractor",
     "4ndr0tools - Forums++"
-   ]
-  },
-  {
-   "domain": "gemini.google.com",
-   "count": 2,
-   "scripts": [
-    "4ndr0tools - Prompt Master",
-    "4ndr0tools - Watermark++"
    ]
   },
   {
@@ -1693,5 +1720,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "1df3aa1cd8ca7d19cdbad4ceb4753539e4260b079679c53a75a4ac7f5b02b739"
+ "digest": "d56f6ccb4ff2b029bf4b3c652f661e0509fad80fa2ec7c1c96f38702f0d2c456"
 }
