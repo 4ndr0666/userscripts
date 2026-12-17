@@ -183,6 +183,12 @@ def main() -> int:
                 arch_defects.append(
                     f"architecture.installables={declared} but dist/ holds {dist_count} installables"
                 )
+            policy = contract.get("acceptance_policy", "")
+            m_policy = re.search(r"\ball (\d+) dist/ installables\b", policy) if isinstance(policy, str) else None
+            if m_policy and int(m_policy.group(1)) != dist_count:
+                arch_defects.append(
+                    f"acceptance_policy declares {m_policy.group(1)} dist/ installables but dist/ holds {dist_count}"
+                )
         for d in arch_defects:
             print(f"FAIL_DEFECT: contract architecture drift: {d}", file=sys.stderr)
         if arch_defects:

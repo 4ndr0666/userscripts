@@ -28,6 +28,8 @@ const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const KERNEL_DIR = path.join(ROOT, "kernel");
 const SRC_DIR = path.join(ROOT, "src");
 const DIST_DIR = path.join(ROOT, "dist");
+const CONTRACT_PATH = path.join(ROOT, "contract.json");
+const POLICY_COUNT_RE = /\ball (\d+) dist\/ installables\b/;
 
 /* Single-file scripts in src/ that inline kernel modules at build time
  * directly after the ==/UserScript== block. */
@@ -193,6 +195,51 @@ function buildModule(dir) {
     ].join("\n");
 
     return { filename, out, meta, kernelMods };
+}
+
+function syncContract(total) {
+    if (!fs.existsSync(CONTRACT_PATH)) {
+        return { error: "contract.json: not found" };
+    }
+    let contract;
+    try {
+        contract = JSON.parse(fs.readFileSync(CONTRACT_PATH, "utf8"));
+    } catch (e) {
+        return { error: `contract.json: invalid JSON (${e.message})` };
+    }
+    if (!contract || typeof contract !== "object" || !contract.architecture || typeof contract.architecture !== "object") {
+        return { error: "contract.json: missing architecture object" };
+    }
+    const prevInstallables = contract.architecture.installables;
+    let changed = false;
+    if (prevInstallables !== total) {
+        contract.architecture.installables = total;
+        changed = true;
+    }
+    if (typeof contract.acceptance_policy === "string") {
+        const m = contract.acceptance_policy.match(POLICY_COUNT_RE);
+        if (!m) {
+            return { error: 'contract.json: acceptance_policy missing "all <N> dist/ installables" phrase' };
+        }
+        if (Number(m[1]) !== total) {
+            contract.acceptance_policy = contract.acceptance_policy.replace(
+                POLICY_COUNT_RE,
+                `all ${total} dist/ installables`
+            );
+            changed = true;
+        }
+    }
+    if (!changed) return { changed: false, prev: prevInstallables, next: total };
+
+    const tmpPath = `${CONTRACT_PATH}.tmp.${process.pid}`;
+    try {
+        fs.writeFileSync(tmpPath, JSON.stringify(contract, null, 2) + "\n", "utf8");
+        fs.renameSync(tmpPath, CONTRACT_PATH);
+    } catch (e) {
+        try { fs.rmSync(tmpPath, { force: true }); } catch {}
+        return { error: `contract.json write: ${e.code || e.message}` };
+    }
+    return { changed: true, prev: prevInstallables, next: total };
 }
 
 /* ── Main ────────────────────────────────────────────────────────────────── */
@@ -372,6 +419,13 @@ function main() {
         }
     }
 
+    // 3b) Sync declarative contract counts once dist/ is flushed and pruned clean
+    let contractSync = null;
+    if (failures.length === 0) {
+        contractSync = syncContract(outputs.size);
+        if (contractSync.error) failures.push(contractSync.error);
+    }
+
     // 4) Report
     const clean = failures.length === 0;
     for (const f of built) console.log(clean ? `  ✓ built  ${f}` : `  ⧗ staged ${f}`);
@@ -380,6 +434,9 @@ function main() {
         if (outputs.has(f)) console.log(clean ? `  ✓ carried ${f} + kernel {${SRC_KERNEL[f].join(", ")}}` : `  ⧗ staged ${f} + kernel {${SRC_KERNEL[f].join(", ")}}`);
     }
     for (const f of stale) console.log(`  − pruned  ${f} (no src source)`);
+    if (contractSync && contractSync.changed) {
+        console.log(`  ✓ synced  contract.json (installables: ${contractSync.prev} → ${contractSync.next})`);
+    }
 
     if (failures.length > 0) {
         console.error("\nBUILD FAILURES:");
