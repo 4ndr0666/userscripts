@@ -1,11 +1,11 @@
 // ==UserScript==
 // @name         4ndr0tools - Gemini-Agent Reflexive Codeblocks
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      2.0.0
-// @description  3lectric-Glass native DOM styling for Gemini & Gemini Agent (typography, tables, blockquotes, inline code, semantic status chips) plus narrow split-pane (<= 900px) clipping fixes.
+// @version      2.1.0
+// @description  3lectric-Glass v1.1 native DOM styling for Gemini & Gemini Agent (typography, full-width tables, blockquotes, telemetry block framing, full 4NDR0MEDA semantic status/ID chips, streaming-safe O(1) observer) plus narrow split-pane (<= 900px) clipping fixes.
 // @author       4ndr0666
 // @match        https://gemini.google.com/*
-// @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
+// @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2315FFFF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2315FFFF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @run-at       document-end
 // @noframes
 // @grant        GM_addStyle
@@ -13,10 +13,11 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gemini-Agent%20Reflexive%20Codeblocks.user.js
 // @license      MIT
 // ==/UserScript==
+// 2.1.0: Align to 3lectric6lass v1.1 palette (#15FFFF/#8FFFFF/#080D11/#0D1419/#C7D1D5/#E32655) & crisp 3px/4px corners; add OS dark-mode fallback; expand CHIP_RULES for full 4NDR0MEDA token set + thread/decision ID chips; add characterData streaming & mutated-root Set queue with O(1) text memoization; frame ANCHOR PROBE / STATE ECHO / RECEIPT telemetry blocks; fix wrapped table display:block column collapse.
 // 2.0.0: Replace dead Ophel selectors with Gemini/Agent native DOM 3lectric-Glass styling, add Trusted-Types-safe semantic status chip enhancer, move to @run-at document-end, preserve <= 900px split-pane clipping fixes.
 // 1.1.0: Integrate Gemini-scoped Ophel custom markdown, hljs syntax, callout, scrollbar, and copy-button styles with 3lectric-Glass tokens.
 // 1.0.1: Align metadata headers, canonical @icon/@downloadURL/@updateURL, and Ψ runtime banner with 4ndr0666/userscripts v8.0.0 suite conventions.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive Codeblocks v2.0.0 — 3LECTRIC-GLASS Ψ', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive Codeblocks v2.1.0 — 3LECTRIC-GLASS Ψ', 'background:#080D11;color:#15FFFF;font-weight:bold;font-family:monospace;padding:4px;');
 
 (() => {
   'use strict';
@@ -24,15 +25,61 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive C
   const STYLE_ID = 'gemini-reflexive-codeblocks-css';
   const FONT_MONO = "'JetBrains Mono', 'SF Mono', ui-monospace, monospace";
 
+  const DARK_TOKENS = `
+  --grc-accent: #15FFFF;
+  --grc-accent-bright: #8FFFFF;
+  --grc-accent-text: #15FFFF;
+  --grc-accent-soft: rgba(21, 255, 255, 0.08);
+  --grc-accent-border: rgba(21, 255, 255, 0.30);
+  --grc-glass: rgba(8, 13, 17, 0.90);
+  --grc-surface: rgba(13, 20, 25, 0.88);
+  --grc-surface-alt: rgba(199, 209, 213, 0.05);
+  --grc-surface-hover: rgba(21, 255, 255, 0.07);
+  --grc-border: rgba(21, 255, 255, 0.16);
+  --grc-border-strong: rgba(21, 255, 255, 0.34);
+  --grc-ink: #C7D1D5;
+  --grc-ink-muted: #82949C;
+  --grc-code-bg: rgba(21, 255, 255, 0.08);
+  --grc-code-ink: #8FFFFF;
+  --grc-code-border: rgba(21, 255, 255, 0.22);
+  --grc-pre-bg: #080D11;
+  --grc-pre-ink: #C7D1D5;
+  --grc-telemetry-bg: rgba(8, 13, 17, 0.96);
+  --grc-telemetry-header: rgba(21, 255, 255, 0.06);
+  --grc-quote-bg: rgba(21, 255, 255, 0.05);
+  --grc-scroll-track: rgba(255, 255, 255, 0.04);
+  --grc-scroll-thumb: rgba(21, 255, 255, 0.28);
+  --grc-scroll-thumb-hover: rgba(21, 255, 255, 0.62);
+  --grc-chip-ok-bg: rgba(34, 197, 94, 0.14);
+  --grc-chip-ok-ink: #4ade80;
+  --grc-chip-ok-border: rgba(34, 197, 94, 0.38);
+  --grc-chip-open-bg: rgba(21, 255, 255, 0.12);
+  --grc-chip-open-ink: #15FFFF;
+  --grc-chip-open-border: rgba(21, 255, 255, 0.38);
+  --grc-chip-warn-bg: rgba(245, 158, 11, 0.14);
+  --grc-chip-warn-ink: #fbbf24;
+  --grc-chip-warn-border: rgba(245, 158, 11, 0.40);
+  --grc-chip-err-bg: rgba(227, 38, 85, 0.16);
+  --grc-chip-err-ink: #FF6B8E;
+  --grc-chip-err-border: rgba(227, 38, 85, 0.48);
+  --grc-chip-info-bg: rgba(130, 148, 156, 0.15);
+  --grc-chip-info-ink: #C7D1D5;
+  --grc-chip-info-border: rgba(130, 148, 156, 0.34);
+  --grc-chip-id-bg: rgba(21, 255, 255, 0.08);
+  --grc-chip-id-ink: #8FFFFF;
+  --grc-chip-id-border: rgba(21, 255, 255, 0.30);
+`;
+
   const CSS = `
-/* ── 1. 3lectric-Glass Tokens (Light defaults + Dark theme overrides) ──── */
+/* ── 1. 3lectric6lass v1.1 Tokens (Light defaults + Dark & OS overrides) ─ */
 :root {
-  --grc-accent: #00E5FF;
+  --grc-accent: #15FFFF;
+  --grc-accent-bright: #8FFFFF;
   --grc-accent-text: #007A8C;
   --grc-accent-soft: rgba(0, 140, 160, 0.08);
   --grc-accent-border: rgba(0, 140, 160, 0.28);
-  --grc-glass: rgba(10, 19, 26, 0.85);
-  --grc-surface: rgba(244, 248, 250, 0.92);
+  --grc-glass: rgba(13, 20, 25, 0.88);
+  --grc-surface: rgba(244, 248, 250, 0.94);
   --grc-surface-alt: rgba(232, 240, 244, 0.65);
   --grc-surface-hover: rgba(0, 140, 160, 0.09);
   --grc-border: rgba(15, 23, 42, 0.14);
@@ -44,6 +91,8 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive C
   --grc-code-border: rgba(0, 122, 140, 0.22);
   --grc-pre-bg: #f1f5f9;
   --grc-pre-ink: #0f172a;
+  --grc-telemetry-bg: rgba(236, 244, 247, 0.96);
+  --grc-telemetry-header: rgba(0, 140, 160, 0.07);
   --grc-quote-bg: rgba(0, 140, 160, 0.05);
   --grc-scroll-track: rgba(15, 23, 42, 0.05);
   --grc-scroll-thumb: rgba(15, 23, 42, 0.22);
@@ -57,53 +106,27 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive C
   --grc-chip-warn-bg: rgba(217, 119, 6, 0.13);
   --grc-chip-warn-ink: #b45309;
   --grc-chip-warn-border: rgba(217, 119, 6, 0.36);
-  --grc-chip-err-bg: rgba(220, 38, 38, 0.11);
-  --grc-chip-err-ink: #b91c1c;
-  --grc-chip-err-border: rgba(220, 38, 38, 0.34);
+  --grc-chip-err-bg: rgba(227, 38, 85, 0.11);
+  --grc-chip-err-ink: #be123c;
+  --grc-chip-err-border: rgba(227, 38, 85, 0.36);
   --grc-chip-info-bg: rgba(100, 116, 139, 0.12);
   --grc-chip-info-ink: #334155;
-  --grc-chip-info-border: rgba(100, 116, 139, 0.3);
+  --grc-chip-info-border: rgba(100, 116, 139, 0.30);
+  --grc-chip-id-bg: rgba(0, 122, 140, 0.09);
+  --grc-chip-id-ink: #0b4f5c;
+  --grc-chip-id-border: rgba(0, 122, 140, 0.28);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(.light-theme):not([data-theme="light"]) {
+${DARK_TOKENS}
+  }
 }
 
 body.dark-theme,
 html[dark-theme],
 body[data-theme="dark"] {
-  --grc-accent: #00E5FF;
-  --grc-accent-text: #00E5FF;
-  --grc-accent-soft: rgba(0, 229, 255, 0.08);
-  --grc-accent-border: rgba(0, 229, 255, 0.28);
-  --grc-glass: rgba(10, 19, 26, 0.85);
-  --grc-surface: rgba(10, 19, 26, 0.85);
-  --grc-surface-alt: rgba(148, 163, 184, 0.06);
-  --grc-surface-hover: rgba(0, 229, 255, 0.08);
-  --grc-border: rgba(0, 229, 255, 0.16);
-  --grc-border-strong: rgba(0, 229, 255, 0.32);
-  --grc-ink: #e2e8f0;
-  --grc-ink-muted: #94a3b8;
-  --grc-code-bg: rgba(0, 229, 255, 0.08);
-  --grc-code-ink: #7dd3fc;
-  --grc-code-border: rgba(0, 229, 255, 0.2);
-  --grc-pre-bg: rgba(10, 19, 26, 0.92);
-  --grc-pre-ink: #e2e8f0;
-  --grc-quote-bg: rgba(0, 229, 255, 0.05);
-  --grc-scroll-track: rgba(255, 255, 255, 0.04);
-  --grc-scroll-thumb: rgba(0, 229, 255, 0.28);
-  --grc-scroll-thumb-hover: rgba(0, 229, 255, 0.6);
-  --grc-chip-ok-bg: rgba(34, 197, 94, 0.14);
-  --grc-chip-ok-ink: #4ade80;
-  --grc-chip-ok-border: rgba(34, 197, 94, 0.38);
-  --grc-chip-open-bg: rgba(0, 229, 255, 0.12);
-  --grc-chip-open-ink: #00E5FF;
-  --grc-chip-open-border: rgba(0, 229, 255, 0.38);
-  --grc-chip-warn-bg: rgba(245, 158, 11, 0.14);
-  --grc-chip-warn-ink: #fbbf24;
-  --grc-chip-warn-border: rgba(245, 158, 11, 0.38);
-  --grc-chip-err-bg: rgba(239, 68, 68, 0.15);
-  --grc-chip-err-ink: #f87171;
-  --grc-chip-err-border: rgba(239, 68, 68, 0.42);
-  --grc-chip-info-bg: rgba(148, 163, 184, 0.13);
-  --grc-chip-info-ink: #cbd5e1;
-  --grc-chip-info-border: rgba(148, 163, 184, 0.32);
+${DARK_TOKENS}
 }
 
 /* ── 2. Comfortable desktop reading width (>= 901px) ───────────────────── */
@@ -231,7 +254,7 @@ user-query .query-text blockquote {
   margin: 0.75em 0 !important;
   padding: 0.65em 0.95em !important;
   border-left: 3px solid var(--grc-accent) !important;
-  border-radius: 0 8px 8px 0 !important;
+  border-radius: 0 4px 4px 0 !important;
   background: var(--grc-quote-bg) !important;
   color: var(--grc-ink) !important;
 }
@@ -248,14 +271,14 @@ message-content .markdown blockquote > :last-child,
   margin-bottom: 0 !important;
 }
 
-/* ── 5. Bordered, subtle-striped tables with scroll safety ─────────────── */
+/* ── 5. Full-width bordered tables with scroll safety ──────────────────── */
 model-response .table-block,
 model-response .table-content,
 message-content .table-block,
 message-content .table-content {
   max-width: 100% !important;
   overflow-x: auto !important;
-  border-radius: 8px !important;
+  border-radius: 4px !important;
   border: 1px solid var(--grc-border) !important;
   margin: 0.8em 0 !important;
 }
@@ -272,15 +295,19 @@ message-content .markdown table,
   border-spacing: 0 !important;
   margin: 0.75em 0 !important;
   border: 1px solid var(--grc-border) !important;
-  border-radius: 8px !important;
+  border-radius: 4px !important;
   background: var(--grc-surface) !important;
   font-size: 0.91em !important;
 }
 
+/* Keep native column distribution when wrapped inside scrollable container */
 model-response .table-block table,
 model-response .table-content table,
 message-content .table-block table,
 message-content .table-content table {
+  display: table !important;
+  width: 100% !important;
+  max-width: none !important;
   margin: 0 !important;
   border: 0 !important;
   border-radius: 0 !important;
@@ -339,15 +366,15 @@ message-content .markdown tbody tr:hover td,
   transition: background 150ms ease-in-out !important;
 }
 
-/* ── 6. Inline code pills & semantic status chips ──────────────────────── */
+/* ── 6. Inline code & semantic status / ID chips (3px technical corners) ─ */
 model-response .markdown :not(pre) > code,
 message-content .markdown :not(pre) > code,
 .markdown-main-panel :not(pre) > code,
 user-query .query-text :not(pre) > code {
   font-family: ${FONT_MONO} !important;
-  font-size: 0.88em !important;
-  padding: 0.1em 0.36em !important;
-  border-radius: 5px !important;
+  font-size: 0.87em !important;
+  padding: 0.08em 0.34em !important;
+  border-radius: 3px !important;
   background: var(--grc-code-bg) !important;
   color: var(--grc-code-ink) !important;
   border: 1px solid var(--grc-code-border) !important;
@@ -359,11 +386,11 @@ model-response code[data-status-chip],
 message-content code[data-status-chip],
 .markdown code[data-status-chip] {
   font-family: ${FONT_MONO} !important;
-  font-size: 0.78em !important;
+  font-size: 0.77em !important;
   font-weight: 600 !important;
   letter-spacing: 0.03em !important;
-  padding: 0.12em 0.48em !important;
-  border-radius: 999px !important;
+  padding: 0.10em 0.44em !important;
+  border-radius: 3px !important;
   white-space: nowrap !important;
   transition: filter 150ms ease-in-out !important;
 }
@@ -408,11 +435,19 @@ message-content code[data-status-chip="info"],
   border: 1px solid var(--grc-chip-info-border) !important;
 }
 
-/* ── 7. Styled code blocks & sleek custom scrollbars ───────────────────── */
+model-response code[data-status-chip="id"],
+message-content code[data-status-chip="id"],
+.markdown code[data-status-chip="id"] {
+  background: var(--grc-chip-id-bg) !important;
+  color: var(--grc-chip-id-ink) !important;
+  border: 1px solid var(--grc-chip-id-border) !important;
+}
+
+/* ── 7. Styled code blocks, 4NDR0MEDA telemetry framing & scrollbars ───── */
 code-block,
 .code-block,
 .formatted-code-block-internal-container {
-  border-radius: 10px !important;
+  border-radius: 4px !important;
   border: 1px solid var(--grc-border) !important;
   background: var(--grc-pre-bg) !important;
 }
@@ -434,7 +469,7 @@ user-query pre {
   line-height: 1.52 !important;
   background: var(--grc-pre-bg) !important;
   color: var(--grc-pre-ink) !important;
-  border-radius: 8px !important;
+  border-radius: 4px !important;
   overflow-x: auto !important;
 }
 
@@ -449,6 +484,38 @@ user-query pre > code {
   border: 0 !important;
   padding: 0 !important;
   color: inherit !important;
+}
+
+/* 4NDR0MEDA ANCHOR PROBE / STATE ECHO / RECEIPT telemetry blocks */
+code-block[data-grc-block="probe"],
+.code-block[data-grc-block="probe"],
+pre[data-grc-block="probe"] {
+  border-left: 3px solid var(--grc-accent) !important;
+  border-radius: 0 4px 4px 0 !important;
+  background: var(--grc-telemetry-bg) !important;
+}
+
+code-block[data-grc-block="receipt"],
+.code-block[data-grc-block="receipt"],
+pre[data-grc-block="receipt"] {
+  border-left: 3px solid var(--grc-accent-bright) !important;
+  border-radius: 0 4px 4px 0 !important;
+  background: var(--grc-telemetry-bg) !important;
+}
+
+code-block[data-grc-block] .code-block-decoration,
+.code-block[data-grc-block] .code-block-decoration {
+  background: var(--grc-telemetry-header) !important;
+  border-bottom-color: var(--grc-border-strong) !important;
+}
+
+code-block[data-grc-block] pre,
+.code-block[data-grc-block] pre,
+pre[data-grc-block] {
+  font-size: 0.81em !important;
+  line-height: 1.38 !important;
+  letter-spacing: 0.01em !important;
+  background: var(--grc-telemetry-bg) !important;
 }
 
 model-response pre::-webkit-scrollbar,
@@ -468,7 +535,7 @@ message-content pre::-webkit-scrollbar-track,
 .table-content::-webkit-scrollbar-track,
 .code-block pre::-webkit-scrollbar-track {
   background: var(--grc-scroll-track);
-  border-radius: 999px;
+  border-radius: 3px;
 }
 
 model-response pre::-webkit-scrollbar-thumb,
@@ -478,7 +545,7 @@ message-content pre::-webkit-scrollbar-thumb,
 .table-content::-webkit-scrollbar-thumb,
 .code-block pre::-webkit-scrollbar-thumb {
   background: var(--grc-scroll-thumb);
-  border-radius: 999px;
+  border-radius: 3px;
 }
 
 model-response pre::-webkit-scrollbar-thumb:hover,
@@ -606,15 +673,24 @@ message-content pre::-webkit-scrollbar-thumb:hover,
     (document.head || document.documentElement).appendChild(style);
   }
 
-  // ── Trusted-Types-safe semantic status chip enhancer ────────────────────
+  // ── Trusted-Types-safe 4NDR0MEDA chip & telemetry block enhancer ────────
   const CHIP_RULES = [
-    ['err', /^(?:BLOCKED(?:\(on:[^)]+\))?|FAIL|DEFECT)$/],
-    ['warn', /^PENDING-VERIFY$/],
-    ['open', /^OPEN$/],
-    ['ok', /^(?:CLOSED|PASS|VERIFIED|GREEN|SCOPE_VERIFIED|PRODUCTION_READY|LIVE)$/],
-    ['info', /^(?:TIER-2|TIER-2-DRIVE|NO-SHELL)$/],
+    ['err', /^(?:BLOCKED(?:\(on:[^)]+\))?|BLOCKED_ON_OPERATOR|FAIL|DEFECT|VOID|UNANCHORED|ERROR)$/],
+    ['warn', /^(?:PENDING-VERIFY|PENDING-RULING|UNVERIFIED|STALE|UNDELIMITED(?:\s*\(REGISTERED\))?|DEBT)$/],
+    ['open', /^(?:OPEN|AUTO_ITERATE|TARGET|IN-PROGRESS)$/],
+    ['ok', /^(?:(?:CLOSED|PASS)(?:\([^)]+\))?|VERIFIED|GREEN|SCOPE_VERIFIED|PRODUCTION_READY|LIVE|DONE|TIER-1(?:-OPERATOR)?)$/],
+    ['info', /^(?:TIER-2|TIER-2-DRIVE|NO-SHELL|C[123]|AFT-[12]|WITHDRAWN(?:\([^)]+\))?)$/],
+    ['id', /^(?:T-(?:\d{3}[a-z]?|ARC)|D\d+)$/],
   ];
-  const CHIP_QUERY = 'model-response code:not([data-status-chip]), message-content code:not([data-status-chip]), .markdown code:not([data-status-chip])';
+  const TELEMETRY_PROBE_RE = /^\[ANCHOR PROBE\b/;
+  const TELEMETRY_RECEIPT_RE = /^(?:===\s*(?:STATE ECHO|T-\d{3}|[^\n]*RECEIPT)|VERIFICATION RECEIPT\b)/;
+
+  const CHIP_SELECTOR = 'code';
+  const BLOCK_SELECTOR = 'pre';
+  const HOST_SELECTOR = 'model-response, message-content, .markdown';
+  const SKIP_ANCESTOR = 'pre, [contenteditable="true"], textarea, input';
+
+  const pendingRoots = new Set();
   let scanTimer = null;
 
   function classifyToken(text) {
@@ -624,27 +700,103 @@ message-content pre::-webkit-scrollbar-thumb:hover,
     return '';
   }
 
-  function scanStatusChips() {
-    const nodes = document.querySelectorAll(CHIP_QUERY);
-    for (let i = 0; i < nodes.length; i++) {
-      const el = nodes[i];
-      if (el.children.length > 0 || el.closest('pre, [contenteditable="true"], textarea, input')) continue;
-      const tier = classifyToken((el.textContent || '').trim());
-      if (tier) el.setAttribute('data-status-chip', tier);
+  function classifyBlock(text) {
+    if (TELEMETRY_PROBE_RE.test(text)) return 'probe';
+    if (TELEMETRY_RECEIPT_RE.test(text)) return 'receipt';
+    return '';
+  }
+
+  function processCodeElement(el) {
+    if (el.children.length > 0 || el.closest(SKIP_ANCESTOR) || !el.closest(HOST_SELECTOR)) return;
+    const text = (el.textContent || '').trim();
+    if (el.dataset.grcText === text) return;
+    el.dataset.grcText = text;
+    const tier = classifyToken(text);
+    if (tier) {
+      el.setAttribute('data-status-chip', tier);
+    } else if (el.hasAttribute('data-status-chip')) {
+      el.removeAttribute('data-status-chip');
     }
   }
 
-  function scheduleScan() {
-    if (scanTimer !== null) return;
-    scanTimer = setTimeout(() => {
-      scanTimer = null;
-      scanStatusChips();
-    }, 120);
+  function processPreElement(pre) {
+    if (!pre.closest(HOST_SELECTOR)) return;
+    const text = (pre.textContent || '').trimStart().slice(0, 120);
+    if (pre.dataset.grcPreHead === text) return;
+    pre.dataset.grcPreHead = text;
+    const kind = classifyBlock(text);
+    const wrapper = pre.closest('code-block, .code-block');
+    if (kind) {
+      pre.setAttribute('data-grc-block', kind);
+      if (wrapper) wrapper.setAttribute('data-grc-block', kind);
+    } else {
+      if (pre.hasAttribute('data-grc-block')) pre.removeAttribute('data-grc-block');
+      if (wrapper && wrapper.hasAttribute('data-grc-block')) wrapper.removeAttribute('data-grc-block');
+    }
+  }
+
+  function scanRoot(root) {
+    if (!root || root.nodeType !== Node.ELEMENT_NODE) return;
+    if (root.matches(CHIP_SELECTOR)) processCodeElement(root);
+    if (root.matches(BLOCK_SELECTOR)) processPreElement(root);
+    const codes = root.querySelectorAll(CHIP_SELECTOR);
+    for (let i = 0; i < codes.length; i++) processCodeElement(codes[i]);
+    const pres = root.querySelectorAll(BLOCK_SELECTOR);
+    for (let i = 0; i < pres.length; i++) processPreElement(pres[i]);
+  }
+
+  function flushPending() {
+    scanTimer = null;
+    const roots = Array.from(pendingRoots);
+    pendingRoots.clear();
+    for (let i = 0; i < roots.length; i++) {
+      const node = roots[i];
+      if (!node || !node.isConnected) continue;
+      if (node.tagName === 'CODE') {
+        processCodeElement(node);
+      } else if (node.tagName === 'PRE') {
+        processPreElement(node);
+      } else {
+        scanRoot(node);
+      }
+    }
+  }
+
+  function queueNode(node) {
+    if (!node) return;
+    const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    if (!el) return;
+    const hostCode = el.closest('code');
+    const hostPre = el.closest('pre');
+    pendingRoots.add(hostCode || hostPre || el);
+  }
+
+  function onMutations(mutations) {
+    for (let i = 0; i < mutations.length; i++) {
+      const m = mutations[i];
+      if (m.type === 'characterData') {
+        queueNode(m.target);
+      } else if (m.addedNodes.length > 0) {
+        for (let j = 0; j < m.addedNodes.length; j++) {
+          const added = m.addedNodes[j];
+          if (added.nodeType === Node.ELEMENT_NODE || added.nodeType === Node.TEXT_NODE) {
+            queueNode(added);
+          }
+        }
+      }
+    }
+    if (pendingRoots.size > 0 && scanTimer === null) {
+      scanTimer = setTimeout(flushPending, 120);
+    }
   }
 
   injectStyle();
-  scanStatusChips();
   if (document.body) {
-    new MutationObserver(scheduleScan).observe(document.body, { childList: true, subtree: true });
+    scanRoot(document.body);
+    new MutationObserver(onMutations).observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
   }
 })();
