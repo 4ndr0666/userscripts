@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Gemini-Agent Reflexive Codeblocks
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      2.1.1
+// @version      2.1.2
 // @description  3lectric-Glass v1.1 native DOM styling for Gemini & Gemini Agent (typography, full-width tables, blockquotes, telemetry block framing, full 4NDR0MEDA semantic status/ID chips, streaming-safe O(1) observer) plus narrow split-pane (<= 900px) clipping fixes.
 // @author       4ndr0666
 // @match        https://gemini.google.com/*
@@ -13,12 +13,13 @@
 // @updateURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20Gemini-Agent%20Reflexive%20Codeblocks.user.js
 // @license      MIT
 // ==/UserScript==
+// 2.1.2: Fix queueNode() hostPre/hostCode streaming race for telemetry blocks; match MEDA BOOT RECEIPT and TRANSMISSION wrappers; expand CHIP_RULES (T-Cxx, A13*, F-00*, OK, DELIMITED, N/A, TIER-2-plus, seq_no); drop nested code-block double border; restore desktop display:table for unwrapped tables.
 // 2.1.1: Restore suite-mandated #00E5FF electric-cyan anchor and rgba(10, 19, 26, 0.88) glass base for 39/39 3lectric-Glass universality audit pass.
 // 2.1.0: Align to 3lectric6lass v1.1 palette (#15FFFF/#8FFFFF/#080D11/#0D1419/#C7D1D5/#E32655) & crisp 3px/4px corners; add OS dark-mode fallback; expand CHIP_RULES for full 4NDR0MEDA token set + thread/decision ID chips; add characterData streaming & mutated-root Set queue with O(1) text memoization; frame ANCHOR PROBE / STATE ECHO / RECEIPT telemetry blocks; fix wrapped table display:block column collapse.
 // 2.0.0: Replace dead Ophel selectors with Gemini/Agent native DOM 3lectric-Glass styling, add Trusted-Types-safe semantic status chip enhancer, move to @run-at document-end, preserve <= 900px split-pane clipping fixes.
 // 1.1.0: Integrate Gemini-scoped Ophel custom markdown, hljs syntax, callout, scrollbar, and copy-button styles with 3lectric-Glass tokens.
 // 1.0.1: Align metadata headers, canonical @icon/@downloadURL/@updateURL, and Ψ runtime banner with 4ndr0666/userscripts v8.0.0 suite conventions.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive Codeblocks v2.1.1 — 3LECTRIC-GLASS Ψ', 'background:#080D11;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Gemini-Agent Reflexive Codeblocks v2.1.2 — 3LECTRIC-GLASS Ψ', 'background:#080D11;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px;');
 
 (() => {
   'use strict';
@@ -287,11 +288,9 @@ message-content .table-content {
 model-response .markdown table,
 message-content .markdown table,
 .markdown-main-panel table {
-  display: block !important;
-  width: max-content !important;
-  min-width: 100% !important;
+  display: table !important;
+  width: 100% !important;
   max-width: 100% !important;
-  overflow-x: auto !important;
   border-collapse: separate !important;
   border-spacing: 0 !important;
   margin: 0.75em 0 !important;
@@ -451,6 +450,12 @@ code-block,
   border-radius: 4px !important;
   border: 1px solid var(--grc-border) !important;
   background: var(--grc-pre-bg) !important;
+}
+
+code-block .formatted-code-block-internal-container,
+.code-block .formatted-code-block-internal-container {
+  border: 0 !important;
+  border-radius: 0 !important;
 }
 
 .code-block-decoration {
@@ -642,9 +647,18 @@ message-content pre::-webkit-scrollbar-thumb:hover,
   model-response .markdown table,
   message-content .markdown table,
   .markdown-main-panel table {
+    display: block !important;
     box-sizing: border-box !important;
     max-width: 100% !important;
     overflow-x: auto !important;
+  }
+
+  model-response .table-block table,
+  model-response .table-content table,
+  message-content .table-block table,
+  message-content .table-content table {
+    display: table !important;
+    max-width: none !important;
   }
 
   .markdown :not(pre) > code,
@@ -679,12 +693,12 @@ message-content pre::-webkit-scrollbar-thumb:hover,
     ['err', /^(?:BLOCKED(?:\(on:[^)]+\))?|BLOCKED_ON_OPERATOR|FAIL|DEFECT|VOID|UNANCHORED|ERROR)$/],
     ['warn', /^(?:PENDING-VERIFY|PENDING-RULING|UNVERIFIED|STALE|UNDELIMITED(?:\s*\(REGISTERED\))?|DEBT)$/],
     ['open', /^(?:OPEN|AUTO_ITERATE|TARGET|IN-PROGRESS)$/],
-    ['ok', /^(?:(?:CLOSED|PASS)(?:\([^)]+\))?|VERIFIED|GREEN|SCOPE_VERIFIED|PRODUCTION_READY|LIVE|DONE|TIER-1(?:-OPERATOR)?)$/],
-    ['info', /^(?:TIER-2|TIER-2-DRIVE|NO-SHELL|C[123]|AFT-[12]|WITHDRAWN(?:\([^)]+\))?)$/],
-    ['id', /^(?:T-(?:\d{3}[a-z]?|ARC)|D\d+)$/],
+    ['ok', /^(?:(?:CLOSED|PASS)(?:\([^)]+\))?|OK|DELIMITED|VERIFIED|GREEN|SCOPE_VERIFIED|PRODUCTION_READY|LIVE|DONE|TIER-1(?:-OPERATOR)?)$/],
+    ['info', /^(?:TIER-2(?:-DRIVE|-plus)?|NO-SHELL|C[123]|AFT-[12]|N\/A|seq_no=\d+|WITHDRAWN(?:\([^)]+\))?)$/],
+    ['id', /^(?:T-(?:C\d{2}|\d{3}[a-z]?|ARC)|D\d+|A\d+(?:-[A-Z0-9-]+)?|F-\d{3}[a-z]?)$/],
   ];
   const TELEMETRY_PROBE_RE = /^\[ANCHOR PROBE\b/;
-  const TELEMETRY_RECEIPT_RE = /^(?:===\s*(?:STATE ECHO|T-\d{3}|[^\n]*RECEIPT)|VERIFICATION RECEIPT\b)/;
+  const TELEMETRY_RECEIPT_RE = /^(?:===\s*(?:STATE ECHO|T-\d{3}|[^\n]*RECEIPT)|(?:VERIFICATION|MEDA BOOT) RECEIPT\b|---\s*(?:START|BEGIN) TRANSMISSION\s*---)/;
 
   const CHIP_SELECTOR = 'code';
   const BLOCK_SELECTOR = 'pre';
@@ -767,9 +781,9 @@ message-content pre::-webkit-scrollbar-thumb:hover,
     if (!node) return;
     const el = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
     if (!el) return;
-    const hostCode = el.closest('code');
     const hostPre = el.closest('pre');
-    pendingRoots.add(hostCode || hostPre || el);
+    const hostCode = el.closest('code');
+    pendingRoots.add(hostPre || hostCode || el);
   }
 
   function onMutations(mutations) {

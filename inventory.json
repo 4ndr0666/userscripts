@@ -723,12 +723,12 @@
   {
    "file": "4ndr0tools - Gemini-Agent Reflexive Codeblocks.user.js",
    "name": "4ndr0tools - Gemini-Agent Reflexive Codeblocks",
-   "version": "2.1.1",
+   "version": "2.1.2",
    "description": "3lectric-Glass v1.1 native DOM styling for Gemini & Gemini Agent (typography, full-width tables, blockquotes, telemetry block framing, full 4NDR0MEDA semantic status/ID chips, streaming-safe O(1) observer) plus narrow split-pane (<= 900px) clipping fixes.",
    "family": "ux utilities",
-   "sha256": "1f377218b747c9d22edac1d5c72460753607f145f8fa6bcad267761171e7de01",
-   "lines": 803,
-   "bytes": 27796,
+   "sha256": "fe2976cadb2216dbc8ebfcc1e007fc99637aba592a77bd9397092020428a563a",
+   "lines": 817,
+   "bytes": 28580,
    "matches": [
     "https://gemini.google.com/*"
    ],
@@ -1720,5 +1720,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "60e09bf837b27a7fbcde9acc12e4144d3c1e970d6cb7ef549d9aa50356be1a52"
+ "digest": "642405a903bd94edcac88d16bbad5fb567d7b570d685456cf3d3a596dbaecd77"
 }
