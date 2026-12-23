@@ -2,7 +2,7 @@
 // @name           4ndr0tools - LinkMasterΨ
 // @namespace      https://github.com/4ndr0666/userscripts
 // @author         4ndr0666
-// @version      6.5.5
+// @version      6.6.0
 // @description    Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)
 // @downloadURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
 // @updateURL      https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
@@ -1881,6 +1881,10 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
   // [C1] Ψ IG HARVESTER — proven Blob2URL v6.3 engine, composition-safe renames
   // ===========================================================================
   const MP4_RE = /https:\/\/[^\s"'<>\\]+?\.mp4(?:\?[^\s"'<>\\]*)?/g;
+  const IG_B64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+  const IG_DEFAULT_APP_ID = "936619743392459";
+  const IG_INFO_TIMEOUT_MS = 12000;
+  const IG_WALK_MAX_DEPTH = 32;
 
   /* [R3] String entity decoder — replaces the textarea innerHTML decode
    * idiom in IG.clean() (a TrustedHTML sink under enforcement). Port of
@@ -1913,6 +1917,8 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     renderTimer: null,
     observer: null,
     observerTimer: null,
+    appIdCache: "",
+    resolving: false,
 
     init() {
       this.active = IS_IG;
@@ -1961,10 +1967,10 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     },
 
     // Route 1 walk (video_versions progressive + video_dash_manifest DASH).
-    walk(node, prog, dash) {
+    walk(node, prog, dash, depth = 0) {
       try {
-        if (!node || typeof node !== "object") return;
-        if (Array.isArray(node)) { for (const v of node) this.walk(v, prog, dash); return; }
+        if (!node || typeof node !== "object" || depth > IG_WALK_MAX_DEPTH) return;
+        if (Array.isArray(node)) { for (const v of node) this.walk(v, prog, dash, depth + 1); return; }
         const vv = node.video_versions;
         if (Array.isArray(vv)) {
           for (const entry of vv) {
@@ -1989,18 +1995,18 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
             }
           } catch (_) { console.debug("LMPsi interceptor:", _);}
         }
-        for (const key in node) this.walk(node[key], prog, dash);
+        for (const key in node) this.walk(node[key], prog, dash, depth + 1);
       } catch (_) { console.debug("LMPsi interceptor:", _);}
     },
 
     // Shortcode hunt for human-friendly identifiers (additive).
-    findCode(node) {
+    findCode(node, depth = 0) {
       try {
-        if (!node || typeof node !== "object") return "";
-        if (Array.isArray(node)) { for (const v of node) { const c = this.findCode(v); if (c) return c; } return ""; }
+        if (!node || typeof node !== "object" || depth > IG_WALK_MAX_DEPTH) return "";
+        if (Array.isArray(node)) { for (const v of node) { const c = this.findCode(v, depth + 1); if (c) return c; } return ""; }
         const c = node.shortcode || node.code;
         if (typeof c === "string" && /^[A-Za-z0-9_-]{4,32}$/.test(c)) return c;
-        for (const key in node) { const r = this.findCode(node[key]); if (r) return r; }
+        for (const key in node) { const r = this.findCode(node[key], depth + 1); if (r) return r; }
       } catch (_) { console.debug("LMPsi interceptor:", _);}
       return "";
     },
@@ -2115,6 +2121,236 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
         });
       } catch (_) { console.debug("LMPsi interceptor:", _);}
     },
+
+    // [C1.1] v6.6.0 — On-demand Instagram Info API resolver (zero-network shortcode->BigInt + carousel/photo support).
+    shortcodeToMediaId(code) {
+      if (typeof code !== "string" || !/^[A-Za-z0-9_-]{1,32}$/.test(code)) return "";
+      let id = 0n;
+      for (let i = 0; i < code.length; i++) {
+        const idx = IG_B64_ALPHABET.indexOf(code[i]);
+        if (idx === -1) return "";
+        id = (id << 6n) | BigInt(idx);
+      }
+      return id.toString();
+    },
+
+    resolveMediaId(href) {
+      const raw = typeof href === "string" && href ? href : String((location && location.href) || "");
+      let pathname = "";
+      try { pathname = new URL(raw, "https://www.instagram.com").pathname; } catch (_) { pathname = raw; }
+
+      // Priority 1: /stories/<username>/<numeric_id> (reject /stories/highlights/<id>, which is a highlight ID)
+      const storyMatch = pathname.match(/^\/stories\/([^/?#]+)\/(\d+)\/?/i);
+      if (storyMatch && storyMatch[1].toLowerCase() !== "highlights") return storyMatch[2];
+
+      // Priority 2: /p/<code>, /reel/<code>, /reels/<code>, /tv/<code> -> deterministic BigInt conversion
+      const codeMatch = pathname.match(/^\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{1,32})\/?/i);
+      if (codeMatch) return this.shortcodeToMediaId(codeMatch[1]);
+
+      // Priority 3: Fallback scan of embedded JSON scripts for active media_id / pk
+      try {
+        const scripts = document.querySelectorAll('script[type="application/json"]');
+        for (let i = 0; i < scripts.length; i++) {
+          const txt = scripts[i].textContent || "";
+          if (!txt) continue;
+          const m1 = txt.match(/"media_id"\s*:\s*"(\d+)"/);
+          if (m1) return m1[1];
+          const m2 = txt.match(/"pk"\s*:\s*"(\d+)"\s*,\s*"id"\s*:\s*"\1_/);
+          if (m2) return m2[1];
+        }
+      } catch (_) { console.debug("LMPsi interceptor:", _); }
+      return "";
+    },
+
+    getAppId() {
+      if (this.appIdCache) return this.appIdCache;
+      try {
+        const scripts = document.querySelectorAll("script");
+        for (let i = 0; i < scripts.length; i++) {
+          const txt = scripts[i].textContent || "";
+          if (!txt) continue;
+          const m = txt.match(/"(?:X-IG-App-ID|x-ig-app-id|appId)"\s*:\s*"(\d{6,24})"/);
+          if (m) {
+            this.appIdCache = m[1];
+            return this.appIdCache;
+          }
+        }
+      } catch (_) { console.debug("LMPsi interceptor:", _); }
+      return IG_DEFAULT_APP_ID;
+    },
+
+    extractInfoItems(payload, fallbackCode = "") {
+      const out = [];
+      const seen = new Set();
+      if (!payload || typeof payload !== "object") return out;
+      const topItems = Array.isArray(payload.items) ? payload.items : [payload];
+
+      const pushUnique = (entry) => {
+        if (!entry || typeof entry.url !== "string" || !entry.url || seen.has(entry.url)) return;
+        seen.add(entry.url);
+        out.push(entry);
+      };
+
+      const collectNode = (node, codeLabel) => {
+        if (!node || typeof node !== "object") return;
+        const prog = new Map();
+        const dash = [];
+        if (Array.isArray(node.video_versions)) {
+          for (const entry of node.video_versions) {
+            if (entry && typeof entry.url === "string" && entry.url) {
+              const t = entry.type || 999;
+              prog.set(entry.url, Math.min(prog.has(entry.url) ? prog.get(entry.url) : 999, t));
+            }
+          }
+        }
+        if (typeof node.video_dash_manifest === "string" && node.video_dash_manifest) {
+          try {
+            const doc = TTparse.xml(node.video_dash_manifest);
+            const reps = doc.getElementsByTagName("Representation");
+            for (let i = 0; i < reps.length; i++) {
+              const bases = reps[i].getElementsByTagName("BaseURL");
+              if (bases.length && bases[0].textContent) {
+                const label = reps[i].getAttribute("FBQualityLabel") || "?";
+                const url = bases[0].textContent.trim().replace(/&amp;/g, "&");
+                if (url) dash.push([label, url]);
+              }
+            }
+          } catch (_) { console.debug("LMPsi interceptor:", _); }
+        }
+        for (const [url, t] of [...prog].sort((a, b) => a[1] - b[1])) {
+          pushUnique({ kind: "progressive", type: t, label: "", url, code: codeLabel });
+        }
+        for (const [label, url] of dash) {
+          pushUnique({ kind: "dash", type: 999, label, url, code: codeLabel });
+        }
+
+        // Highest-resolution photo candidate (image_versions2) when no video_versions exist on this slide/item
+        const candidates = node.image_versions2 && Array.isArray(node.image_versions2.candidates)
+          ? node.image_versions2.candidates : null;
+        if (candidates && candidates.length && !prog.size && !dash.length) {
+          let best = null;
+          let bestArea = -1;
+          for (const c of candidates) {
+            if (!c || typeof c.url !== "string" || !c.url) continue;
+            const w = Number(c.width) || 0;
+            const h = Number(c.height) || 0;
+            const area = w * h;
+            if (area > bestArea) { bestArea = area; best = c; }
+          }
+          if (best) {
+            const dim = (best.width && best.height) ? `${best.width}x${best.height}` : "photo";
+            pushUnique({ kind: "image", type: 0, label: dim, url: best.url, code: codeLabel });
+          }
+        }
+      };
+
+      for (const item of topItems) {
+        if (!item || typeof item !== "object") continue;
+        const baseCode = (typeof item.code === "string" && item.code)
+          || (typeof item.shortcode === "string" && item.shortcode)
+          || fallbackCode || "";
+        if (Array.isArray(item.carousel_media) && item.carousel_media.length) {
+          item.carousel_media.forEach((slide, idx) => {
+            const slideCode = baseCode ? `${baseCode} #${idx + 1}` : `#${idx + 1}`;
+            collectNode(slide, slideCode);
+          });
+        } else {
+          collectNode(item, baseCode);
+        }
+      }
+      return out;
+    },
+
+    async fetchInfoJson(mediaId, appId) {
+      const url = `https://i.instagram.com/api/v1/media/${encodeURIComponent(mediaId)}/info/`;
+      const headers = { "X-IG-App-ID": appId, "X-Requested-With": "XMLHttpRequest" };
+      const controller = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = controller ? setTimeout(() => { try { controller.abort(); } catch (_) {} }, IG_INFO_TIMEOUT_MS) : null;
+      try {
+        const resp = await fetch(url, {
+          method: "GET",
+          credentials: "include",
+          headers,
+          signal: controller ? controller.signal : undefined,
+        });
+        const text = await resp.text();
+        if (!resp.ok) return { ok: false, status: resp.status, reason: `http-${resp.status}`, data: null };
+        try {
+          const data = JSON.parse(text);
+          return { ok: true, status: resp.status, reason: "", data };
+        } catch (_) {
+          return { ok: false, status: resp.status, reason: "invalid-json", data: null };
+        }
+      } catch (err) {
+        if (err && err.name === "AbortError") {
+          return { ok: false, status: 0, reason: "timeout", data: null };
+        }
+        // Fallback to GM_xmlhttpRequest on CORS/network failure
+        if (GMapi.xhrSupported()) {
+          return await new Promise((resolve) => {
+            GMapi.xhr({
+              method: "GET",
+              url,
+              headers,
+              timeout: IG_INFO_TIMEOUT_MS,
+              onload(r) {
+                if (!r || r.status < 200 || r.status >= 300) {
+                  resolve({ ok: false, status: (r && r.status) || 0, reason: `http-${(r && r.status) || 0}`, data: null });
+                  return;
+                }
+                try {
+                  resolve({ ok: true, status: r.status, reason: "", data: JSON.parse(r.responseText || "") });
+                } catch (_) {
+                  resolve({ ok: false, status: r.status, reason: "invalid-json", data: null });
+                }
+              },
+              ontimeout() { resolve({ ok: false, status: 0, reason: "timeout", data: null }); },
+              onerror() { resolve({ ok: false, status: 0, reason: "network-error", data: null }); },
+            });
+          });
+        }
+        return { ok: false, status: 0, reason: "network-error", data: null };
+      } finally {
+        if (timer !== null) clearTimeout(timer);
+      }
+    },
+
+    async resolveCurrentMedia(href) {
+      if (this.resolving) return { ok: false, status: 0, reason: "in-flight", added: 0, total: 0 };
+      const rawHref = typeof href === "string" && href ? href : String((location && location.href) || "");
+      const mediaId = this.resolveMediaId(rawHref);
+      if (!mediaId) {
+        showToast("Not on an IG post, reel, or story URL (no media_id found).");
+        return { ok: false, status: 0, reason: "no-media-id", added: 0, total: 0 };
+      }
+      const codeMatch = rawHref.match(/\/(?:p|reel|reels|tv)\/([A-Za-z0-9_-]{1,32})\/?/i);
+      const fallbackCode = codeMatch ? codeMatch[1] : "";
+
+      this.resolving = true;
+      try {
+        const res = await this.fetchInfoJson(mediaId, this.getAppId());
+        if (!res.ok) {
+          if (res.status === 401 || res.status === 403) {
+            showToast(`IG Info API returned HTTP ${res.status} — login required.`);
+            return { ok: false, status: res.status, reason: "auth", added: 0, total: 0 };
+          }
+          showToast(`IG Info API failed (${res.reason || ("HTTP " + res.status)}).`);
+          return { ok: false, status: res.status || 0, reason: res.reason || "http-error", added: 0, total: 0 };
+        }
+        const items = this.extractInfoItems(res.data, fallbackCode);
+        if (!items.length) {
+          showToast("IG Info API returned 0 media URLs.");
+          return { ok: true, status: res.status, mediaId, added: 0, total: 0 };
+        }
+        const before = this.index.size;
+        this.merge(items);
+        const added = Math.max(0, this.index.size - before);
+        showToast(`IG Info API → +${added} new URL(s) (${items.length} resolved).`);
+        return { ok: true, status: res.status, mediaId, added, total: items.length };
+      } finally {
+        this.resolving = false;
+      }
+    },
   };
 
   // ===========================================================================
@@ -2126,11 +2362,26 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
     root.replaceChildren(
       hudEl("div", { style: "display:flex;align-items:center;gap:12px;flex-wrap:wrap;" },
         hudEl("button", { class: "hud-btn", id: "ig-rescan-btn" }, "Rescan"),
+        hudEl("button", { class: "hud-btn", id: "ig-resolve-btn", title: "Query Instagram Info API for current post, reel, story, or carousel (videos + full-res photos)" },
+          IG.resolving ? "Resolving…" : "Resolve API"),
         hudEl("button", { class: "hud-btn", id: "ig-copyall-btn" }, "Copy All"),
         hudEl("span", { id: "ig-status", class: "hud-status-text", style: "color:var(--text-secondary);" },
-          `${IG.entries.length} unique URL(s) — newest first (net-hook + DOM routes, 500 cap).`)),
+          `${IG.entries.length} unique URL(s) — newest first (net-hook + DOM + Info API, 500 cap).`)),
       hudEl("div", { id: "ig-table-root", style: "margin-top:12px;" }));
     root.querySelector("#ig-rescan-btn").onclick = () => { IG.rescan(); setHudTab("ig"); };
+    const resolveBtn = root.querySelector("#ig-resolve-btn");
+    if (IG.resolving) resolveBtn.disabled = true;
+    resolveBtn.onclick = async () => {
+      if (IG.resolving) return;
+      resolveBtn.disabled = true;
+      resolveBtn.textContent = "Resolving…";
+      try { await IG.resolveCurrentMedia(); }
+      finally {
+        resolveBtn.disabled = false;
+        resolveBtn.textContent = "Resolve API";
+        setHudTab("ig");
+      }
+    };
     root.querySelector("#ig-copyall-btn").onclick = () => IG.copyAll();
     renderIGTable(IG.entries.slice(0, 100), root.querySelector("#ig-table-root"), epoch);
   }
@@ -2148,6 +2399,7 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
       hudEl("tbody", null, entries.map((e, idx) => {
         const tag = e.kind === "progressive" ? `progressive type ${e.type} — video+audio`
           : e.kind === "dash" ? `dash ${e.label} — video-only`
+          : e.kind === "image" ? `image ${e.label || "photo"}`
           : "fallback net";
         const short = e.url.length > 96 ? e.url.slice(0, 96) + "..." : e.url;
         const actionBtn = (action, label, title) => hudEl("button", Object.assign(
@@ -2161,8 +2413,8 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
           hudEl("td", { class: "hud-action-cell", style: "padding:8px 4px;" },
             actionBtn("copy", "Copy"),
             actionBtn("open", "Open"),
-            actionBtn("mpv-uri", "MPV (URI)", "Stream via OS protocol handler"),
-            actionBtn("mpv-bridge", "MPV (Brdg)", "Stream via local HTTP bridge")),
+            e.kind !== "image" ? actionBtn("mpv-uri", "MPV (URI)", "Stream via OS protocol handler") : null,
+            e.kind !== "image" ? actionBtn("mpv-bridge", "MPV (Brdg)", "Stream via local HTTP bridge") : null),
           hudEl("td", { id: "ig-check-" + idx, style: "padding:8px 4px;" },
             hudEl("span", { class: "chip unknown" }, "\u2026")));
       })));
@@ -5079,6 +5331,24 @@ root.querySelectorAll("button.hud-btn[data-action]").forEach(btn => {
   AbsorbedGitRaw.init();
 
   IG.init();
+  if (IG.active && typeof globalThis !== "undefined") {
+    try {
+      Object.defineProperty(globalThis, "__linkMasterIgApi", {
+        value: Object.freeze({
+          shortcodeToMediaId: (c) => IG.shortcodeToMediaId(c),
+          resolveMediaId: (h) => IG.resolveMediaId(h),
+          getAppId: () => IG.getAppId(),
+          extractInfoItems: (p, fc) => IG.extractInfoItems(p, fc),
+          resolveCurrentMedia: (h) => IG.resolveCurrentMedia(h),
+          ingest: (t) => IG.ingest(t),
+          getEntries: () => IG.entries.slice(),
+        }),
+        configurable: true,
+        writable: false,
+        enumerable: false,
+      });
+    } catch (_) { console.debug("LMPsi interceptor:", _); }
+  }
 
   if (!isTopFrame) return; // dock/HUD/listeners are top-frame only
 

@@ -28,6 +28,7 @@ const SUITES = [
     ["chatgpt-plus", "tests/chatgpt-plus.test.mjs"],
     ["m3u8-plus", "tests/m3u8-plus.test.mjs"],
     ["always-new-window", "tests/always-new-window.test.mjs"],
+  ["linkmaster-ig", "tests/linkmaster-ig.test.mjs"],
 ];
 
 console.log("── tests/behavior.test.mjs (v2.0.0) ───────────────────────────────");
