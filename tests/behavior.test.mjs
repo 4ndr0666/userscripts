@@ -26,6 +26,7 @@ const SUITES = [
     ["filester", "tests/filester.test.mjs"],
     ["gofile", "tests/gofile.test.mjs"],
     ["chatgpt-plus", "tests/chatgpt-plus.test.mjs"],
+    ["m3u8-plus", "tests/m3u8-plus.test.mjs"],
     ["always-new-window", "tests/always-new-window.test.mjs"],
 ];
 

@@ -1600,12 +1600,12 @@
   {
    "file": "4ndr0tools - m3u8++.user.js",
    "name": "4ndr0tools - m3u8++",
-   "version": "5.1.4",
-   "description": "Automatically displays the m3u8 url for ANY video playing in the top right corner of the video. Click url to copy or click download to use the webapp \"tools.thatwind.com\". Also injects Play buttons next to magnet links on every page, relaying them to www.diancigaoshou.com.",
+   "version": "6.0.0",
+   "description": "Stream Recorder + m3u8++: client-side HLS/m3u8 & MSE Capture Mode recorder with Quality/Audio/Subtitle selection, Boost parallel fetching (1-6), Live DVR + Save current, WebCrypto AES-128 decryption, lossless TS->fMP4 remuxing, per-domain options, thatwind fallback, and Magnet Play relays.",
    "family": "media & links",
-   "sha256": "e3034879dea754f71fdf00db3b03659e6413150a9d6c9e748869d9f47757a549",
-   "lines": 2133,
-   "bytes": 111748,
+   "sha256": "abcb4c319268c2c1f60a7c752eb3bcdd3a59a7e8174202837a16f0e1ba7acbef",
+   "lines": 3757,
+   "bytes": 182469,
    "matches": [
     "*://*/*"
    ],
@@ -1720,5 +1720,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "642405a903bd94edcac88d16bbad5fb567d7b570d685456cf3d3a596dbaecd77"
+ "digest": "3f1734f834ed7ca9336e03578d9cd478688e0e74950b5d12d99f5d42f8cb1c3a"
 }
