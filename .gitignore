@@ -1,6 +1,6 @@
 # ──────────────────────────────────────────────────────────────────────────────
-# 4NDR0666OS UNIFIED SET - ABSOLUTE CONTAINMENT MANIFEST [v2.0]
-# Combined: Local Ops + Tradecraft + escalation + VS/MSVC + Multi-Log
+# 4NDR0666OS UNIFIED SET - ABSOLUTE CONTAINMENT MANIFEST [v2.1]
+# Combined: Local Ops + Tradecraft + Escalation + VS/MSVC + Multi-Log + Suite
 # ──────────────────────────────────────────────────────────────────────────────
 
 # == 1. SECRETS, IDENTITY & CREDENTIALS ==
@@ -19,25 +19,34 @@ auth_tokens.json
 project.p2p
 
 # == 2. OFFENSIVE TRADECRAFT & RESEARCH ==
-compare         
-0-tests/*        
-recon_results/  
+compare
+0-tests/*
+recon_results/
 threat_reports/
-payload_stubs/  
-scans/         
-targets.txt    
+payload_stubs/
+scans/
+targets.txt
 payloads/generated_*
-.gemini/       
+.gemini/
 GEMINI.md
 .ai_checkpoints/
 .prompt_history/
 matrix_cache.json
 finalize_temp/
-.burp/          
-.ZAP/           
+.burp/
+.ZAP/
 *.session
 *.lock
 *lock
+# EXCEPTION: Preserve deterministic builds across ecosystems
+!package-lock.json
+!yarn.lock
+!pnpm-lock.yaml
+!bun.lockb
+!Cargo.lock
+!poetry.lock
+!Gemfile.lock
+!composer.lock
 
 # == 3. RUNTIME & LANGUAGES ==
 ## Python / Mypy
@@ -145,6 +154,8 @@ logs/
 *.tmp*
 *.cache*
 *.part
+testing/
+backups/
 
 # == 8. ARCHIVES & RECON MEDIA ==
 *.zip
@@ -168,23 +179,18 @@ logs/
 *.deb
 *.rpm
 
-testing/
-backups/
-package-lock.json
-
 # == 9. 4NDR0666TOOLS SUITE DIST — install channel (@updateURL target) ==
 # The blanket `dist/` rule above targets JS-app build output; the suite dist/
 # IS the product (installables served via raw URLs). Re-include it:
 !dist/
-# one-shot suite update kits are transient delivery artifacts — never track them
+# One-shot suite update kits are transient delivery artifacts — never track them
 update-4ndr0666tools-suite-*.sh
-
-# personal operator manual — local-only reference, never publish
+# Personal operator manual — local-only reference, never publish
 OPERATOR-MANUAL.md
 
-# == 10. 4NDR0NEERING RUNTIME STATE ==
-# Generated ledger, evidence logs, manifests, update kits, and perf artifacts must
-# stay untracked so application clean-worktree checks are meaningful (protocol
-# v8.2.0 git hygiene; the README and worklog describe .4ndr0/ as gitignored).
+# == 10. 4NDR0NEERING RUNTIME STATE & TRANSIENT PATCHES ==
+# Generated ledger, evidence logs, manifests, bundles, and local diff patches must
+# stay untracked so clean-worktree certification checks stay meaningful.
 .4ndr0/
-userscripts-round-8.bundle
+*.bundle
+*.patch

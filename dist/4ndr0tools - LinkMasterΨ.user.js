@@ -2,7 +2,7 @@
 // @name           4ndr0tools - LinkMasterΨ
 // @namespace      https://github.com/4ndr0666/userscripts
 // @author         4ndr0666
-// @version      6.6.0
+// @version      6.7.0
 // @description    Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)
 // @downloadURL    https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
 // @updateURL      https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20LinkMaster%CE%A8.user.js
@@ -44,6 +44,12 @@
 // @connect        cdninstagram.com
 // @connect        fbcdn.net
 // @connect        instagram.com
+// @connect        turbo.cr
+// @connect        saint2.su
+// @connect        pornhub.com
+// @connect        imagepond.com
+// @connect        imagepost.com
+// @connect        f95zone.to
 // ==/UserScript==
 
 /* ══ kernel/net.js (inlined by tools/build.mjs — edit kernel/, not here) ══ */
@@ -1844,6 +1850,14 @@ const __4NDR0_NET_API__ = (function () {
     /:\/\/([a-z0-9-]+\.)?streamtape\.com/i,
     /:\/\/([a-z0-9-]+\.)?voe\.sx/i,
     /:\/\/([a-z0-9-]+\.)?fapello\.com/i,
+    /:\/\/([a-z0-9-]+\.)?imagepond\.(com|net)/i,
+    /:\/\/([a-z0-9-]+\.)?imagepost\.com/i,
+    /:\/\/([a-z0-9-]+\.)?socialmediagirls\.com/i,
+    /:\/\/([a-z0-9-]+\.)?candidshinygirls\.com/i,
+    /:\/\/([a-z0-9-]+\.)?goonbox\.(com|net|cc)/i,
+    /:\/\/([a-z0-9-]+\.)?f95zone\.(to|net|cc)/i,
+    /:\/\/([a-z0-9-]+\.)?mediafire\.com/i,
+    /:\/\/([a-z0-9-]+\.)?turbocdn\.st/i,
     // [C3] Instagram hosting rules — media CDNs (any label depth) + media-bearing
     // IG path scopes only, so Host Mode never floods with IG navigation links.
     /:\/\/([a-z0-9-]+\.)*cdninstagram\.com/i,
@@ -2104,8 +2118,8 @@ const escape = { '&': '&amp;', '<': '&lt;', '>': '&gt;', "'": '&#39;', '"': '&qu
     document.querySelectorAll("video, audio").forEach(el => {
       if (el.src && isMediaFile(el.src.trim()) && !isJunkMedia(el.src.trim())) links.add(el.src.trim());
       el.querySelectorAll("source[src]").forEach(src => {
-const url = src.src.trim();
-        if (isMediaFile(url) && !isJunkMedia(url)) links.add(url);
+        const url = src.src.trim();
+        if (url && isMediaFile(url) && !isJunkMedia(url)) links.add(url);
       });
     });
     // [G12] poster frames — frequently the only media-bearing attribute on
