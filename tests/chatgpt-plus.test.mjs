@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * tests/chatgpt-plus.test.mjs — Isolated Unit & E2E Integration Suite for 4ndr0tools - ChatGPT++ (v1.11.0)
+ * tests/chatgpt-plus.test.mjs — Isolated Unit & E2E Integration Suite for 4ndr0tools - ChatGPT++ (v1.12.0)
  * Validates 2026 ChatGPT DOM selectors (__composer-pill, menuitemradio, data-composer-input,
  * data-message-model-slug, React Fiber recommit), GPT-5.6 protocol lock (/backend-api/f/conversation,
  * /backend-api/conversation/init, /backend-api/models, /backend-api/settings/user_last_used_model_config),
@@ -231,11 +231,11 @@ function test(name, fn) {
   );
 }
 
-console.log("── tests/chatgpt-plus.test.mjs (v1.11.0) ──────────────────────────");
+console.log("── tests/chatgpt-plus.test.mjs (v1.12.0) ──────────────────────────");
 
 await test("1. Isolated pure helpers (IDs, escaping, reset ISO, assetExt, effort normalization)", () => {
   const { api } = createHarness();
-  assert.equal(api.VERSION, "1.11.0");
+  assert.equal(api.VERSION, "1.12.0");
   assert.equal(api.projectIdOf("/g/g-p-6af8b01abd548191a09277a2c3a6f0bc-images/c/11111111-2222-3333-4444-555555555555"), "g-p-6af8b01abd548191a09277a2c3a6f0bc-images");
   assert.equal(api.baseProjectIdOf("g-p-6af8b01abd548191a09277a2c3a6f0bc-images"), "g-p-6af8b01abd548191a09277a2c3a6f0bc");
   assert.equal(api.convIdOf("/c/11111111-2222-3333-4444-555555555555"), "11111111-2222-3333-4444-555555555555");

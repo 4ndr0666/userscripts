@@ -2,7 +2,7 @@
 // @name         4ndr0tools - ChatGPT++
 // @namespace    https://github.com/4ndr0666/userscripts
 // @author       4ndr0666
-// @version      1.11.0
+// @version      1.12.0
 // @description  Send one image prompt (with held reference images, smart stop, auto-model alternation, auto-clarification, failed-thread cleanup, and accurate live usage limits) to ChatGPT many times, pick model/effort, watch usage limits, and see the images in a live gallery.
 // @icon         data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%20128%20128%22%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
 // @downloadURL  https://github.com/4ndr0666/userscripts/raw/refs/heads/main/dist/4ndr0tools%20-%20ChatGPT++.user.js
@@ -26,7 +26,7 @@
   pageWin.__bulkimgLoaded = true;
 
   const TAG = '[BulkImg]';
-  const VERSION = '1.11.0';
+  const VERSION = '1.12.0';
   const STORE_KEY = 'bulkimg:settings';
   const HELD_ATTACH_KEY = 'bulkimg:held-attachments';
   const HELD_FILES_KEY = 'bulkimg:held-files';
@@ -66,9 +66,19 @@
   const generating = () => $$(SEL.stop).some(visible);
 
   // Passive SSE stream tracker for POST /backend-api/f/conversation text/event-stream responses.
+  const SSE_STALE_MS = 180_000;
   let activeSseStreams = 0;
+  let sseLastActivity = 0;
+  const activeSseControllers = new Set();
   let lastSseConv = { id: null, at: 0 };
-  const isStreamActive = () => activeSseStreams > 0;
+  const isStreamActive = () => {
+    if (activeSseStreams <= 0) return false;
+    if (sseLastActivity > 0 && Date.now() - sseLastActivity > SSE_STALE_MS) {
+      activeSseStreams = 0;
+      return false;
+    }
+    return true;
+  };
   const getLastSseConvId = () => lastSseConv.id;
   const getRecentSseConvId = (sinceMs) => (lastSseConv.id && lastSseConv.at >= sinceMs ? lastSseConv.id : null);
 
@@ -159,8 +169,12 @@
   // (R6-3) Signed asset URLs carry an extension; derive it honestly instead
   // of hardcoding .png (webp/jpeg assets used to download named *.png).
   const assetExt = (url, fallback = 'png') => {
-    const m = String(url || '').split('?')[0].match(/\.(jpe?g|png|webp|gif|bmp|avif)$/i);
-    return m ? m[1].toLowerCase() : fallback;
+    const s = String(url || '');
+    const [pathPart, queryPart = ''] = s.split('?');
+    const pathMatch = pathPart.match(/\.(jpe?g|png|webp|gif|bmp|avif)$/i);
+    if (pathMatch) return pathMatch[1].toLowerCase();
+    const qMatch = queryPart.match(/(?:^|&)(?:format|fmt)=(jpe?g|png|webp|gif|bmp|avif)(?:&|$)/i);
+    return qMatch ? qMatch[1].toLowerCase() : fallback;
   };
 
   // ---------- Model Switcher Mode & Permanent 5.6 Pin (2026 DOM + Protocol Lock) ----------
@@ -311,6 +325,7 @@
     const active = editors.find((el) => el === document.activeElement || (typeof el.contains === 'function' && el.contains(document.activeElement)));
     const ordered = active ? [active, ...editors.filter((e) => e !== active)] : editors;
     const effortSlug = normalizeEffortValue(targetEffort);
+    const currentConvId = convIdOf(location.pathname);
     const now = Date.now();
     for (const editor of ordered) {
       let el = editor;
@@ -324,6 +339,7 @@
         for (const f of [fiber, fiber.alternate]) {
           const p = f && f.memoizedProps;
           if (p && typeof p.onModelChange === 'function' && p.selectedModel && typeof p.selectedModel.slug === 'string') {
+            if (typeof p.conversationId === 'string' && /^[0-9a-f]{8}-[0-9a-f-]{27}$/i.test(p.conversationId) && currentConvId && p.conversationId.toLowerCase() !== currentConvId.toLowerCase()) continue;
             const convKey = `${p.conversationId || location.pathname}:${targetSlug}:${effortSlug || ''}`;
             const alreadyMatched = p.selectedModel.slug === targetSlug &&
               (!effortSlug || (p.selectedModel.thinkingEffort || p.selectedModel.thinking_effort) === effortSlug);
@@ -503,7 +519,12 @@
   function findComposerFileInput() {
     const ed = $(SEL.editor);
     const form = ed && typeof ed.closest === 'function' ? ed.closest('form') : null;
-    if (form && typeof form.querySelector === 'function') {
+    if (form && typeof form.querySelectorAll === 'function') {
+      const formInputs = [...form.querySelectorAll('input[type="file"]')];
+      const visFormInp = formInputs.find(visible);
+      if (visFormInp) return visFormInp;
+      if (formInputs.length) return formInputs[0];
+    } else if (form && typeof form.querySelector === 'function') {
       const formInp = form.querySelector('input[type="file"]');
       if (formInp) return formInp;
     }
@@ -513,7 +534,8 @@
       if (aria.includes('project') || aria.includes('library') || aria.includes('knowledge')) return false;
       return true;
     });
-    return candidates[candidates.length - 1] || null;
+    const visCandidate = candidates.find(visible);
+    return visCandidate || candidates[candidates.length - 1] || null;
   }
 
   function dataUrlToFile(dataUrl, name, mimeType) {
@@ -634,11 +656,6 @@
     purgeLegacyHeldStorage();
     onHeldChange();
   }
-
-  // (R6-5) The stateless v1.6+ design keeps held images in memory only; the
-  // legacy persistence shims (persistHeldState / restoreHeldFilesFromStorage /
-  // hasHeldImages) were removed — the first two were no-op stubs whose names
-  // lied about the design, the third had zero callers.
 
   function captureAttachmentsFromBody(b) {
     if (!holdEnabled || !b || !Array.isArray(b.messages) || !b.messages.length) return false;
@@ -771,7 +788,10 @@
 
     if (attached) {
       await sleep(300);
-      await waitFor(() => isCancelled() || !$$(SEL.uploading).some(visible), 30_000, 250);
+      const uploadDone = await waitFor(() => isCancelled() || !$$(SEL.uploading).some(visible), 30_000, 250);
+      if (!uploadDone && !isCancelled()) {
+        console.warn(TAG, 'held image upload indicator still visible after 30s; proceeding cautiously');
+      }
     }
     return attached;
   }
@@ -839,8 +859,10 @@
     } catch {}
   }
 
-  async function api(path, opts = {}) {
-    if (!tok.t || Date.now() - tok.at > 4 * 60_000) {
+  let tokenRefreshPromise = null;
+  async function refreshToken() {
+    if (tokenRefreshPromise) return tokenRefreshPromise;
+    tokenRefreshPromise = (async () => {
       try {
         const s = await pageFetch('/api/auth/session', { credentials: 'same-origin' }).then((r) => r.json());
         const access = s && (s.accessToken || s.access_token || s.user?.accessToken);
@@ -849,7 +871,16 @@
         }
       } catch (e) {
         if (!tok.t) console.warn(TAG, 'session fetch fallback', e);
+      } finally {
+        tokenRefreshPromise = null;
       }
+    })();
+    return tokenRefreshPromise;
+  }
+
+  async function api(path, opts = {}) {
+    if (!tok.t || Date.now() - tok.at > 4 * 60_000) {
+      await refreshToken();
       if (!tok.t) throw new Error('not signed in (no access token from /api/auth/session)');
     }
     const did = getDeviceId();
@@ -1181,14 +1212,14 @@
   }
 
   // ---------- Nuance 3: Auto-Answer Assistant Clarification / Open-Ended Questions ----------
-  const CLARIFY_RE = /\?|clarif|how\s+many\s+panel|panel\s+amount|grid\s+composite|layout|aspect\s+ratio|which\s+(?:one|style|version|option|layout)|would\s+you\s+(?:like|prefer)|do\s+you\s+(?:want|prefer)|please\s+(?:specify|confirm|let\s+me\s+know)|before\s+I\s+(?:generate|create|draw)|should\s+I\s+(?:use|make|include)/i;
+  const CLARIFY_KEYWORD_RE = /clarif|how\s+many\s+panel|panel\s+amount|grid\s+composite|layout|aspect\s+ratio|which\s+(?:one|style|version|option|layout)|would\s+you\s+(?:like|prefer)|do\s+you\s+(?:want|prefer)|please\s+(?:specify|confirm|let\s+me\s+know)|before\s+I\s+(?:generate|create|draw)|should\s+I\s+(?:use|make|include)/i;
   const HARD_REFUSAL_RE = /\b(?:violates?\s+our\s+(?:content\s+)?polic(?:y|ies)|cannot\s+generate\s+(?:explicit|nsfw|harmful)|against\s+my\s+safety\s+guidelines)\b/i;
 
   function isAssistantClarificationQuestion(text) {
     const t = String(text || '').replace(/\s+/g, ' ').trim();
-    if (!t) return false;
-    if (HARD_REFUSAL_RE.test(t) && !t.includes('?')) return false;
-    return CLARIFY_RE.test(t);
+    if (!t || t.length > 600) return false;
+    if (HARD_REFUSAL_RE.test(t)) return false;
+    return t.includes('?') && CLARIFY_KEYWORD_RE.test(t);
   }
 
   function buildClarificationReply(questionText, customTemplate) {
@@ -1292,17 +1323,29 @@
     return rewriteBodyDetailed(b).mutated;
   }
 
-  async function observeConversationStream(clonedRes) {
+  async function observeConversationStream(clonedRes, abortSignal = null) {
     if (!clonedRes || !clonedRes.body || typeof clonedRes.body.getReader !== 'function') return;
+    if (abortSignal && abortSignal.aborted) return;
     activeSseStreams += 1;
+    sseLastActivity = Date.now();
     let reader = null;
+    const onAbort = () => {
+      if (reader && typeof reader.cancel === 'function') {
+        try { reader.cancel(); } catch {}
+      }
+    };
+    if (abortSignal && typeof abortSignal.addEventListener === 'function') {
+      abortSignal.addEventListener('abort', onAbort, { once: true });
+    }
     try {
       reader = clonedRes.body.getReader();
       const decoder = typeof TextDecoder === 'function' ? new TextDecoder() : null;
       let buf = '';
       for (;;) {
+        if (abortSignal && abortSignal.aborted) break;
         const { done, value } = await reader.read();
         if (done) break;
+        sseLastActivity = Date.now();
         const chunk = typeof value === 'string'
           ? value
           : (decoder ? decoder.decode(value, { stream: true }) : String(value || ''));
@@ -1329,6 +1372,9 @@
         }
       }
     } catch {} finally {
+      if (abortSignal && typeof abortSignal.removeEventListener === 'function') {
+        try { abortSignal.removeEventListener('abort', onAbort); } catch {}
+      }
       activeSseStreams = Math.max(0, activeSseStreams - 1);
       if (reader && typeof reader.releaseLock === 'function') {
         try { reader.releaseLock(); } catch {}
@@ -1458,7 +1504,11 @@
         try {
           const ct = res.headers && typeof res.headers.get === 'function' ? String(res.headers.get('content-type') || '') : '';
           if (ct.includes('text/event-stream') && typeof res.clone === 'function') {
-            observeConversationStream(res.clone());
+            const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+            if (ctrl) activeSseControllers.add(ctrl);
+            observeConversationStream(res.clone(), ctrl ? ctrl.signal : null).finally(() => {
+              if (ctrl) activeSseControllers.delete(ctrl);
+            });
           }
         } catch {}
       } else if (res && !res.ok && res.status === 429 && (path.startsWith('/backend-api/f/conversation') || path === '/backend-api/conversation')) {
@@ -1763,12 +1813,6 @@
                   job.note = 'Image asset generated, but signed download URL request was blocked or failed.';
                 }
               } else if (job.images.length > 0) {
-                // (R6-4) Partial download failure: MAX_DL_RETRIES exists for
-                // exactly this window, but the old branch required
-                // images.length === 0 to arm it — a job that fetched 1 of 2
-                // images went straight to done with the second silently
-                // missing. Stay pending while the retry budget lasts so the
-                // next tick re-fetches only the missing ids.
                 if (dlFailed && (job.dlRetries || 0) < MAX_DL_RETRIES) {
                   job.dlRetries = (job.dlRetries || 0) + 1;
                 } else {
@@ -1783,9 +1827,6 @@
                   isAssistantClarificationQuestion(assistantText)
                 ) {
                   job.pendingClarification = assistantText;
-                  // (R6-1) The poller is the only consumer left standing in
-                  // the default non-wait mode — evaluateJobAfterSend's loop
-                  // has long returned by the time the question lands.
                   maybeAnswerPendingClarification(job, cfg);
                 } else {
                   job.state = 'failed';
@@ -1797,9 +1838,6 @@
               }
             } else if (Date.now() - job.sentAt > 15 * 60_000) {
               if (job.pendingClarification) {
-                // (R6-1) An unanswered clarification is a recoverable
-                // thread, not a dead one — report it honestly and NEVER
-                // auto-delete it out from under the operator.
                 job.state = 'failed';
                 job.note = `Clarification needed (unanswered — open the chat to reply): ${String(job.pendingClarification).slice(0, 200)}`;
               } else {
@@ -1828,26 +1866,13 @@
     return jobs[jobs.length - 1];
   }
 
-  // ---------- (R6-1) asynchronous clarification consumer ----------
-  // evaluateJobAfterSend's clarify loop only lives while the run loop is
-  // still standing on the job's chat. In the default non-wait mode ("New
-  // chat for each image" + no wait) the page moves on within ~1 s, the
-  // question lands tens of seconds later, and the poller used to set
-  // job.pendingClarification that nothing ever consumed: a 15-minute spin
-  // ending in a failure whose auto-clean then DELETED a perfectly
-  // recoverable thread — while "Auto-answer clarification questions" was
-  // ticked on. The poller now answers asynchronously whenever the page is
-  // actually sitting on the question's conversation and no run owns the
-  // composer (the run loop's own evaluateJobAfterSend covers the in-run
-  // window); every other case resolves through the timeout branch's honest
-  // clarify note with the thread left alive.
   const clarifyInFlight = new Set();
   function maybeAnswerPendingClarification(job, cfg) {
     if (!job || !job.pendingClarification) return;
     if (running || clarifyInFlight.has(job.n)) return;
     if (cfg && cfg.autoClarify === false) return;
     if ((job.clarifyCount || 0) >= MAX_CLARIFY_RETRIES) return;
-    if (convIdOf(location.pathname) !== job.convId) return; // not on this chat — cannot use the composer
+    if (convIdOf(location.pathname) !== job.convId) return;
     clarifyInFlight.add(job.n);
     (async () => {
       let lastQuestion = null;
@@ -1872,8 +1897,6 @@
           await pollGallery();
         }
       } catch (e) {
-        // The question was consumed but not answered — put it back so the
-        // timeout branch reports a clarify-pending thread (and keeps it).
         if (job.state === 'pending' && !job.pendingClarification && lastQuestion) {
           job.pendingClarification = lastQuestion;
         }
@@ -2396,11 +2419,6 @@
     q('#lbClose').addEventListener('click', closeLightbox);
     q('#lbChat').addEventListener('click', () => { if (lbJob) window.open(`/c/${lbJob.convId}`, '_blank', 'noopener,noreferrer'); });
     root.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeLightbox(); });
-    // (R6-3) The download anchor used to navigate with whatever signed URL
-    // the tile happened to capture — open a gallery hours later and the
-    // browser just fails on an expired link (the v1.4 asset-vault
-    // "downloads never die" guarantee, weakened by the v1.6 rewrite).
-    // The click now re-signs first, then navigates on the fresh URL.
     q('#lbDl').addEventListener('click', async (e) => {
       if (!lbImg) return;
       if (q('#lbDl').dataset.resigned === '1') { delete q('#lbDl').dataset.resigned; return; }
@@ -2526,6 +2544,10 @@
         if (modelLockDebounce) { clearTimeout(modelLockDebounce); modelLockDebounce = null; }
         if (modelLockObserver) { try { modelLockObserver.disconnect(); } catch {} modelLockObserver = null; }
         if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+        for (const ctrl of activeSseControllers) {
+          try { ctrl.abort(); } catch {}
+        }
+        activeSseControllers.clear();
       }, { once: true });
     }
   }
