@@ -1126,6 +1126,104 @@
         return bestUrl;
     }
 
+    // v7.9.0: freshest non-expired direct CDN media URL at/after a timestamp —
+    // complements latestPlaylistFromLedger so direct-MP4/media pages (e.g.
+    // c2rm-b.cdn.cr/storage/media/....mp4?token=...&ex=...) surface from the
+    // Module 3 passive sniffer instead of falling through to Tier E gateway links.
+    function latestCdnFromLedger(sinceTs = 0) {
+        let bestUrl = null;
+        let bestTs  = 0;
+        for (const [url, rec] of _urlLedger) {
+            if (rec.kind !== 'file' || rec.ts < sinceTs) continue;
+            if (typeof isSignedUrlExpired === 'function' && isSignedUrlExpired(url)) continue;
+            if (rec.ts >= bestTs) { bestTs = rec.ts; bestUrl = url; }
+        }
+        return bestUrl;
+    }
+
+    // v7.9.0: comprehensive live-DOM media extractor — scans all <video> and
+    // <source> elements (including open shadow roots) for currentSrc, src, and
+    // data-src attributes before falling back to direct CDN anchors. Prevents
+    // single-asset pages whose <video> uses child <source src="..."> or lazy
+    // currentSrc from falling through to dl.bunkr.*/file/<id> gateway URLs.
+    function extractLiveDomMediaUrl({ preferPlaylist = false } = {}) {
+        const resolveCandidate = (raw) => {
+            if (!raw || typeof raw !== 'string') return null;
+            const trimmed = raw.trim();
+            if (!trimmed || trimmed.startsWith('blob:') || trimmed.startsWith('data:')) return null;
+            let abs;
+            try { abs = new URL(trimmed, location.href).href; } catch (_) { return null; }
+            if (typeof isSignedUrlExpired === 'function' && isSignedUrlExpired(abs)) return null;
+            if (isMediaPlaylist(abs) || isCdnUrl(abs)) return abs;
+            const unwrapped = unwrapWebArchiveUrl(abs);
+            if (unwrapped && (isMediaPlaylist(unwrapped) || isCdnUrl(unwrapped))) return abs;
+            return null;
+        };
+
+        let firstCdn = null;
+        let firstPlaylist = null;
+        const consider = (raw) => {
+            const abs = resolveCandidate(raw);
+            if (!abs) return false;
+            if (isMediaPlaylist(abs)) {
+                if (!firstPlaylist) firstPlaylist = abs;
+                return preferPlaylist;
+            }
+            if (!firstCdn) firstCdn = abs;
+            return !preferPlaylist;
+        };
+
+        const roots = [document];
+        const seenRoots = new Set(roots);
+        const collectOpenShadowRoots = (root) => {
+            try {
+                for (const el of root.querySelectorAll('*')) {
+                    if (el.shadowRoot && !seenRoots.has(el.shadowRoot)) {
+                        seenRoots.add(el.shadowRoot);
+                        roots.push(el.shadowRoot);
+                        collectOpenShadowRoots(el.shadowRoot);
+                    }
+                }
+            } catch (_) { /* EAFP */ }
+        };
+        collectOpenShadowRoots(document);
+
+        for (const root of roots) {
+            let videos;
+            try { videos = root.querySelectorAll('video'); } catch (_) { continue; }
+            for (const v of videos) {
+                if (consider(v.currentSrc)) return firstPlaylist || firstCdn;
+                if (consider(v.src)) return firstPlaylist || firstCdn;
+                if (consider(v.getAttribute('src'))) return firstPlaylist || firstCdn;
+                if (consider(v.getAttribute('data-src'))) return firstPlaylist || firstCdn;
+                for (const s of v.querySelectorAll('source')) {
+                    if (consider(s.src)) return firstPlaylist || firstCdn;
+                    if (consider(s.getAttribute('src'))) return firstPlaylist || firstCdn;
+                    if (consider(s.getAttribute('data-src'))) return firstPlaylist || firstCdn;
+                }
+            }
+            let sources;
+            try { sources = root.querySelectorAll('source[src], source[data-src]'); } catch (_) { continue; }
+            for (const s of sources) {
+                if (consider(s.src)) return firstPlaylist || firstCdn;
+                if (consider(s.getAttribute('src'))) return firstPlaylist || firstCdn;
+                if (consider(s.getAttribute('data-src'))) return firstPlaylist || firstCdn;
+            }
+        }
+
+        if (!firstPlaylist && !firstCdn) {
+            for (const root of roots) {
+                let anchors;
+                try { anchors = root.querySelectorAll("a[href*='cdn'], a[download][href]"); } catch (_) { continue; }
+                for (const a of anchors) {
+                    if (consider(a.getAttribute('href'))) return firstPlaylist || firstCdn;
+                }
+            }
+        }
+
+        return preferPlaylist ? (firstPlaylist || firstCdn) : (firstCdn || firstPlaylist);
+    }
+
     GM_registerMenuCommand('📋 Copy URL Ledger (m3u8 + CDN)', copyUrlLedger);
 
     // v7.1.0: the vision's "copying of the m3u8 url" as a first-class export,
@@ -1775,10 +1873,24 @@
             }
         }
 
+        let currentPageCdnFallback = null;
+        if (isCurrentPageTarget) {
+            const liveDom = extractLiveDomMediaUrl({ preferPlaylist });
+            if (liveDom) {
+                if (!preferPlaylist || isMediaPlaylist(liveDom)) {
+                    console.log('[Ψ-4NDR0666] Live DOM media fast-path hit.');
+                    recordUrl(liveDom, 'dom');
+                    return liveDom;
+                }
+                currentPageCdnFallback = liveDom;
+            }
+        }
+
         if (
             isCurrentPageTarget &&
             _lastCdnMedia &&
             _lastCdnMediaTs >= _ledgerEpoch &&
+            !isSignedUrlExpired(_lastCdnMedia) &&
             (preferPlaylist
                 ? isMediaPlaylist(_lastCdnMedia)
                 : (isCdnUrl(_lastCdnMedia) || isMediaPlaylist(_lastCdnMedia)))
@@ -1786,6 +1898,13 @@
             console.log('[Ψ-4NDR0666] M3 passive intercept fast-path hit.');
             recordUrl(_lastCdnMedia, 'dom');
             return _lastCdnMedia;
+        }
+        if (isCurrentPageTarget && !currentPageCdnFallback) {
+            const ledgerCdn = latestCdnFromLedger(_ledgerEpoch);
+            if (ledgerCdn) currentPageCdnFallback = ledgerCdn;
+            else if (_lastCdnMedia && _lastCdnMediaTs >= _ledgerEpoch && !isSignedUrlExpired(_lastCdnMedia) && isCdnUrl(_lastCdnMedia)) {
+                currentPageCdnFallback = _lastCdnMedia;
+            }
         }
 
         // [LM-B3] resolve every raw candidate against the page it came from
@@ -1857,6 +1976,22 @@
             return null;
         };
 
+        // v7.9.0: inline-script direct CDN media sweep — catches signed CDN URLs
+        // embedded in player config / Next.js hydration scripts (e.g.
+        // https://c2rm-b.cdn.cr/storage/media/<uuid>.mp4?token=...&ex=...).
+        const sweepScriptTextForCdn = (doc, base) => {
+            for (const s of doc.querySelectorAll('script:not([src])')) {
+                const text = normalizeSniffText(s.textContent || '');
+                const matches = text.match(/(?:https?:)?\/\/[^\s"'<>\\]+\.(?:mp4|m4v|webm|mov|mkv|avi|flv|ts|mp3|flac|wav|m4a|zip|rar|7z)(?:\?[^\s"'<>\\]*)?/gi) || [];
+                for (const raw of matches) {
+                    const cleaned = raw.replace(/[.,;]+$/, '');
+                    const abs = accept(cleaned, base);
+                    if (abs && !isSignedUrlExpired(abs)) return abs;
+                }
+            }
+            return null;
+        };
+
         let gatewayUrl    = null;
         const initialReferer = targetUrl;
 
@@ -1885,8 +2020,15 @@
                 const ogAbs   = ogVideo ? accept(ogVideo.getAttribute('content'), targetUrl) : null;
                 const hlsSrc  = doc.querySelector("source[type*='mpegurl' i][src]");
                 const hlsAbs  = hlsSrc ? accept(hlsSrc.getAttribute('src'), targetUrl) : null;
-                const videoSrc = doc.querySelector('source[src], video[src]');
-                const vidAbs   = videoSrc ? accept(videoSrc.getAttribute('src'), targetUrl) : null;
+                let vidAbs = null;
+                let playlistVidAbs = null;
+                for (const el of doc.querySelectorAll('source[src], source[data-src], video[src], video[data-src]')) {
+                    const raw = el.getAttribute('src') || el.getAttribute('data-src');
+                    const abs = accept(raw, targetUrl);
+                    if (!abs) continue;
+                    if (!vidAbs) vidAbs = abs;
+                    if (!playlistVidAbs && isMediaPlaylist(abs)) playlistVidAbs = abs;
+                }
                 let firstAnchorAbs = null;
                 let playlistAnchorAbs = null;
                 for (const anchor of doc.querySelectorAll(CDN_ANCHOR_SEL)) {
@@ -1904,7 +2046,7 @@
                         (hlsAbs && isMediaPlaylist(hlsAbs) ? hlsAbs : null) ||
                         sweepScriptTextForPlaylist(doc, targetUrl) ||
                         (ogAbs && isMediaPlaylist(ogAbs) ? ogAbs : null) ||
-                        (vidAbs && isMediaPlaylist(vidAbs) ? vidAbs : null) ||
+                        playlistVidAbs ||
                         playlistAnchorAbs ||
                         hlsAbs;
                     if (m3u8Hit) {
@@ -1913,7 +2055,7 @@
                     }
                 }
 
-                const fileHit = ogAbs || hlsAbs || vidAbs || firstAnchorAbs;
+                const fileHit = ogAbs || hlsAbs || vidAbs || firstAnchorAbs || sweepScriptTextForCdn(doc, targetUrl) || currentPageCdnFallback;
                 if (fileHit) {
                     recordUrl(fileHit, 'dom');
                     return fileHit;
@@ -1937,7 +2079,13 @@
             }
         }
 
-        if (!gatewayUrl) return null; // nothing deeper exists to surface
+        if (!gatewayUrl) {
+            if (currentPageCdnFallback) {
+                recordUrl(currentPageCdnFallback, 'dom');
+                return currentPageCdnFallback;
+            }
+            return null; // nothing deeper exists to surface
+        }
 
         console.log(`[Ψ-4NDR0666] Extracting from gateway: ${gatewayUrl}`);
         // v7.3.0: gateway hop consolidated into fetchPageHop (Module 6.55).
@@ -1980,6 +2128,20 @@
                 recordUrl(finalUrl, 'gateway');
                 return finalUrl;
             }
+        }
+        for (const el of doc.querySelectorAll('source[src], source[data-src], video[src], video[data-src]')) {
+            const finalUrl = accept(el.getAttribute('src') || el.getAttribute('data-src'), gatewayUrl);
+            if (finalUrl) {
+                console.log(`[Ψ-4NDR0666] Gateway media element resolved: ${finalUrl}`);
+                recordUrl(finalUrl, 'gateway');
+                return finalUrl;
+            }
+        }
+        const gwScriptCdn = sweepScriptTextForCdn(doc, gatewayUrl) || currentPageCdnFallback;
+        if (gwScriptCdn) {
+            console.log(`[Ψ-4NDR0666] Gateway script/live CDN resolved: ${gwScriptCdn}`);
+            recordUrl(gwScriptCdn, 'gateway');
+            return gwScriptCdn;
         }
 
         // v7.4.0 [LM-parity Tier E]: LinkMaster-grade terminal fallback — when
@@ -2763,11 +2925,14 @@
                     e.stopPropagation();
                     dlGlyph.replaceChildren(psiSpinnerGlyph());
 
-                    // Tier A: video.currentSrc (fastest — player already running)
-                    const vidEl = document.querySelector('video');
-                    if (vidEl?.currentSrc && !vidEl.currentSrc.startsWith('blob:') && isCdnUrl(vidEl.currentSrc)) {
+                    // Tier A: live DOM <video>/<source> or passive sniffer CDN hit
+                    const liveDlUrl = extractLiveDomMediaUrl({ preferPlaylist: false }) ||
+                        latestCdnFromLedger(_ledgerEpoch) ||
+                        (_lastCdnMedia && _lastCdnMediaTs >= _ledgerEpoch && !isSignedUrlExpired(_lastCdnMedia) && isCdnUrl(_lastCdnMedia)
+                            ? _lastCdnMedia : null);
+                    if (liveDlUrl && isCdnUrl(liveDlUrl)) {
                         dlGlyph.replaceChildren(psiDownloadGlyph());
-                        nativeDownload(vidEl.currentSrc);
+                        nativeDownload(liveDlUrl);
                         return;
                     }
 
@@ -2841,20 +3006,21 @@
                     streamGlyph.style.color       = '#fff';
                     streamGlyph.style.borderColor = '';
 
-                    // Tier A: video.currentSrc
-                    const vidEl = document.querySelector('video');
-                    let streamUrl = (vidEl?.currentSrc && !vidEl.currentSrc.startsWith('blob:') &&
-                                     (isCdnUrl(vidEl.currentSrc) || isMediaPlaylist(vidEl.currentSrc)))
-                        ? vidEl.currentSrc
-                        : null;
+                    // Tier A: live DOM <video>/<source>/CDN anchor scan
+                    let streamUrl = extractLiveDomMediaUrl({ preferPlaylist: true });
 
-                    // v7.1.0 Tier A2: HLS video pages expose the m3u8 only
-                    // through hls.js network traffic — the Module 3 sniffer
-                    // records it as it loads. The freshest playlist for THIS
-                    // page epoch outranks the file-URL tiers: the stream glyph
-                    // is the vision's "copying of the m3u8 url" surface.
-                    if (!streamUrl && vidEl) {
-                        streamUrl = latestPlaylistFromLedger(_ledgerEpoch);
+                    // v7.1.0 / v7.9.0 Tier A2: passive sniffer URL ledger —
+                    // prefer an m3u8 playlist for this page epoch if captured,
+                    // otherwise surface the freshest non-expired CDN media URL
+                    // captured for this page before falling back to remote hops.
+                    const livePlaylist = latestPlaylistFromLedger(_ledgerEpoch);
+                    if (livePlaylist) {
+                        streamUrl = livePlaylist;
+                    } else if (!streamUrl) {
+                        streamUrl = latestCdnFromLedger(_ledgerEpoch) ||
+                            (_lastCdnMedia && _lastCdnMediaTs >= _ledgerEpoch && !isSignedUrlExpired(_lastCdnMedia) &&
+                             (isCdnUrl(_lastCdnMedia) || isMediaPlaylist(_lastCdnMedia))
+                                ? _lastCdnMedia : null);
                     }
 
                     // Tier B: 3-hop API pipeline
@@ -2886,18 +3052,24 @@
                     };
                     if (streamUrl && !isMediaPlaylist(streamUrl)) {
                         try {
-                            const playlist = await resolveDomStreamUrl(resolveTargetUrl(), { preferPlaylist: true });
+                            const playlist = await resolveDomStreamUrl(window.location.href, { preferPlaylist: true });
                             if (playlist && isMediaPlaylist(playlist)) streamUrl = playlist;
                         } catch (_) { console.debug('BUNKR interceptor:', _); /* EAFP — keep the pipeline URL */ }
                     }
 
-                    // Tier C: DOM gateway — playlist-preferring resolver.
-                    // v7.4.0: allowGateway (Tier E) — when every strict tier
-                    // fails, surface the download vector itself instead of
-                    // nothing (LinkMaster "always resolves" parity).
+                    // Tier C: DOM resolver — always scan the current file page
+                    // first (without gateway fallback) so embedded <video>,
+                    // <source>, and script CDN URLs resolve before touching
+                    // dl.bunkr.*/file/<id>. Only fall back to Tier E gateway
+                    // vector if every strict tier fails.
                     if (!streamUrl) {
                         const targetUrl = resolveTargetUrl();
-                        streamUrl = await resolveDomStreamUrl(targetUrl, { preferPlaylist: true, allowGateway: true });
+                        if (targetUrl !== window.location.href) {
+                            streamUrl = await resolveDomStreamUrl(window.location.href, { preferPlaylist: true, allowGateway: false });
+                        }
+                        if (!streamUrl) {
+                            streamUrl = await resolveDomStreamUrl(targetUrl, { preferPlaylist: true, allowGateway: true });
+                        }
 
                         // v7.2.0 Tier D: Ψ-ARCHIVE — the page is dead live;
                         // pull the m3u8/CDN URL out of the archived copy.

@@ -187,9 +187,9 @@
    "version": "7.8.2",
    "description": "Direct URL routing, auto-sort, hide visited, bypass dl gateway, bulk download, m3u8/CDN URL aggregation (page-context net-hook + per-item stream glyphs + album-wide STREAMS aggregation), broken-link repair, power-user hotkeys, LinkMaster-grade m3u8 stream resolution with gateway fallback, MPV dispatch (URI/bridge), web-archive dead-CDN resurrection (archive.org / archive.is), captcha-aware transport retry",
    "family": "media & links",
-   "sha256": "9b5bd701820cfdbee0a641b5ca0b2062808a6c7b3e9dcd5dfd67ff85835d5c03",
-   "lines": 5286,
-   "bytes": 281953,
+   "sha256": "0b55903593fa1546b940175b10997fe34e4b91046dbefe095efbfd4d29c7177c",
+   "lines": 5458,
+   "bytes": 290580,
    "matches": [],
    "includes": [
     "/^[^:]*?:\\/\\/bunkr{1,3}\\.[^/]*?\\/.*?$/",
@@ -1728,5 +1728,9 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
+<<<<<<< Updated upstream
  "digest": "6677de9185392882a2d0b0b48c94949aa3b7193056562b2d56c4e619d21f852e"
+=======
+ "digest": "c3805de1cbd18802126373839029192e6de7b4fa9dfb59af48e6ff3789570c65"
+>>>>>>> Stashed changes
 }
