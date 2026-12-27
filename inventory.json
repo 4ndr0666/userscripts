@@ -444,12 +444,12 @@
   {
    "file": "4ndr0tools - Confirmation Bypass.user.js",
    "name": "4ndr0tools - Confirmation Bypass",
-   "version": "4.1.8",
+   "version": "4.1.9",
    "description": "Reveals forum invisi-text, view all replies, rewrite redirect links. Download Gate: bypass all confirmation pages on all sites, glass overlay copy/download URL (incl. vidara embeds on xcandid), auto-solve Altcha, auto-click download. Turbo: embed routing, upload injector. Util: external link safety, right-click scrollbar to top.",
    "family": "forums",
-   "sha256": "ff4a0ca44663bc2175be4d5a40dc5eff26b90ce567eddfe8e7062ed6a923d511",
-   "lines": 1598,
-   "bytes": 89035,
+   "sha256": "c85d97f0df685604a996230f6bc40728ad9ab6f8787deeab51162c5584bfd655",
+   "lines": 1450,
+   "bytes": 78768,
    "matches": [
     "*://forums.socialmediagirls.com/*",
     "*://forums.socialmediagirls.com/goto/link-confirmation*",
@@ -1728,5 +1728,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "67059e55743306437f6317d8030073bceba23df1b6060a887554a289422f1f74"
+ "digest": "6677de9185392882a2d0b0b48c94949aa3b7193056562b2d56c4e619d21f852e"
 }

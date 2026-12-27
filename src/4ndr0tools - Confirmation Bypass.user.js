@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         4ndr0tools - Confirmation Bypass
 // @namespace    https://github.com/4ndr0666/userscripts
-// @version      4.1.8
+// @version      4.1.9
 // @author       4ndr0666
 // @description  Reveals forum invisi-text, view all replies, rewrite redirect links. Download Gate: bypass all confirmation pages on all sites, glass overlay copy/download URL (incl. vidara embeds on xcandid), auto-solve Altcha, auto-click download. Turbo: embed routing, upload injector. Util: external link safety, right-click scrollbar to top.
 // @icon         data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20128%20128%22%20fill%3D%22none%22%20stroke%3D%22%2300E5FF%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M%2064%2C12%20A%2052%2C52%200%201%201%2063.9%2C12%20Z%22%20stroke-dasharray%3D%2221.78%2021.78%22%20stroke-width%3D%222%22%2F%3E%3Cpath%20d%3D%22M%2064%2C20%20A%2044%2C44%200%201%201%2063.9%2C20%20Z%22%20stroke-dasharray%3D%2210%2010%22%20stroke-width%3D%221.5%22%20opacity%3D%220.7%22%2F%3E%3Cpath%20d%3D%22M64%2030%20L91.3%2047%20L91.3%2081%20L64%2098%20L36.7%2081%20L36.7%2047%20Z%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%2267%22%20text-anchor%3D%22middle%22%20dominant-baseline%3D%22middle%22%20fill%3D%22%2300E5FF%22%20stroke%3D%22none%22%20font-size%3D%2256%22%20font-weight%3D%22700%22%20font-family%3D%22Cinzel%20Decorative%2C%20serif%22%3E%CE%A8%3C%2Ftext%3E%3C%2Fsvg%3E
@@ -115,7 +115,7 @@
 // identities in one console since promotion; 4-c F04); the v4.0.4 suite
 // banner at boot is the single identity.
 // 4.0.1 (suite v1.4.0): 3lectric-Glass universality pass — spec palette (rgba(10,19,26,α) · #00E5FF · #67E8F9 · #ff0055) · JetBrains Mono / Orbitron · 150ms ease-in-out · Ψ branding.
-console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Confirmation Bypass v4.1.8 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px');
+console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Confirmation Bypass v4.1.9 — 3LECTRIC-GLASS Ψ · GUP-certified', 'background:#000;color:#00E5FF;font-weight:bold;font-family:monospace;padding:4px');
 
 
 /* ═══ SUITE PROMOTION 4.0.0 ═══════════════════════════════════════════
@@ -956,9 +956,14 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Confirmation Bypass v4.1
          * ('Download File ↓', 'Download file…') — word characters still end
          * the match, so prose tails ('…file and more') stay excluded. */
         const TEXT_FALLBACK = /^\s*download\s+(the\s+)?file\b[\s\W]*$/i;
-        const GRACE_MS  = 300;  // legacy v3.5.2 grace — restored 4.1.0 (2-b F03)
-        const REARM_MS  = 1600; // swallow window before the single re-arm
-        const MAX_CLICKS = 2;
+        const GRACE_MS  = 300;  // post-enable / post-Altcha settle grace
+        /* v4.1.9: single-shot click budget (MAX_CLICKS = 1). On turbo.cr a
+         * Content-Disposition: attachment download neither navigates away nor
+         * mutates the DOM, so the legacy v4.1.0 REARM_MS=1600 re-arm fired
+         * click #2 on every successful download. Now that v4.1.6 captcha-aware
+         * gating defers click #1 until Altcha is verified and the button is
+         * enabled, a single landed click is exact and idempotent. */
+        const MAX_CLICKS = 1;
         /* v4.1.6 (16a F02): the PoW gate — .altcha state vocabulary shared
          * with U_Altcha_Solver's own scan ('unverified' | 'verifying'). An
          * 'error' widget does NOT gate (the click is legacy-timed — earlier
@@ -966,24 +971,17 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Confirmation Bypass v4.1
         const ALTCHA_UNVERIFIED_SEL = '.altcha[data-state="unverified"], .altcha[data-state="verifying"]';
         const CAPTCHA_WAIT_MAX_MS = 15000; // bounded: the legacy click still fires if a widget never resolves
 
-        const landingHref = window.location.href;
         const scheduled = new WeakSet();
         let clicks = 0;
-        let captchaCapped = false;      // 16a F02: the wait cap fired — gate opens permanently
-        let captchaCapTimer = null;     // 16a F02: the one-shot cap timer
+        let captchaCapped = false;         // 16a F02: the wait cap fired — gate opens permanently
+        let captchaCapTimer = null;        // 16a F02: the one-shot cap timer
         let captchaDeferredLogged = false; // 16a F02: the single deferral evidence line
         let obs = null;
-        let rearmLabel = ''; // 7b F17: the label at click time — a busy control usually swaps it
-        let clickedNode = null; // 8b F07/F16: element identity of click #1
-        let reactionWindow = null; // 10b F04: the ACTIVE per-window reaction flag { reacted } — one per click, retired with its observer
-        let reactionObs = null; // 8b F07: the 1.5 s reaction window observer
-        let attemptDebounce = null; // 8b F18: 120 ms coalescer (hoisted for the disconnect cleanup)
+        let attemptDebounce = null;        // 8b F18: 120 ms coalescer (hoisted for disconnect cleanup)
 
         const findButton = () => {
             const btn = document.querySelector(SELECTOR);
             if (btn) return btn;
-            // Markup drift fallback: any SHORT-labelled 'download file' control
-            // (v4.1.1 7b F18: long-text elements are prose, not controls).
             for (const el of document.querySelectorAll('button, a[role="button"], a')) {
                 const label = (el.textContent || '').trim();
                 if (label.length <= 40 && TEXT_FALLBACK.test(label)) return el;
@@ -991,12 +989,6 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Confirmation Bypass v4.1
             return null;
         };
 
-        /* v4.1.6 (16a F02): the captcha-aware timing helpers — see the unit
-         * header. altchaSolving reads the PAGE's own truth (the widget's
-         * data-state), never our solver's dispatch: a synthetic check event
-         * proves intent, the state flip proves the PoW actually ran. The
-         * probe itself is fail-open (a throw degrades to the legacy timing,
-         * never a wedged trigger). */
         const altchaSolving = () => {
             try {
                 return document.querySelector(ALTCHA_UNVERIFIED_SEL) !== null;
@@ -1029,182 +1021,46 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Confirmation Bypass v4.1
 
         const clickDownload = (btn) => {
             if (btn.hasAttribute('data-cb4-dl-clicked')) return true;
-            /* v4.1.7 (r17 F02): the click budget is enforced at the ONE choke
-             * point every path flows through (boot attempt, observer
-             * attempt, rearm re-click, cap-timer attempt) — the old code
-             * checked it only when SCHEDULING a rearm, so a node swap plus
-             * the still-armed cap timer could spend click #3 with
-             * MAX_CLICKS = 2. Settled-like-the-already-clicked: a no-op,
-             * never a new dispatch. */
             if (clicks >= MAX_CLICKS) return true;
             if (btn.disabled) return false; // captcha still solving — stay armed
             if (captchaGated()) return false; // 16a F02: never spend a click into the closed PoW gate
             btn.setAttribute('data-cb4-dl-clicked', 'true');
             clicks += 1;
-            /* v4.1.7 (r17 F02): a LANDED click settles the wait — the cap
-             * timer used to run to term on every successfully solved page
-             * (it cleared only in beforeunload) and print a FALSE 'captcha
-             * gate expired' evidence line at t=15 s, latching captchaCapped
-             * for good. The timer dies with the click; the deferral line
-             * re-arms so a genuinely NEW deferral logs its own evidence. */
             if (captchaCapTimer) { window.clearTimeout(captchaCapTimer); captchaCapTimer = null; }
             captchaDeferredLogged = false;
-            clickedNode = btn; // 8b F07/F16: identity, not visual state
-            rearmLabel = (btn.textContent || '').trim(); // 7b F17: label at click time
             console.log('[4ndr0tools] Download button triggered.');
             const view = btn.ownerDocument?.defaultView ?? null;
-            /* v4.1.3 (9a F01): the reaction window arms BEFORE the dispatch
-             * loop — dispatchEvent runs page click handlers SYNCHRONOUSLY,
-             * and handler-side DOM mutations (a toast/progress node appended
-             * outside the button: no btn-local class/label/aria change)
-             * committed inside the listener were invisible to a window armed
-             * after the loop, leaving pageReacted false and the re-arm
-             * double-dispatching exactly the handler-side-touch class the
-             * window exists to catch. Our own attribute write happened
-             * before this line, and synthetic event dispatch generates no
-             * records of its own — only page-code reactions land here. */
-            /* v4.1.4 (10b F04): the flag is PER-WINDOW — the window object
-             * carries its own reacted state, so a hypothetical overlapping
-             * window's still-live observer can never set the flag a LATER
-             * window's re-arm consumes (the stale-flag half of the 9a F04
-             * instance-capture class). */
-            const win = { reacted: false };
-            reactionWindow = win;
-            try {
-                reactionObs = new MutationObserver(() => { win.reacted = true; });
-                /* 9a F04: the self-disconnect timer closes over THIS instance —
-                 * the shared variable would disconnect whatever observer is
-                 * current when the timer fires (safe today only because
-                 * click #2 postdates click #1's window; any future overlapping
-                 * window would disconnect the wrong observer early). */
-                const ro = reactionObs;
-                reactionObs.observe(document.documentElement, { childList: true, subtree: true, attributes: true });
-                window.setTimeout(() => {
-                    ro.disconnect();
-                    if (reactionObs === ro) reactionObs = null;
-                    if (reactionWindow === win) reactionWindow = null; // 10b F04: retire with its observer
-                }, REARM_MS - 100);
-            } catch (reactionError) {
-                console.debug('[4ndr0tools] reaction window unavailable:', reactionError && reactionError.message);
-            }
             ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click'].forEach(type => {
                 btn.dispatchEvent(new MouseEvent(type, {
                     view, bubbles: true, cancelable: true, buttons: 1,
                 }));
             });
-            /* v4.1.2 (8b F07): the reaction window — any DOM mutation within
-             * 1.5 s of the click proves the page's handler fired (attribute
-             * flips, label swaps, handler-side DOM touches: spinners, progress
-             * elements, gating UI). The re-arm exists ONLY for the silent
-             * handler-not-ready case, so a reacted page suppresses click #2
-             * even when the button looks idle. Conservative by design:
-             * unrelated churn (an ad rotor) suppressing one re-click trades
-             * toward the LEGACY single-click behavior — the duplicate-download
-             * direction is the regression. */
             return true;
         };
 
-        // The swallow guard: if the click landed but the page never started
-        // navigating, the handler was not ready — clear the guard and allow
-        // exactly one re-click (MAX_CLICKS bounds the loop).
-        const scheduleRearm = () => {
-            const myWindow = reactionWindow; // 10b F04: bind THIS click's window — the re-arm consumes its own flag, never a successor's
-            window.setTimeout(() => {
-                if (window.location.href === landingHref) {
-                    const btn = findButton();
-                    /* v4.1.2 (8b F07/F16): node identity + the reaction window
-                     * — the visual-state heuristics alone still double-dispatched
-                     * on a label-static non-navigating download (the 4.1.0 re-arm
-                     * regression class), and an SPA node-swap made them
-                     * accidentally-safe (the stale rearmLabel comparison could
-                     * only read 'changed'). The re-click requires the SAME node
-                     * we clicked AND zero page reaction since. */
-                    if (btn && btn === clickedNode && !(myWindow && myWindow.reacted) && !btn.disabled) {
-                        /* v4.1.1 (7b F17): a Content-Disposition / <a download>
-                         * / fetch→blob save NEVER changes location.href — the
-                         * old re-arm treated that as 'handler not ready' and
-                         * double-dispatched a second download. The re-click
-                         * now requires the button to still look IDLE: not
-                         * aria-busy, no loading/spinner class, and an
-                         * UNCHANGED label (a downloading control usually
-                         * swaps its text or spins). */
-                        const busy = btn.getAttribute('aria-busy') === 'true'
-                            || /\b(loading|spinner|busy|progress)\b/i.test(String(btn.className || ''))
-                            || (btn.textContent || '').trim() !== rearmLabel;
-                        if (busy) return;
-                        btn.removeAttribute('data-cb4-dl-clicked');
-                        window.setTimeout(() => {
-                            if (clickDownload(btn)) return;
-                            /* v4.1.7 (r17 F02): the re-click was gated (the
-                             * captcha re-armed, or the button re-disabled) —
-                             * the 4.1.6 comment promised an observer path,
-                             * but the observer was already disconnected at
-                             * click #1's success, so the gated retry's only
-                             * wake-up was the stale 15 s cap timer (click #2
-                             * arriving ~12.6 s late on the exact path the
-                             * deferral was built for). The observer is
-                             * RE-ARMED here with the same filter vocabulary,
-                             * so the verified data-state flip actually lands
-                             * click #2 ~420 ms later — the promise, made
-                             * real. attempt() is still called now for the
-                             * not-yet-gated cases (it is a no-op while the
-                             * gate holds). */
-                            scheduled.delete(btn);
-                            if (obs) {
-                                obs.observe(document.documentElement, {
-                                    childList:       true,
-                                    subtree:         true,
-                                    attributes:      true,
-                                    attributeFilter: ['disabled', 'data-state'],
-                                });
-                            }
-                            attempt();
-                        }, GRACE_MS);
-                    }
-                }
-            }, REARM_MS);
-        };
-
         const attempt = () => {
+            if (clicks >= MAX_CLICKS) return true;
             const btn = findButton();
             if (!btn) return false;
             if (btn.disabled) return false; // G6: stay armed for the flip
-            if (captchaGated()) return false; // 16a F02: the click budget waits for the verified flip
+            if (captchaGated()) return false; // 16a F02: wait for the verified flip
             if (scheduled.has(btn)) return false;
             scheduled.add(btn);
-            // The restored grace sleep: dispatch after GRACE_MS so the
-            // page's own async handler binding and captcha re-enable land
-            // first — the legacy behavior the G6 rework dropped.
             window.setTimeout(() => {
                 if (clickDownload(btn)) {
                     if (obs) obs.disconnect();
-                    /* v4.1.2 (8b F17): the pending coalescer dies with the
-                     * observer — a scheduled attempt firing up to 120 ms
-                     * after disconnect briefly violated the invariant. */
                     if (attemptDebounce) { window.clearTimeout(attemptDebounce); attemptDebounce = null; }
-                    if (clicks < MAX_CLICKS) scheduleRearm();
                 } else {
-                    scheduled.delete(btn); // disabled at grace time — the ALWAYS-armed observer below re-attempts (7b F16)
+                    scheduled.delete(btn); // disabled/gated at grace time — observer re-attempts
                 }
             }, GRACE_MS);
             return true;
         };
 
-        /* v4.1.1 (7b F16): the observer ALWAYS arms — the old early return
-         * (button found enabled at boot) left the G6 observer disarmed, and
-         * a button re-disabled inside the grace window died silently (the
-         * 're-armed by the observer' comment was false in that path). The
-         * WeakSet makes re-attempts harmless while a grace is pending. */
         attempt();
 
-        // Button may not exist yet — and may be born disabled: watch for
-        // both its insertion and its disabled-attribute flip.
-        /* v4.1.1 (7b F18): debounced — every document mutation ran a
-         * full-document anchor-text sweep (countdown timers, spinners); the
-         * 120 ms coalescer matches the suite's observer idiom. (Hoisted at
-         * v4.1.2 so the disconnect cleanups can clear it — 8b F17.) */
         obs = new MutationObserver(() => {
-            if (attemptDebounce) return;
+            if (attemptDebounce || clicks >= MAX_CLICKS) return;
             attemptDebounce = window.setTimeout(() => {
                 attemptDebounce = null;
                 attempt();
@@ -1214,16 +1070,12 @@ console.log('%c [💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: Confirmation Bypass v4.1
             childList:       true,
             subtree:         true,
             attributes:      true,
-            /* v4.1.6 (16a F02): 'data-state' joins the filter — the Altcha
-             * verified flip is an ATTRIBUTE change with no childList churn,
-             * and it is the exact moment the deferred click must land. */
             attributeFilter: ['disabled', 'data-state'],
         });
         window.addEventListener('beforeunload', () => {
             if (obs) obs.disconnect();
-            if (attemptDebounce) { window.clearTimeout(attemptDebounce); attemptDebounce = null; } // 8b F17
-            if (reactionObs) { reactionObs.disconnect(); reactionObs = null; } // 8b F07
-            if (captchaCapTimer) { window.clearTimeout(captchaCapTimer); captchaCapTimer = null; } // 16a F02
+            if (attemptDebounce) { window.clearTimeout(attemptDebounce); attemptDebounce = null; }
+            if (captchaCapTimer) { window.clearTimeout(captchaCapTimer); captchaCapTimer = null; }
         }, { once: true });
     }
 

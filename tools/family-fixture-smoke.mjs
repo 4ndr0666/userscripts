@@ -1141,68 +1141,57 @@ forceImmediateAnswer();`, hwCtx);
         noCaptcha && deferred && verifiedLands && capDelivers && noFalseCapLine
     );
 
-    // 6F2 (r17 F02): THE RE-ARMED CAPTCHA, WIRED — the 4.1.6 comment
-    // promised the gated retry would route through the observer path, but
-    // the observer was already disconnected at click #1's success; the
-    // observer is re-armed on that path now, so the re-verified flip lands
-    // click #2 within ~720 ms of the flip — not at the stale 15 s cap.
-    // (The captcha re-arms BETWEEN click #1 and the rearm timer, so the
-    // rearm's re-click is gated and takes the re-observe path.)
+    // 6F2 (v4.1.9): SINGLE-CLICK INVARIANT ON TURBO.CR — a Content-Disposition
+    // download neither navigates away nor mutates the DOM; draining past the
+    // old 1600 ms re-arm window (and even re-flipping Altcha) must NEVER fire
+    // a duplicate second download click.
     const s5 = bootTrigger("unverified");
     s5.drain(5000);
     s5.doc.setAltcha("verified");
     s5.drain(1000);
     const clicksAfterFirst = s5.logs.filter(l => l.includes("Download button triggered.")).length;
-    /* The captcha re-arms AFTER the 1.5 s reaction window closes (a re-arm
-     * inside the window legitimately trips the reaction observer and
-     * suppresses the re-click — the page reacted). Only the between-windows
-     * re-arm reaches the gated re-click path this fixture pins. */
-    s5.drain(1500);
+    s5.drain(5000);
     s5.doc.setAltcha("unverified");
-    s5.drain(1600);
+    s5.drain(2000);
     s5.doc.setAltcha("verified");
-    s5.drain(1000);
+    s5.drain(20000);
     const s5Triggers = s5.logs.filter(l => l.includes("Download button triggered.")).length;
-    const s5Deferrals = s5.logs.filter(l => l.includes("Download click deferred")).length;
     const s5NoFalseCap = !s5.logs.some(l => l.includes("captcha gate expired"));
     assert(
-        "6F2. the re-armed captcha, wired (r17 F02): after click #1 and a captcha re-arm, the gated re-click re-arms the OBSERVER and the re-verified flip lands click #2 (2 trigger lines, 2 deferral lines — the second deferral is NEW evidence, the log-once flag re-arms), with no false cap line",
-        clicksAfterFirst === 1 && s5Triggers === 2 && s5Deferrals === 2 && s5NoFalseCap
+        "6F2. single-click invariant on turbo.cr (v4.1.9): after click #1 lands on a non-navigating static download page, draining past 20 s and re-flipping Altcha NEVER fires a second download click (exactly 1 trigger line, zero false cap line)",
+        clicksAfterFirst === 1 && s5Triggers === 1 && s5NoFalseCap
     );
 
-    // 6F3 (r17 F02): THE BUDGET AT THE CHOKE POINT — a node swap plus the
-    // original cap timer cannot spend click #3 with MAX_CLICKS = 2 (the
-    // 4.1.6 machine enforced the budget only when scheduling the rearm).
+    // 6F3 (v4.1.9): THE BUDGET AT THE CHOKE POINT — a node swap plus draining
+    // past the original cap timer cannot spend click #2 with MAX_CLICKS = 1.
     const s6 = bootTrigger("unverified");
     s6.drain(5000);
     s6.doc.setAltcha("verified");
     s6.drain(2000);
-    s6.drain(2500);
     s6.doc.swapButton();
     s6.drain(16000);
     const s6Triggers = s6.logs.filter(l => l.includes("Download button triggered.")).length;
     assert(
-        "6F3. the click budget at the choke point (r17 F02): with both MAX_CLICKS spent and the page re-rendering a fresh control, the original cap timer's attempt is refused — exactly 2 trigger lines, never a third",
-        s6Triggers === 2
+        "6F3. the click budget at the choke point (v4.1.9): with MAX_CLICKS = 1 spent and the page re-rendering a fresh control, no second click ever fires — exactly 1 trigger line, never a second",
+        s6Triggers === 1
     );
 
     // 6F3-red. Both budget mitigations stripped from a copied source
-    // reconstruct the 4.1.6 defect: the never-cleared cap fires at 15 s on
-    // a swapped node and spends click #3.
+    // reconstruct the duplicate-click defect: the never-cleared cap fires at
+    // 15 s on a swapped node and spends click #2.
     const trigSabotagedBudget = trigSrc
         .replace("if (captchaCapTimer) { window.clearTimeout(captchaCapTimer); captchaCapTimer = null; }", "")
-        .replace("if (clicks >= MAX_CLICKS) return true;", "");
+        .replaceAll("if (clicks >= MAX_CLICKS) return true;", "");
     const s6Red = bootTrigger("unverified", trigSabotagedBudget);
     s6Red.drain(5000);
     s6Red.doc.setAltcha("verified");
     s6Red.drain(2000);
-    s6Red.drain(2500);
     s6Red.doc.swapButton();
     s6Red.drain(16000);
     const s6RedTriggers = s6Red.logs.filter(l => l.includes("Download button triggered.")).length;
     assert(
-        "6F3-red. sabotage control: with the cap-clear and the budget guard both stripped, the stale cap timer fires on the swapped node and spends click #3 (3 trigger lines) — the exact 4.1.6 defect the pair closes (the mitigations are load-bearing)",
-        s6RedTriggers === 3 && trigSabotagedBudget !== trigSrc
+        "6F3-red. sabotage control: with the cap-clear and the budget guard both stripped, the stale cap timer fires on the swapped node and spends click #2 (2 trigger lines) — proving the guards are load-bearing",
+        s6RedTriggers === 2 && trigSabotagedBudget !== trigSrc
     );
 
     // 6G. THE HARVEST ALTERNATION SPLIT, SETTLED (r17 F01) — the composed
