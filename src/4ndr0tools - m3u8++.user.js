@@ -2014,7 +2014,51 @@
         }
     });
 
+    let userDisabledCapture = false;
+
+    function tryAutoEnableCapture(reason) {
+        if (userDisabledCapture || MseCaptureEngine.isEnabled()) return;
+        if (typeof PAGE_WIN.MediaSource !== "function") return;
+        MseCaptureEngine.setEnabled(true);
+        captureBtn.classList.add("active");
+        normalBtn.classList.remove("active");
+        captureList.style.display = "block";
+        ensureRootMounted();
+        rootDiv.style.display = "block";
+        wrapper.setAttribute("data-shown", "true");
+        renderCaptureList();
+        mgmapi.message("Capture Mode ON (" + (reason || "MSE detected") + ")", 3000, "success");
+    }
+
+    // Hook URL.createObjectURL(MediaSource) early so MseCaptureEngine arms BEFORE
+    // the first addSourceBuffer/appendBuffer init segment is pushed (e.g. mega.nz).
+    try {
+        const PageURL = PAGE_WIN.URL;
+        if (PageURL && typeof PageURL.createObjectURL === "function" && !PageURL.createObjectURL.__m3u8MseHooked) {
+            const origCreateObjectURL = PageURL.createObjectURL;
+            const wrappedCreateObjectURL = function (obj) {
+                try {
+                    if (obj && typeof PAGE_WIN.MediaSource === "function" && obj instanceof PAGE_WIN.MediaSource) {
+                        tryAutoEnableCapture("MSE stream detected");
+                    }
+                } catch (_) {}
+                return origCreateObjectURL.apply(this, arguments);
+            };
+            try { Object.defineProperty(wrappedCreateObjectURL, "__m3u8MseHooked", { value: true }); } catch (_) {}
+            try {
+                PageURL.createObjectURL = wrappedCreateObjectURL;
+            } catch (_) {
+                Object.defineProperty(PageURL, "createObjectURL", {
+                    value: wrappedCreateObjectURL,
+                    writable: true,
+                    configurable: true,
+                });
+            }
+        }
+    } catch (_) { /* non-configurable URL.createObjectURL — fall back to doVideos() */ }
+
     normalBtn.addEventListener("click", () => {
+        userDisabledCapture = true;
         MseCaptureEngine.setEnabled(false);
         normalBtn.classList.add("active");
         captureBtn.classList.remove("active");
@@ -2023,6 +2067,7 @@
     });
 
     captureBtn.addEventListener("click", () => {
+        userDisabledCapture = false;
         MseCaptureEngine.setEnabled(true);
         captureBtn.classList.add("active");
         normalBtn.classList.remove("active");
@@ -2192,7 +2237,8 @@
                     saveBlobToDisk(new Uint8Array(await blob.arrayBuffer()), btype || "video/mp4", filename);
                     mgmapi.message("Saved " + filename, 3000, "success");
                 } catch (e) {
-                    mgmapi.message("MSE/protected blob — enable Capture Mode & replay (" + ((e && e.message) || e) + ")", 4500, "info");
+                    tryAutoEnableCapture("MSE blob fallback");
+                    mgmapi.message("MSE blob — Capture Mode enabled; replay from 0:00 and Save track", 4500, "info");
                 }
             }
         });
@@ -2203,6 +2249,7 @@
         for (let v of collectVideoElements(document)) {
             const rawBlob = v.currentSrc || v.src || "";
             if (typeof rawBlob === "string" && rawBlob.startsWith("blob:")) {
+                tryAutoEnableCapture("blob video detected");
                 if (!shownUrls.includes(rawBlob)) {
                     addBlobVideoItem(v, rawBlob);
                 }
