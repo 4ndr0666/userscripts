@@ -26,6 +26,8 @@
 // @grant        GM_xmlhttpRequest
 // @grant        GM.xmlHttpRequest
 // @grant        GM_download
+// @grant        GM_registerMenuCommand
+// @grant        GM.registerMenuCommand
 // @run-at       document-start
 // ==/UserScript==
 // 6.0.0 (Stream Recorder Architecture): Absorbed hlsloader.com architecture
@@ -1589,7 +1591,14 @@
         opacity: 0.96;
     `;
     rootDiv.style.display = "none";
-    document.documentElement.appendChild(rootDiv);
+    function ensureRootMounted() {
+        const host = document.documentElement || document.body;
+        if (host && !rootDiv.isConnected) host.appendChild(rootDiv);
+    }
+    ensureRootMounted();
+    if (!rootDiv.isConnected) {
+        window.addEventListener("DOMContentLoaded", ensureRootMounted, { once: true });
+    }
 
     const shadowDOM = rootDiv.attachShadow({ mode: 'open' });
     const wrapper = document.createElement("div");
@@ -2043,6 +2052,14 @@
     resetGlobBtn.addEventListener("click", async () => { await RecSettings.resetGlobal(); syncOptionsUI(); mgmapi.message("Global defaults restored", 2000, "success"); });
 
     const barBtn = bar.querySelector(".number-indicator");
+    rootDiv.style.top = "10px";
+    rootDiv.style.right = "10px";
+
+    function forceShowUI() {
+        ensureRootMounted();
+        rootDiv.style.display = "block";
+        wrapper.setAttribute("data-shown", "true");
+    }
 
     (async function () {
         await RecSettings.load();
@@ -2103,19 +2120,71 @@
         });
     })();
 
+    try {
+        const _regMenu = (typeof GM_registerMenuCommand === "function")
+            ? GM_registerMenuCommand
+            : (typeof GM !== "undefined" && GM && typeof GM.registerMenuCommand === "function")
+                ? GM.registerMenuCommand.bind(GM)
+                : null;
+        if (_regMenu) {
+            _regMenu("Show m3u8++ UI", forceShowUI);
+            _regMenu("Scan current page for media", () => {
+                forceShowUI();
+                doVideos();
+                if (!shownUrls.length) mgmapi.message("No media found on this page", 2500, "info");
+                else mgmapi.message(`Showing ${shownUrls.length} media item(s)`, 2500, "success");
+            });
+        }
+    } catch (e) { /* menu registration failed — non-critical */ }
+
     let count = 0;
     let shownUrls = [];
 
+    function collectVideoElements(root = document, out = []) {
+        if (!root || typeof root.querySelectorAll !== "function") return out;
+        for (const v of root.querySelectorAll("video")) out.push(v);
+        for (const el of root.querySelectorAll("*")) {
+            if (el.shadowRoot && el !== rootDiv) collectVideoElements(el.shadowRoot, out);
+        }
+        return out;
+    }
+
+    function resolveVideoSrc(v) {
+        const candidates = [
+            v.currentSrc,
+            v.src,
+            v.getAttribute && v.getAttribute("src"),
+        ];
+        if (v.querySelectorAll) {
+            for (const s of Array.from(v.querySelectorAll("source[src]"))) {
+                candidates.push(s.src, s.getAttribute && s.getAttribute("src"));
+            }
+        }
+        for (const raw of candidates) {
+            if (!raw || typeof raw !== "string") continue;
+            const trimmed = raw.trim();
+            if (!trimmed || trimmed.startsWith("blob:") || trimmed.startsWith("data:")) continue;
+            try {
+                const abs = new URL(trimmed, location.href).href;
+                if (abs.startsWith("http://") || abs.startsWith("https://")) return abs;
+            } catch (_) {}
+        }
+        return "";
+    }
+
     function doVideos() {
         if (suppressAdding) return;
-        for (let v of Array.from(document.querySelectorAll("video"))) {
-            if (v.duration && v.src && v.src.startsWith("http") && (!shownUrls.includes(v.src))) {
-                const src = v.src;
+        for (let v of collectVideoElements(document)) {
+            const src = resolveVideoSrc(v);
+            if (src && !shownUrls.includes(src)) {
+                const dur = (Number.isFinite(v.duration) && v.duration > 0)
+                    ? formatDuration(v.duration)
+                    : "VIDEO";
 
                 showVideo({
                     type: "VIDEO",
                     url: new URL(src),
-                    duration: formatDuration(v.duration),
+                    duration: dur,
                     download() {
                         const details = {
                             url: src,
@@ -2135,6 +2204,13 @@
                 });
             }
         }
+    }
+
+    ["loadedmetadata", "loadeddata", "canplay", "play", "playing"].forEach((ev) =>
+        document.addEventListener(ev, () => doVideos(), true));
+    setTimeout(doVideos, 500);
+    if (window.top === window && typeof console !== "undefined" && typeof console.log === "function") {
+        console.log("[💀Ψ•-⦑4NDR0666OS⦒-•Ψ💀]: 4ndr0tools - m3u8++ v6.0.0 — 3LECTRIC-GLASS Ψ online");
     }
 
     async function doM3U({ url, content }) {
@@ -2372,6 +2448,10 @@
             topRow.appendChild(dlSpan);
         }
 
+        ensureRootMounted();
+        if (!rootDiv.style.display || rootDiv.style.display === "none") {
+            wrapper.setAttribute("data-shown", "true");
+        }
         rootDiv.style.display = "block";
         count++;
         shownUrls.push(url.href);
