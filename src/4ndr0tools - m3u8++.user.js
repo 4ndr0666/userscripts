@@ -2172,9 +2172,19 @@
         return "";
     }
 
+    let blobHintShown = false;
+
     function doVideos() {
         if (suppressAdding) return;
         for (let v of collectVideoElements(document)) {
+            const rawBlob = v.currentSrc || v.src || "";
+            if (!blobHintShown && typeof rawBlob === "string" && rawBlob.startsWith("blob:")) {
+                blobHintShown = true;
+                ensureRootMounted();
+                if (!rootDiv.style.display || rootDiv.style.display === "none") {
+                    rootDiv.style.display = "block";
+                }
+            }
             const src = resolveVideoSrc(v);
             if (src && !shownUrls.includes(src)) {
                 const dur = (Number.isFinite(v.duration) && v.duration > 0)

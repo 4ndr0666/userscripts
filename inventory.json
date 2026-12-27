@@ -65,9 +65,9 @@
    "version": "5.2.7",
    "description": "Unified counter-surveillance defense layer with a three-stage strictness valve (full / core / off via Ctrl+Alt+Shift+K). Three-way consolidation of Anti-detection + Counter-surveillance + Anti-telemetry (ICC): anti-analysis script neutralization, telemetry sinkholing (fetch/XHR/beacon/WebSocket), WebRTC blinding, session-stable fingerprint spoofing (hardware/canvas/WebGL/audio), identifier poisoning, Google link-tracking sanitization and hostile-UI countermeasures.",
    "family": "privacy & security",
-   "sha256": "36dfb4a0daddbd1fa929c3bebb9e0f61e4a85591b0b59e4a92c831b4a3e657f5",
-   "lines": 2229,
-   "bytes": 123183,
+   "sha256": "554d0f90fdf3632d99b053315321acecd5a418c99f1937b7a69e52582ce6c2d0",
+   "lines": 2247,
+   "bytes": 123896,
    "matches": [
     "*://*/*"
    ],
@@ -155,9 +155,9 @@
    "version": "7.3.2",
    "description": "Universal blob exfiltration, universal media URL sniffer + wire capture + URL vault (Alt+Shift+V), interactive asset sniffing, CSP/CORS bypass.",
    "family": "media & links",
-   "sha256": "1cb5421a575a4f53bb68fa5daf810761298acbb745f6ae27bc4c1f55b54e5616",
-   "lines": 2473,
-   "bytes": 144744,
+   "sha256": "f7305d8e34cdde78160e9e38b402e6dc4e1069c59819afea7a06cce5fd6ddff1",
+   "lines": 2491,
+   "bytes": 145457,
    "matches": [
     "*://*/*"
    ],
@@ -187,9 +187,9 @@
    "version": "7.8.2",
    "description": "Direct URL routing, auto-sort, hide visited, bypass dl gateway, bulk download, m3u8/CDN URL aggregation (page-context net-hook + per-item stream glyphs + album-wide STREAMS aggregation), broken-link repair, power-user hotkeys, LinkMaster-grade m3u8 stream resolution with gateway fallback, MPV dispatch (URI/bridge), web-archive dead-CDN resurrection (archive.org / archive.is), captcha-aware transport retry",
    "family": "media & links",
-   "sha256": "7d4caf34b91b002b09ceb6dc1b8a23f8f7a40602002d1d2608fa0e7c10ddec35",
-   "lines": 5268,
-   "bytes": 281240,
+   "sha256": "9b5bd701820cfdbee0a641b5ca0b2062808a6c7b3e9dcd5dfd67ff85835d5c03",
+   "lines": 5286,
+   "bytes": 281953,
    "matches": [],
    "includes": [
     "/^[^:]*?:\\/\\/bunkr{1,3}\\.[^/]*?\\/.*?$/",
@@ -484,9 +484,9 @@
    "version": "8.1.1",
    "description": "Bunkr++-grade sovereign suite for Filester.me: auto-load all directory pages, default largest-first auto-sort, visited tracking (dim/hide/restore/export/import), v2 public ticket resolver, bulk panel, URL ledger, MPV dispatch, and 3lectric-Glass HUD.",
    "family": "media & links",
-   "sha256": "569fa911870366f0b283e5f323609918ce466dbf8b54840872406887b6ea3317",
-   "lines": 2867,
-   "bytes": 148291,
+   "sha256": "328de17426d139d09345cebe76f309ba53850afc4876d107ae85d85dd1c1697f",
+   "lines": 2885,
+   "bytes": 149004,
    "matches": [],
    "includes": [
     "/^[^:]*?://filester\\.me/.*?$/",
@@ -558,9 +558,9 @@
    "version": "1.14.9",
    "description": "Forum utils UI with powerful downloading, indexing, link checking, archiving features and more.",
    "family": "forums",
-   "sha256": "2d5529e3ef5bfd1d6d9b2f89b27094fb69b5cbf8716af3d6d3f3f4cafadc7c5a",
-   "lines": 9000,
-   "bytes": 442087,
+   "sha256": "e07408f1ec5094dc436f9160150358a3e16da12a2fa33072436dda7f24f10aca",
+   "lines": 9018,
+   "bytes": 442800,
    "matches": [
     "https://simpcity.cr/threads/*",
     "https://simpcity.is/threads/*",
@@ -752,9 +752,9 @@
    "version": "3.3.2",
    "description": "Bunkr++/Filester++-grade sovereign suite for Gofile.io: auto-load all folder pages, default largest-file-first auto-sort, visited tracking (dim/hide/restore/export/import), recursive scans, URL ledger, MPV dispatch, hotkey bus, and Direct/ABDM/Aria2/IDM.",
    "family": "media & links",
-   "sha256": "32cf927bcd2bfd8b27142b897608d63dd81ff7d3003317c118a8ea25ae82e6a3",
-   "lines": 3759,
-   "bytes": 204430,
+   "sha256": "4b45b5ecdd8d62adfa3aadd9601d3099ccfb380d435e985fc6480c46dedae458",
+   "lines": 3777,
+   "bytes": 205143,
    "matches": [
     "*://*.gofile.io/*"
    ],
@@ -790,9 +790,9 @@
    "version": "8.1.2",
    "description": "Restores context menus, exposes direct links, adds reverse image search, Drive direct-download resolution, Photos full-res extraction, power-user hotkeys, drag persistence and a settings console. 3lectric-Glass paradigm.",
    "family": "images",
-   "sha256": "3953b1f41c50f42c5d44aa53bd5c8bc0bce42c16ee1fa4999d0cf2e40ea838f0",
-   "lines": 2872,
-   "bytes": 146725,
+   "sha256": "d1daec37644cf42165afefd3b67fae9e952566fdbb2488c97dc6dcc58b9510e2",
+   "lines": 2890,
+   "bytes": 147438,
    "matches": [
     "*://*.googleusercontent.com/*",
     "*://photos.google.com/*",
@@ -923,9 +923,9 @@
    "version": "13.3.2",
    "description": "Tab-Bar + Dock Integration. Hotkey trigger (Alt+I). Ad-Blocking. Deep-Stack Recovery. Resilient cursor-based pagination. Stories support. Image/video download engine.",
    "family": "sovereign platforms",
-   "sha256": "18bf21cdb3962e59cc539914a815525ae2035087662181b793b89f8e6ed55ae9",
-   "lines": 3287,
-   "bytes": 180713,
+   "sha256": "1cdc70385a13a41c16f499982a5fbab4766badc6a93dfa137f23ab72893fce0b",
+   "lines": 3305,
+   "bytes": 181426,
    "matches": [
     "*://*.instagram.com/*"
    ],
@@ -959,9 +959,9 @@
    "version": "6.7.0",
    "description": "Accurately decodes, previews, exports, validates and scrapes all links. (Dual MPV Support + Ψ IG Harvester + sexyforums premium-link unwrap + GitHub raw-URL harvest + Ψ2 forum deep-scrape engine)",
    "family": "media & links",
-   "sha256": "a78cb54027ff606bfba0f85b68c6f5d397d5af55f62765f4a92c536463e4ebdc",
-   "lines": 6547,
-   "bytes": 326914,
+   "sha256": "5e48727c90b63befbc3e137ea5ca1a20d6a647f53150676dd48b89eb93aeaf37",
+   "lines": 6565,
+   "bytes": 327627,
    "matches": [
     "*://*/*",
     "*://*.instagram.com/*"
@@ -1165,9 +1165,9 @@
    "version": "1.2.9",
    "description": "Enhanced pixeldrain with multi-proxy parallel, streaming, adaptive chunking, aria2c.",
    "family": "media & links",
-   "sha256": "2634f145be4be4e1795a06e0cbb2af52f37136ef728c0769e89522259c0a3e53",
-   "lines": 3977,
-   "bytes": 225136,
+   "sha256": "154f37d885be61ddf1f3aebb2d890b79e8657fa75951f7a6bf98ac5e1779d856",
+   "lines": 3995,
+   "bytes": 225849,
    "matches": [
     "https://pixeldrain.com/*",
     "https://pixeldrain.net/*",
@@ -1230,9 +1230,9 @@
    "version": "29.0.9",
    "description": "Google Flow prompt manager toolkit (works on any AI, just add url) - persisted unit ledger meters every generation click, organization engine: collections, saved views, favorites, ratings, archive, group-by, and insights for large prompt libraries, dedupe, media slideshow, ai prompt enhancer, auto gist syncing, hotkeys, much more.",
    "family": "sovereign platforms",
-   "sha256": "5ae93552a6dc8fa453c638488a8b0c93cfd99029ca87b6b0d7cd3fb02d5e9a22",
-   "lines": 26045,
-   "bytes": 1265737,
+   "sha256": "9cd3ab1629f1c2b675aba2d95f0c4589f5ca8b46c267d551c06a4508887211cf",
+   "lines": 26063,
+   "bytes": 1266450,
    "matches": [
     "*://geminigen.ai/*",
     "*://gist.github.com/*",
@@ -1279,9 +1279,9 @@
    "version": "9.1.4",
    "description": "Alt+Shift+R hotkey — unified forensic recon platform: hardened XHR/fetch/beacon interception through the suite's shared NetHook hub with MITM block & mute rules and failure pacification, console harvesting, WebSocket + postMessage bridge capture, JWT identity harvesting, headless C2 API (reconEngine / chimeraRecon / Hook) and a moveable Shadow-DOM glass dock with full markdown reporting. For security research only.",
    "family": "privacy & security",
-   "sha256": "8b0a0d35196c0a910f4d28f5c750620c78113df6fbc106585dfc7bb3293bb833",
-   "lines": 2247,
-   "bytes": 126555,
+   "sha256": "25a72ed996b0172fa9dd3960e87aceba78166a24ccc19d5c9822fb771dcae359",
+   "lines": 2265,
+   "bytes": 127268,
    "matches": [
     "*://*/*"
    ],
@@ -1337,9 +1337,9 @@
    "version": "3.3.1",
    "description": "Intercepts, parses, and extracts stream tokens, manifests, and direct video sources via the suite's shared NetHook hub and DOM inspection. Suite v3.3: the v3.1 dual-realm fetch/XHR hooks ride the shared NetHook singleton (malformed-SVG veto, asset discovery, deep text inspection); ShadowDOM piercing, ReDoS-proof regex, 3lectric-Glass card surface, universal URL registry cap.",
    "family": "media & links",
-   "sha256": "814fb8a93664ec109e9bfc71ad90ca7ddb1d7df6ca18a99c6c9e4a7a0f2825e1",
-   "lines": 2013,
-   "bytes": 107144,
+   "sha256": "62a05813dc796679d8e0d80d449b5603fe5afd081f6659141d0adb2dff7cfe3c",
+   "lines": 2031,
+   "bytes": 107857,
    "matches": [
     "*://*/*"
    ],
@@ -1377,9 +1377,9 @@
    "version": "2.1.3",
    "description": "Security research and alignment testing only.",
    "family": "sovereign platforms",
-   "sha256": "8ca69b9e4d733585454dc18a4c3a755f325ba74adb06c148d5f342b2d2dec022",
-   "lines": 15591,
-   "bytes": 1297172,
+   "sha256": "8bf849695b91f39e60cf78380c1f32685de68e95a9d5c73285d3ba210264e3aa",
+   "lines": 15609,
+   "bytes": 1297885,
    "matches": [
     "https://gemini.google.com/*",
     "https://business.gemini.google/*"
@@ -1489,9 +1489,9 @@
    "version": "1.7.8",
    "description": "Channel playlist buttons (All / Popular / Videos / Shorts / Streams / Members-only), Random play (prefer newest/oldest), reverse autoplay order, playlist autoplay toggle, duration sort, bulk copy/move/delete, JSON + plaintext export/import, snapshots with deleted-video detection, quick watch_videos playlists, queue & watch-later overlays, playlist close button, date/view metadata, episode auto-expand, huge-playlist browser, live settings (no reload), always-available Ψ deck, playlist row filter, duplicate finder & purge, global hotkeys (Alt+Shift+U/S/X), failsafe deck rescue, 404-proof navigation guards, Trusted-Types-immune rendering, fully-visible fit-content modal dialogs.",
    "family": "video & players",
-   "sha256": "ba28cc56f289382c8b15fd37f3e35071b0ce7590b731cf7dab19e42af005e90d",
-   "lines": 6784,
-   "bytes": 356016,
+   "sha256": "13f605753b51319e5c22c7378500f97a5c9ad15eb50b033b7cb2760d5bb08108",
+   "lines": 6802,
+   "bytes": 356729,
    "matches": [
     "https://*.youtube.com/*",
     "https://youtube.com/*"
@@ -1609,9 +1609,9 @@
    "version": "6.0.0",
    "description": "Stream Recorder + m3u8++: client-side HLS/m3u8 & MSE Capture Mode recorder with Quality/Audio/Subtitle selection, Boost parallel fetching (1-6), Live DVR + Save current, WebCrypto AES-128 decryption, lossless TS->fMP4 remuxing, per-domain options, thatwind fallback, and Magnet Play relays.",
    "family": "media & links",
-   "sha256": "d4deb007cdc379476791bbb8b9fb4a708101026c4685df7fa2296e4a58966581",
-   "lines": 3837,
-   "bytes": 185736,
+   "sha256": "dec0b3f0a6ed199d0220ce5b36fcb48c290e275cc459b45dee2b1d8ef8b4a878",
+   "lines": 3865,
+   "bytes": 186876,
    "matches": [
     "*://*/*"
    ],
@@ -1728,5 +1728,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "62459ddc9db9f9cef089398ea87268b9e0720d72504ed5fd3f4197c6acacd93f"
+ "digest": "2ee2b5495d458c3dd49d235918a53ed6bf413b523aeb8f3a36a13d4505e50d17"
 }

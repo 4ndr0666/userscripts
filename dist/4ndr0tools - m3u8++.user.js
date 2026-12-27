@@ -488,6 +488,24 @@ const __4NDR0_NET_API__ = (function () {
         catch (e) { try { obj.__4ndro_net = VERSION; } catch (e2) { /* locked */ } }
     }
 
+    function assignHook(obj, prop, val) {
+        try {
+            obj[prop] = val;
+            if (obj[prop] === val) return true;
+        } catch (e) { /* read-only property — retry via defineProperty if configurable */ }
+        const desc = Object.getOwnPropertyDescriptor(obj, prop);
+        if (desc && desc.configurable === false) {
+            throw new TypeError("Cannot assign to non-configurable property '" + prop + "'");
+        }
+        Object.defineProperty(obj, prop, {
+            value: val,
+            writable: true,
+            configurable: true,
+            enumerable: desc ? !!desc.enumerable : true,
+        });
+        return true;
+    }
+
     /* True when the existing arm mark belongs to a same-or-newer hub
      * generation — the one case where arming must be skipped. */
     function markIsCurrent(m) {
@@ -750,7 +768,7 @@ const __4NDR0_NET_API__ = (function () {
                 };
                 maskNative(wrapped, origFetch);
                 markVer(wrapped);
-                target.fetch = wrapped;
+                assignHook(target, 'fetch', wrapped);
             }
         } catch (e) { console.debug('[a4/net] fetch arm skipped:', (e && e.message) || e); }
 
@@ -760,7 +778,6 @@ const __4NDR0_NET_API__ = (function () {
             let xoMark;
             try { xoMark = xo ? xo.__4ndro_net : undefined; } catch (e) { xoMark = undefined; }
             if (xo && typeof xo.send === 'function' && !markIsCurrent(xoMark)) {
-                markOwn(xo);
                 const origOpen = xo.open;
                 if (typeof origOpen === 'function') {
                     const wrappedOpen = function (method, url) {
@@ -773,7 +790,7 @@ const __4NDR0_NET_API__ = (function () {
                         return origOpen.apply(this, arguments);
                     };
                     maskNative(wrappedOpen, origOpen);
-                    xo.open = wrappedOpen;
+                    assignHook(xo, 'open', wrappedOpen);
                 }
                 const origSend = xo.send;
                 const wrappedSend = function () {
@@ -838,7 +855,8 @@ const __4NDR0_NET_API__ = (function () {
                     return origSend.apply(this, arguments);
                 };
                 maskNative(wrappedSend, origSend);
-                xo.send = wrappedSend;
+                assignHook(xo, 'send', wrappedSend);
+                markOwn(xo);
             }
         } catch (e) { console.debug('[a4/net] xhr arm skipped:', (e && e.message) || e); }
 
@@ -3340,9 +3358,19 @@ const __4NDR0_NET_API__ = (function () {
         return "";
     }
 
+    let blobHintShown = false;
+
     function doVideos() {
         if (suppressAdding) return;
         for (let v of collectVideoElements(document)) {
+            const rawBlob = v.currentSrc || v.src || "";
+            if (!blobHintShown && typeof rawBlob === "string" && rawBlob.startsWith("blob:")) {
+                blobHintShown = true;
+                ensureRootMounted();
+                if (!rootDiv.style.display || rootDiv.style.display === "none") {
+                    rootDiv.style.display = "block";
+                }
+            }
             const src = resolveVideoSrc(v);
             if (src && !shownUrls.includes(src)) {
                 const dur = (Number.isFinite(v.duration) && v.duration > 0)
