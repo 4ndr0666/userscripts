@@ -2172,18 +2172,41 @@
         return "";
     }
 
-    let blobHintShown = false;
+    function addBlobVideoItem(v, rawBlob) {
+        const dur = (Number.isFinite(v.duration) && v.duration > 0)
+            ? formatDuration(v.duration)
+            : "VIDEO";
+        showVideo({
+            type: "BLOB",
+            url: new URL(rawBlob, location.href),
+            duration: dur,
+            async download() {
+                try {
+                    const res = await PAGE_WIN.fetch(rawBlob);
+                    const blob = await res.blob();
+                    const btype = String(blob.type || "");
+                    const ext = btype.includes("webm") ? "webm"
+                        : btype.includes("ogg") ? "ogg" : "mp4";
+                    const title = (await getTopTitle()) || document.title;
+                    const filename = sanitizeFilename(title, ext);
+                    saveBlobToDisk(new Uint8Array(await blob.arrayBuffer()), btype || "video/mp4", filename);
+                    mgmapi.message("Saved " + filename, 3000, "success");
+                } catch (e) {
+                    mgmapi.message("MSE/protected blob — enable Capture Mode & replay (" + ((e && e.message) || e) + ")", 4500, "info");
+                }
+            }
+        });
+    }
 
     function doVideos() {
         if (suppressAdding) return;
         for (let v of collectVideoElements(document)) {
             const rawBlob = v.currentSrc || v.src || "";
-            if (!blobHintShown && typeof rawBlob === "string" && rawBlob.startsWith("blob:")) {
-                blobHintShown = true;
-                ensureRootMounted();
-                if (!rootDiv.style.display || rootDiv.style.display === "none") {
-                    rootDiv.style.display = "block";
+            if (typeof rawBlob === "string" && rawBlob.startsWith("blob:")) {
+                if (!shownUrls.includes(rawBlob)) {
+                    addBlobVideoItem(v, rawBlob);
                 }
+                continue;
             }
             const src = resolveVideoSrc(v);
             if (src && !shownUrls.includes(src)) {

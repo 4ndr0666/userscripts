@@ -1609,9 +1609,9 @@
    "version": "6.0.0",
    "description": "Stream Recorder + m3u8++: client-side HLS/m3u8 & MSE Capture Mode recorder with Quality/Audio/Subtitle selection, Boost parallel fetching (1-6), Live DVR + Save current, WebCrypto AES-128 decryption, lossless TS->fMP4 remuxing, per-domain options, thatwind fallback, and Magnet Play relays.",
    "family": "media & links",
-   "sha256": "dec0b3f0a6ed199d0220ce5b36fcb48c290e275cc459b45dee2b1d8ef8b4a878",
-   "lines": 3865,
-   "bytes": 186876,
+   "sha256": "22a421010ab7d743aa376226d661fe60bd022cdbd740492cc7d5dec688e57e6d",
+   "lines": 3888,
+   "bytes": 187944,
    "matches": [
     "*://*/*"
    ],
@@ -1728,5 +1728,5 @@
   "4ndr0tools - Website Control Panel",
   "4ndr0tools - m3u8++"
  ],
- "digest": "2ee2b5495d458c3dd49d235918a53ed6bf413b523aeb8f3a36a13d4505e50d17"
+ "digest": "c8ad6b93705ffec89ae6c4c26d2b8f2e4dfc71f1c27e3af9251ff78ad91aad9a"
 }
